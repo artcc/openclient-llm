@@ -152,6 +152,25 @@ final class BackgroundTaskManagerTests: XCTestCase {
         XCTAssertEqual(task.completionResults, [false])
     }
 
+    func test_expiration_fromBackgroundQueue_finishesOnMainActor() async throws {
+        let system = MockBackgroundTaskSystem()
+        let task = MockContinuedProcessingTask()
+        let sut = makeSUT(system: system)
+        let expired = expectation(description: "Expiration delivered on MainActor")
+        sut.beginTask(title: "Title", subtitle: "Preparing") {
+            MainActor.preconditionIsolated()
+            expired.fulfill()
+        }
+        system.launch(task)
+        let handler = try XCTUnwrap(task.expirationHandler)
+
+        DispatchQueue.global().async(execute: handler)
+        await fulfillment(of: [expired], timeout: 2)
+
+        XCTAssertEqual(task.completionResults, [false])
+        XCTAssertFalse(sut.isUsingContinuedTask)
+    }
+
     func test_expiration_afterCompletion_doesNotInvokeHandler() {
         // Given
         let system = MockBackgroundTaskSystem()
@@ -315,11 +334,15 @@ private final class MockBackgroundTaskSystem: BackgroundTaskSystemProtocol {
 
 @MainActor
 private final class MockContinuedProcessingTask: ContinuedProcessingTaskProtocol {
-    var expirationHandler: (() -> Void)?
+    private(set) var expirationHandler: (@Sendable () -> Void)?
     let progress = Progress(totalUnitCount: 0)
     private(set) var titles: [String] = []
     private(set) var subtitles: [String] = []
     private(set) var completionResults: [Bool] = []
+
+    func setExpirationHandler(_ handler: (@Sendable () -> Void)?) {
+        expirationHandler = handler
+    }
 
     func updateTitle(_ title: String, subtitle: String) {
         titles.append(title)
