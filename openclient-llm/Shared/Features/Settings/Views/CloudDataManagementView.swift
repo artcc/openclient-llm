@@ -402,7 +402,7 @@ private extension CloudDataManagementView {
         case .all:
             return String(localized: """
                 Deletes these categories from iCloud and all synchronized devices:
-                - Conversations and attachments
+                - Conversations, unsent text, and attachments
                 - Personal Context
                 - Memory
                 - Custom Templates

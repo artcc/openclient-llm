@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
+## [1.7.60-build-142] - Unreleased
+
+### Added
+
+- Unsent text is saved in existing chats and, when iCloud sync is enabled, can be continued on another device.
+
 ## [1.7.55-build-141] - 2026-11-25
 
 ### Changed

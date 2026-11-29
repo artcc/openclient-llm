@@ -82,8 +82,7 @@ extension ChatView {
         }
     }
 
-    func handleSend(_ text: String) {
-        viewModel.send(.inputChanged(text))
+    func handleSend() {
         viewModel.send(.sendTapped)
         showActions = false
     }

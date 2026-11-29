@@ -11,6 +11,54 @@ import Foundation
 // MARK: - Data Management
 
 extension ConversationStorage {
+    static let pendingDraftRemovalFile = "ConversationPendingDraftRemoval.json"
+
+    var draftStore: ChatDraftStore { ChatDraftStore(baseDirectory: documentsURL) }
+
+    // Only the removal intent participates in the conversation transaction: rollback must never restore
+    // an old copy of the draft store over an edit made while the transaction was running.
+    func stageDraftRemoval(
+        _ records: ChatDraftStore.Snapshot,
+        deletedParents: [UUID: Date] = [:],
+        purgeThrough: Date? = nil,
+        reset: Bool = false
+    ) throws {
+        guard !records.isEmpty || !deletedParents.isEmpty || purgeThrough != nil else { return }
+        let removal = ChatDraftStore.Removal(
+            matchingRevisions: records.mapValues(\.updatedAt),
+            deletedParents: deletedParents,
+            purgeThrough: purgeThrough,
+            reset: reset
+        )
+        try stageDraftRemoval(removal)
+    }
+
+    func stageDraftRemoval(_ removal: ChatDraftStore.Removal) throws {
+        let url = documentsURL.appendingPathComponent(Self.pendingDraftRemovalFile)
+        try JSONEncoder().encode(removal).write(to: url, options: .atomic)
+        guard try JSONDecoder().decode(ChatDraftStore.Removal.self, from: Data(contentsOf: url)) == removal else {
+            throw CloudSyncError.invalidConversationData
+        }
+    }
+
+    func finishDraftRemoval() throws {
+        let url = documentsURL.appendingPathComponent(Self.pendingDraftRemovalFile)
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return
+        }
+        let removal = try JSONDecoder().decode(ChatDraftStore.Removal.self, from: data)
+        try draftStore.apply(removal)
+        try fileManager.removeItem(at: url)
+    }
+
+    func sortedContents(of directory: URL) throws -> [URL] {
+        try fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
     func validateLocalReset() throws {
         try ensureDirectoryExists()
         _ = try loadLocalConversationFiles()
@@ -18,7 +66,9 @@ extension ConversationStorage {
         _ = try loadDeleteAllMarker()
         _ = try loadLocalAttachmentFiles()
         _ = try readFolderState()
+        _ = try draftStore.snapshot()
         try manageFolderRecovery()
+        try manageDraftRecovery { _ in false }
         try validateRecoveryConversations()
     }
 
@@ -28,6 +78,8 @@ extension ConversationStorage {
         let plan = try makeLocalPurgePlan(through: marker)
         try applyLocalPurge(plan, through: marker)
         try manageFolderRecovery(purgeThrough: marker.deletedAt)
+        let deleted = Set(plan.staleConversationIds)
+        try manageDraftRecovery { $0.updatedAt <= marker.deletedAt || deleted.contains($0.conversationId) }
         try purgeRecoveryData(through: marker, retaining: plan.survivingConversationIds)
     }
 }
@@ -70,9 +122,12 @@ private extension ConversationStorage {
             backsUpAllAttachments: true
         )
         do {
+            let removed = Set(plan.staleConversationIds)
+            _ = try draftStore.snapshot()
+            let deletedParents = Dictionary(uniqueKeysWithValues: removed.map { ($0, marker.deletedAt) })
+            try stageDraftRemoval([:], deletedParents: deletedParents, purgeThrough: marker.deletedAt)
             var state = try readFolderState()
             state.purge(through: marker.deletedAt)
-            let removed = Set(plan.staleConversationIds)
             state.memberships.removeAll { removed.contains($0.conversationId) }
             state.discardUnassignedCreationPlacements()
             try writeFolderState(state)
@@ -84,6 +139,7 @@ private extension ConversationStorage {
             try transaction.rollback()
             throw error
         }
+        try finishDraftRemoval()
     }
 
     func removeStaleLocalData(_ plan: LocalPurgePlan) throws {
@@ -130,11 +186,6 @@ private extension ConversationStorage {
         for url in try sortedContents(of: recoveryDirectoryURL) where url.pathExtension == "json" {
             _ = try makeDecoder().decode(Conversation.self, from: Data(contentsOf: url))
         }
-    }
-
-    func sortedContents(of directory: URL) throws -> [URL] {
-        try fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-            .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
     func sortedIds(_ ids: Set<UUID>) -> [UUID] {

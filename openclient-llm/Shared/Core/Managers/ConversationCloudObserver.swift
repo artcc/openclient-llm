@@ -46,6 +46,7 @@ final class ConversationCloudObserver: CloudSyncRuntimeCoordinating {
         "/PromptTemplates",
         "/PromptTemplateTombstones",
         "/Conversations",
+        "/\(CloudSyncManager.draftsDirectory)",
         "/\(ConversationFolderState.foldersDirectory)",
         "/\(ConversationFolderState.membershipsDirectory)",
         "/\(ConversationFolderState.tombstonesDirectory)",

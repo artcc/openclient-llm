@@ -164,6 +164,7 @@ private extension CloudDataManagementUseCase {
         switch category {
         case .conversations:
             name = .conversationDidUpdate
+            NotificationCenter.default.post(name: .chatDraftsDidChange, object: nil)
         case .profile:
             name = UserProfileManager.profileDidChangeExternallyNotification
         case .memory:

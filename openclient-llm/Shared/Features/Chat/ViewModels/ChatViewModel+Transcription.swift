@@ -15,6 +15,7 @@ extension ChatViewModel {
     private static let minimumRecordingDuration: TimeInterval = 0.3
 
     func startRecording() {
+        commitComposerEdit()
         guard case .loaded(var loadedState) = state,
               !loadedState.isStartingRecording, !loadedState.isRecording,
               !loadedState.isTranscribing, !loadedState.isStreaming,
@@ -111,16 +112,16 @@ extension ChatViewModel {
                       case .loaded(var currentState) = state else { return }
                 transcriptionTask = nil
                 currentState.isTranscribing = false
-                guard currentState.inputText == inputText, currentState.inputRevision == inputRevision else {
+                guard editingText == nil, currentState.inputText == inputText,
+                      currentState.inputRevision == inputRevision else {
                     state = .loaded(currentState)
                     showAudioErrorMessage(String(
                         localized: "The draft changed during transcription. Please record again."
                     ))
                     return
                 }
-                currentState.inputText = text
-                currentState.inputRevision += 1
                 state = .loaded(currentState)
+                updateInput(text)
                 triggerHapticFeedbackUseCase.lightImpact()
             } catch {
                 guard !Task.isCancelled, let self, audioGeneration == generation,

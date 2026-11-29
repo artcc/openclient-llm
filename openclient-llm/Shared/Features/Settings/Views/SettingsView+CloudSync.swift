@@ -41,8 +41,8 @@ extension SettingsView {
         } footer: {
             Text(String(
                 localized: """
-                Synchronizes conversations and their attachments, profile, memory, and prompt templates across \
-                devices. Attachments are synchronized as part of their conversations.
+                Synchronizes conversations, including unsent text and attachments, as well as your profile, \
+                memory, and prompt templates across devices.
                 """
             ))
         }

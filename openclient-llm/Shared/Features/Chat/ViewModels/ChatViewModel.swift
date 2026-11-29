@@ -60,6 +60,10 @@ final class ChatViewModel {
     var onConversationUpdated: (() -> Void)?
     var onForkCreated: ((Conversation) -> Void)?
     let isPrivateChat: Bool
+    let draftStore: ChatDraftStore
+    var editingText: String?
+    @ObservationIgnored var pendingDrafts: [UUID: PendingDraft] = [:]
+    @ObservationIgnored var draftSaveTask: Task<Void, Never>?
 
     private let fetchModelsUseCase: FetchModelsUseCaseProtocol
     let prepareImageAttachmentUseCase: PrepareImageAttachmentUseCaseProtocol
@@ -117,7 +121,7 @@ final class ChatViewModel {
     var mcpDiscoveryTask: Task<Void, Never>?
     var mcpDiscoveryGeneration = 0
     var observedMCPAuthorizationScope: String
-    private var pendingConversation: Conversation?
+    var pendingConversation: Conversation?
     @ObservationIgnored var initialFolderID: UUID?
     var isPreparingAppHandoff = false
     var attachmentPreparationCount = 0
@@ -130,6 +134,7 @@ final class ChatViewModel {
         conversation: Conversation? = nil,
         initialFolderID: UUID? = nil,
         isPrivateChat: Bool = false,
+        draftStore: ChatDraftStore = .shared,
         state: State = .loading,
         fetchModelsUseCase: FetchModelsUseCaseProtocol = FetchModelsUseCase(),
         prepareImageAttachmentUseCase: PrepareImageAttachmentUseCaseProtocol = PrepareImageAttachmentUseCase(),
@@ -166,12 +171,12 @@ final class ChatViewModel {
         self.state = state
         self.pendingConversation = conversation
         self.initialFolderID = isPrivateChat ? nil : initialFolderID
-        if case .loaded(let loadedState) = state {
-            self.persistenceBase = loadedState.conversation ?? conversation
-        } else {
-            self.persistenceBase = conversation
+        self.persistenceBase = conversation
+        if case .loaded(let loadedState) = state, let existing = loadedState.conversation {
+            self.persistenceBase = existing
         }
         self.isPrivateChat = isPrivateChat
+        self.draftStore = draftStore
         self.fetchModelsUseCase = fetchModelsUseCase
         self.prepareImageAttachmentUseCase = prepareImageAttachmentUseCase
         self.attachmentRepository = attachmentRepository
@@ -216,6 +221,7 @@ final class ChatViewModel {
     }
 
     isolated deinit {
+        draftSaveTask?.cancel()
         recordingStartTask?.cancel()
         transcriptionTask?.cancel()
         durationTrackingTask?.cancel()
@@ -231,12 +237,15 @@ final class ChatViewModel {
         modelConfigurationObservationTask?.cancel()
         mcpDiscoveryTask?.cancel()
     }
+}
 
-    // MARK: - Input functions
+// MARK: - Input functions
 
+extension ChatViewModel {
     func send(_ event: Event) {
         guard !isPreparingAppHandoff else { return }
         if case .viewDisappeared = event {
+            flushDraft()
             cancelRecording()
             cancelAttachmentPreparation()
             stopStreaming()
@@ -252,7 +261,7 @@ final class ChatViewModel {
         case .viewDisappeared:
             return
         case .viewAppeared:
-            loadInitialData()
+            loadInitialData(restoringCurrentConversation: true)
         case .conversationLoaded(let conversation):
             loadConversation(conversation)
         case .inputChanged(let text):
@@ -304,6 +313,9 @@ final class ChatViewModel {
     }
 
     func resetAfterAppDataReset() {
+        draftSaveTask?.cancel()
+        pendingDrafts.removeAll()
+        editingText = nil
         cancelActiveStreaming(shouldPersist: false)
         persistenceResetGeneration += 1
         persistenceTask?.cancel()
@@ -320,9 +332,10 @@ final class ChatViewModel {
 
 private extension ChatViewModel {
 
-    func loadInitialData() {
-        if initialFolderID != nil, case .loaded(let draft) = state {
-            pendingConversation = draft.conversation
+    func loadInitialData(restoringCurrentConversation: Bool = false) {
+        flushDraft()
+        if restoringCurrentConversation, case .loaded(let loadedState) = state {
+            pendingConversation = loadedState.conversation
         }
         cancelRecording()
         cancelAttachmentPreparation()
@@ -350,11 +363,12 @@ private extension ChatViewModel {
         }
         let pending = pendingConversation
         pendingConversation = nil
-        let loadedState = makeLoadedState(
+        var loadedState = makeLoadedState(
             models: resolvedModels,
             pending: pending,
             errorMessage: modelError
         )
+        restoreDraft(in: &loadedState)
         state = .loaded(loadedState)
         loadTask = nil
         if modelError != nil {
@@ -378,32 +392,6 @@ private extension ChatViewModel {
         case .stopSpeakingTapped: stopSpeaking()
         default: break
         }
-    }
-
-    func loadConversation(_ conversation: Conversation) {
-        cancelRecording()
-        cancelAttachmentPreparation()
-        cancelActiveStreaming()
-        initialFolderID = nil
-        guard case .loaded(var loadedState) = state else {
-            pendingConversation = conversation
-            return
-        }
-        persistenceBase = conversation
-        loadedState.conversation = conversation
-        loadedState.messages = conversation.messages
-        loadedState.systemPrompt = conversation.systemPrompt
-        loadedState.modelParameters = conversation.modelParameters
-        loadedState.contextWindowTokens = conversation.contextWindowTokens
-        let selectedModel = loadedState.availableModels.first(where: { $0.id == conversation.modelId })
-            ?? loadedState.selectedModel
-        loadedState.selectedModel = selectedModel
-        loadedState.pendingAttachments = []
-        loadedState.inputText = ""
-        loadedState.inputRevision += 1
-        loadedState.errorMessage = nil
-        refreshContextUsage(in: &loadedState)
-        state = .loaded(loadedState)
     }
 
     func selectModel(_ model: LLMModel) {
