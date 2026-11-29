@@ -317,9 +317,9 @@ private extension HomeView {
         } detail: {
             detailContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    remoteBannerInset
-                }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            remoteBannerInset
         }
         .task {
             macHistory.send(.viewAppeared)
