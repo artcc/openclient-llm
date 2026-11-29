@@ -6,6 +6,7 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
 import SwiftUI
 import TipKit
 
@@ -13,6 +14,7 @@ struct ChatView: View {
     // MARK: - Properties
 
     @State var viewModel: ChatViewModel
+    @Environment(\.scenePhase) private var scenePhase
     @State var scrollState = ChatScrollState()
     @State var renderedMessageRevision = 0
     @State var frozenMessageListState: ChatMessageListState?
@@ -322,6 +324,10 @@ private extension ChatView {
                         showDocumentPicker: $showDocumentPicker,
                         showCameraPicker: $showCameraPicker,
                         state: inputBarState,
+                        inputText: Binding(
+                            get: { viewModel.composerText },
+                            set: { [chatID = loadedState.chatID] in viewModel.editComposerText($0, for: chatID) }
+                        ),
                         onSend: handleSend,
                         onStopStreaming: { viewModel.send(.stopStreamingTapped) },
                         onStartRecording: { viewModel.send(.startRecordingTapped) },
@@ -346,6 +352,14 @@ private extension ChatView {
                     viewModel.send(.itemsDropped($0))
                 }
             ))
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active { viewModel.flushDraft() }
+            }
+            .onReceive(
+                NotificationCenter.default.publisher(for: .chatDraftsDidChange).receive(on: DispatchQueue.main)
+            ) { notification in
+                viewModel.refreshDraft(for: notification.object as? UUID)
+            }
     }
 
     func handleViewDisappeared() {

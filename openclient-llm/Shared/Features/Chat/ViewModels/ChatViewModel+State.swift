@@ -71,4 +71,32 @@ extension ChatViewModel {
                 && !isStartingRecording && !isRecording && !isTranscribing
         }
     }
+
+    func loadConversation(_ conversation: Conversation) {
+        flushDraft()
+        cancelRecording()
+        cancelAttachmentPreparation()
+        cancelActiveStreaming()
+        initialFolderID = nil
+        guard case .loaded(var loadedState) = state else {
+            pendingConversation = conversation
+            return
+        }
+        persistenceBase = conversation
+        loadedState.conversation = conversation
+        loadedState.messages = conversation.messages
+        loadedState.systemPrompt = conversation.systemPrompt
+        loadedState.modelParameters = conversation.modelParameters
+        loadedState.contextWindowTokens = conversation.contextWindowTokens
+        let selectedModel = loadedState.availableModels.first(where: { $0.id == conversation.modelId })
+            ?? loadedState.selectedModel
+        loadedState.selectedModel = selectedModel
+        loadedState.pendingAttachments = []
+        loadedState.inputText = ""
+        loadedState.errorMessage = nil
+        restoreDraft(in: &loadedState)
+        loadedState.inputRevision += 1
+        refreshContextUsage(in: &loadedState)
+        state = .loaded(loadedState)
+    }
 }

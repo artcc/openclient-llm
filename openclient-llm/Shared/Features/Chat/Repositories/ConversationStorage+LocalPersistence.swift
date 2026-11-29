@@ -25,6 +25,7 @@ extension ConversationStorage {
             fileManager: fileManager,
             documentsURL: documentsURL
         )
+        try finishDraftRemoval()
         guard !fileManager.fileExists(atPath: directoryURL.path) else { return }
         try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
     }
@@ -102,17 +103,19 @@ extension ConversationStorage {
         if let deletedAt = snapshot.deleteAllMarker?.deletedAt {
             try manageFolderRecovery(purgeThrough: deletedAt)
         }
-        if isLocalCurrent {
-            guard !isCloudOutputCurrent(output, snapshot: snapshot) else { return }
-            try Task.checkCancellation()
-            try cloudSyncManager.applyConversationSyncOutput(output, basedOn: snapshot)
-            return
+        try commitDrafts(plan) {
+            if isLocalCurrent && plan.draftRemoval == nil {
+                guard !isCloudOutputCurrent(output, snapshot: snapshot) else { return }
+                try Task.checkCancellation()
+                try cloudSyncManager.applyConversationSyncOutput(output, basedOn: snapshot)
+            } else {
+                try commitSynchronizationTransaction(
+                    plan: plan,
+                    snapshot: snapshot,
+                    knownAttachmentKeys: knownAttachmentKeys
+                )
+            }
         }
-        try commitSynchronizationTransaction(
-            plan: plan,
-            snapshot: snapshot,
-            knownAttachmentKeys: knownAttachmentKeys
-        )
     }
 
     func commitSynchronizationTransaction(
@@ -127,6 +130,7 @@ extension ConversationStorage {
             attachmentKeys: knownAttachmentKeys.union(output.attachments.keys)
         )
         do {
+            if let removal = plan.draftRemoval { try stageDraftRemoval(removal) }
             try persistLocalAttachments(output.attachments)
             try persistLocal(output: output)
             try cleanupLocalAttachments(
@@ -451,6 +455,7 @@ extension ConversationStorage {
     ) -> Bool {
         guard snapshot.manifestData != nil,
               snapshot.folderState == output.folderState,
+              snapshot.drafts == output.drafts,
               snapshot.conversationData == output.conversationData,
               snapshot.attachmentData == output.attachments,
               snapshot.attachmentPlaceholders.isEmpty,

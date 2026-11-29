@@ -36,6 +36,16 @@ extension ConversationCloudObserver {
                 self.start()
             }
         }
-        lifecycleObservers = [intentObserver, identityObserver]
+        let draftObserver = notificationCenter.addObserver(
+            forName: .chatDraftDidChangeLocally,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.settingsManager.getIsCloudSyncEnabled() else { return }
+                self.handleMetadataChange()
+            }
+        }
+        lifecycleObservers = [intentObserver, identityObserver, draftObserver]
     }
 }

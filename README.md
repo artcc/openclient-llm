@@ -8,14 +8,13 @@
   <img src="https://img.shields.io/badge/License-AGPL%20v3.0-blue?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-iOS%2026+%20|%20iPadOS%2026+%20|%20macOS%2026+-blue?style=flat-square" alt="Platform" />
   <img src="https://img.shields.io/badge/Swift-6+-orange?style=flat-square&logo=swift" alt="Swift" />
-  <img src="https://img.shields.io/badge/Version-1.7.55-brightgreen?style=flat-square" alt="Version 1.7.55" />
+  <img src="https://img.shields.io/badge/Version-1.7.60-brightgreen?style=flat-square" alt="Version 1.7.60" />
 </p>
 
 OpenClient connects directly to the AI server you configure, without an OpenClient-hosted proxy or subscription.
 Requests may still reach providers configured behind your server, and the optional in-app feedback screen uses Votice.
 
-It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ollama.com), and OpenAI-compatible
-servers that provide the endpoints used by your selected features; point the app at your URL and use the models it exposes.
+It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ollama.com), and OpenAI-compatible servers that provide the endpoints used by your selected features; point the app at your URL and use the models it exposes.
 
 <p align="center">
   <a href="https://github.com/artcc/openclient-llm/releases"><strong>macOS Releases</strong></a>

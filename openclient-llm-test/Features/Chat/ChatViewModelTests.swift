@@ -63,6 +63,7 @@ final class ChatViewModelTests: XCTestCase {
         mockStreamingBackground = MockStreamingBackgroundUseCase()
         mockNotifyStreamingCompleted = MockNotifyStreamingCompletedUseCase()
         sut = ChatViewModel(
+            draftStore: try makeTemporaryChatDraftStore(),
             fetchModelsUseCase: mockFetchModels,
             prepareImageAttachmentUseCase: mockPrepareImageAttachment,
             attachmentRepository: mockAttachmentRepository,

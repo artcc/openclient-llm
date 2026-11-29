@@ -121,7 +121,8 @@ private extension CloudSyncManager {
             attachmentPlaceholders: attachmentResult.placeholders,
             attachmentConversationIds: attachmentResult.conversationIds,
             purgeMarker: purgeMarker,
-            folderState: try loadConversationFolderState(in: documentsURL)
+            folderState: try loadConversationFolderState(in: documentsURL),
+            drafts: try loadConversationDrafts(in: documentsURL)
         )
     }
 
@@ -236,6 +237,7 @@ private extension CloudSyncManager {
     ) throws {
         guard current.manifestData == snapshot.manifestData,
               current.folderState == snapshot.folderState,
+              current.drafts == snapshot.drafts,
               current.conversationData == snapshot.conversationData,
               current.tombstoneData == snapshot.tombstoneData,
               current.legacyTombstoneData == snapshot.legacyTombstoneData,
@@ -249,6 +251,7 @@ private extension CloudSyncManager {
             throw CloudSyncError.cloudContentChanged
         }
         try validateFolderTransition(output, from: snapshot)
+        try validateDraftTransition(output, from: snapshot)
     }
 
     func apply(
@@ -277,6 +280,9 @@ private extension CloudSyncManager {
             try validate(snapshot.session)
         }
         try writeConversations(output, session: snapshot.session, documentsURL: documentsURL)
+        try writeConversationDrafts(output.drafts, replacing: snapshot.drafts, in: documentsURL) {
+            try validate(snapshot.session)
+        }
         try validate(snapshot.session)
         try deleteUnreferencedAttachments(output: output, snapshot: snapshot, documentsURL: documentsURL)
         try validate(snapshot.session)

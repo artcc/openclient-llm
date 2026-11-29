@@ -17,7 +17,8 @@ struct ChatInputBarView: View {
     @Binding var showCameraPicker: Bool
 
     let state: ChatInputBarState
-    let onSend: (String) -> Void
+    @Binding var inputText: String
+    let onSend: () -> Void
     let onStopStreaming: () -> Void
     let onStartRecording: () -> Void
     let onStopRecording: () -> Void
@@ -25,7 +26,6 @@ struct ChatInputBarView: View {
     let onWebSearchToggled: () -> Void
     let onMCPButtonTapped: () -> Void
 
-    @State private var inputText = ""
     @State private var isPulsing = false
     @Binding var showActions: Bool
     @Binding var showImageFilePicker: Bool
@@ -98,9 +98,6 @@ struct ChatInputBarView: View {
         .animation(.spring(duration: 0.35), value: state.isTranscribing)
         .animation(.easeInOut(duration: 0.2), value: state.isSearchingWeb)
         .animation(.easeInOut(duration: 0.2), value: state.activeToolCallIds)
-        .onChange(of: state.inputRevision, initial: true) {
-            inputText = state.inputText
-        }
     }
 }
 
@@ -192,7 +189,7 @@ private extension ChatInputBarView {
 #if os(iOS)
                 .submitLabel(.send)
 #endif
-                .onSubmit(sendInput)
+                .onSubmit(onSend)
                 .frame(maxWidth: .infinity, minHeight: 44)
 
                 actionButton
@@ -426,7 +423,7 @@ private extension ChatInputBarView {
     }
 
     var sendButton: some View {
-        Button(action: sendInput) {
+        Button(action: onSend) {
             Image(systemName: "arrow.up.circle.fill").font(.title2).foregroundStyle(Color.appAccent)
                 .frame(minWidth: 44, minHeight: 44).contentShape(Circle())
         }
@@ -446,12 +443,6 @@ private extension ChatInputBarView {
     }
 
     // MARK: Actions
-
-    func sendInput() {
-        let text = inputText
-        inputText = ""
-        onSend(text)
-    }
 
     func startPulse() {
         isPulsing = false

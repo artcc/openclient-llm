@@ -44,6 +44,7 @@ extension ChatViewModel {
     }
 
     func sendMessage() {
+        commitComposerEdit()
         guard case .loaded(var loadedState) = state else { return }
         guard !loadedState.isPreparingAttachment,
               !loadedState.isStartingRecording, !loadedState.isRecording, !loadedState.isTranscribing else { return }
@@ -68,6 +69,7 @@ extension ChatViewModel {
     }
 
     func prepareMessageState(text: String, model: LLMModel, loadedState: inout LoadedState) -> UUID {
+        let draftParent = draftConversation(in: loadedState)
         if loadedState.conversation == nil, !isPrivateChat {
             loadedState.conversation = Conversation(
                 id: loadedState.pendingSessionId,
@@ -93,6 +95,10 @@ extension ChatViewModel {
                 : String(text.prefix(50))
         }
         state = .loaded(loadedState)
+        if let draftParent {
+            pendingDrafts[draftParent.id] = PendingDraft(text: "", parentRevision: draftParent.updatedAt)
+            flushDraft()
+        }
         return assistantMessage.id
     }
 

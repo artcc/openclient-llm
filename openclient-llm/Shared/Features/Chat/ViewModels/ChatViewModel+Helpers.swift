@@ -38,9 +38,11 @@ struct RequestContextConfiguration {
 extension ChatViewModel {
     func updateInput(_ text: String) {
         guard case .loaded(var loadedState) = state else { return }
+        editingText = nil
         loadedState.inputText = text
         loadedState.inputRevision += 1
         state = .loaded(loadedState)
+        scheduleDraftSave(text, for: loadedState)
     }
 
     func handleSuggestionTapped(_ prompt: String) {

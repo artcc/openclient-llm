@@ -37,11 +37,13 @@ extension CloudSyncManager {
 
     func loadConversationFolderState(in documentsURL: URL) throws -> ConversationFolderState {
         var state = try ConversationFolderState(
-            folders: readFolderRecords(in: documentsURL, directory: ConversationFolderState.foldersDirectory, id: \.id),
-            memberships: readFolderRecords(
+            folders: readConversationRecords(
+                in: documentsURL, directory: ConversationFolderState.foldersDirectory, id: \.id
+            ),
+            memberships: readConversationRecords(
                 in: documentsURL, directory: ConversationFolderState.membershipsDirectory, id: \.conversationId
             ),
-            tombstones: readFolderRecords(
+            tombstones: readConversationRecords(
                 in: documentsURL, directory: ConversationFolderState.tombstonesDirectory, id: \.id
             )
         )
@@ -57,17 +59,17 @@ extension CloudSyncManager {
         checkSession: () throws -> Void
     ) throws {
         try state.validate()
-        try writeFolderRecords(
+        try writeConversationRecords(
             state.tombstones, replacing: previous.tombstones,
             directory: documentsURL.appendingPathComponent(ConversationFolderState.tombstonesDirectory),
             id: \.id, checkSession: checkSession
         )
-        try writeFolderRecords(
+        try writeConversationRecords(
             state.folders, replacing: previous.folders,
             directory: documentsURL.appendingPathComponent(ConversationFolderState.foldersDirectory),
             id: \.id, checkSession: checkSession
         )
-        try writeFolderRecords(
+        try writeConversationRecords(
             state.memberships, replacing: previous.memberships,
             directory: documentsURL.appendingPathComponent(ConversationFolderState.membershipsDirectory),
             id: \.conversationId, checkSession: checkSession
@@ -75,8 +77,8 @@ extension CloudSyncManager {
     }
 }
 
-private extension CloudSyncManager {
-    func readFolderRecords<Record: Decodable>(
+extension CloudSyncManager {
+    func readConversationRecords<Record: Decodable>(
         in documentsURL: URL,
         directory: String,
         id: KeyPath<Record, UUID>
@@ -101,7 +103,7 @@ private extension CloudSyncManager {
         }
     }
 
-    func writeFolderRecords<Record: Codable & Equatable>(
+    func writeConversationRecords<Record: Codable & Equatable>(
         _ records: [Record],
         replacing previous: [Record],
         directory: URL,

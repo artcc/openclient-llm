@@ -89,6 +89,10 @@ applyTo: "{openclient-llm/Shared/Features/Chat/**/*.swift,openclient-llm/Shared/
 - Reflect action availability explicitly. Sending, stopping, attaching, speaking, and tool-related controls must match the
   current model selection, input, permission, capability, and streaming state.
 - Preserve draft content and pending attachments across incidental layout or focus changes.
+- For existing non-private chats, save unsent composer text verbatim after a short pause and flush pending edits when
+  leaving the chat or moving into the background. Restore the draft for the opened chat, including after relaunch.
+  Clear it on accepted send or explicit erasure; rejected sends retain it. Only text is persisted, separately from
+  messages. New chats before their first message and Private Chat keep their composer in memory.
 - Audio recording has a cancellable starting state while microphone authorization is pending. Show the recording
   indicator only after capture starts successfully, and measure duration from the recorder rather than wall-clock time.
 - Starting, recording, and transcribing block duplicate starts, sending, and app handoff. Recording failures and

@@ -137,6 +137,35 @@ final class CloudDataManagementPersistenceTests: XCTestCase {
         ))
     }
 
+    func test_deleteCloudData_draftRemovalFails_retainsParentSoRetryCanDeletePostMarkerDraft() async throws {
+        // Given: the marker is durable, but conversation cleanup has not yet run.
+        let manager = makeManager()
+        let initial = try await manager.deleteCloudData(categories: [.memory], marker: nil)
+        let chat = Conversation(modelId: "model", updatedAt: initial.marker.deletedAt.addingTimeInterval(-1))
+        try seedConversation(chat)
+        let draft = ChatDraftRecord(
+            conversationId: chat.id, text: "Offline edit", updatedAt: initial.marker.deletedAt.addingTimeInterval(1)
+        )
+        try seed(draft, directory: "ConversationDrafts", id: chat.id)
+        let draftURL = documentsURL.appendingPathComponent("ConversationDrafts/\(chat.id.uuidString).json")
+        let chatURL = documentsURL.appendingPathComponent("Conversations/\(chat.id.uuidString).json")
+        let interrupted = CloudSyncManager(
+            fileManager: FailingRemovalFileManager(failingURL: draftURL),
+            containerProvider: FixedCloudContainerProvider(url: rootURL)
+        )
+
+        // When / Then
+        let failure = try await interrupted.deleteCloudData(categories: [.conversations], marker: initial.marker)
+        XCTAssertEqual(failure.failedCategories, [.conversations])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: chatURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: draftURL.path))
+
+        let retry = try await manager.deleteCloudData(categories: [.conversations], marker: initial.marker)
+        XCTAssertTrue(retry.failedCategories.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: draftURL.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: chatURL.path))
+    }
+
     func test_completeLocalPurgeCleanup_restartLoadsCompletedJournal() async throws {
         // Given
         let manager = makeManager()
@@ -166,5 +195,20 @@ final class CloudDataManagementPersistenceTests: XCTestCase {
         try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
         let data = try SyncJSONCoding.makeEncoder().encode(value)
         try data.write(to: directoryURL.appendingPathComponent("\(id.uuidString).json"), options: .atomic)
+    }
+}
+
+// Safety: The failing target is immutable; all other operations retain FileManager's thread-safe implementation.
+nonisolated private final class FailingRemovalFileManager: FileManager, @unchecked Sendable {
+    private let failingURL: URL
+
+    init(failingURL: URL) {
+        self.failingURL = failingURL.standardizedFileURL
+        super.init()
+    }
+
+    override func removeItem(at url: URL) throws {
+        if url.standardizedFileURL == failingURL { throw CocoaError(.fileWriteNoPermission) }
+        try super.removeItem(at: url)
     }
 }
