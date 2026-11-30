@@ -29,9 +29,9 @@ import UIKit
 
 @MainActor
 protocol ContinuedProcessingTaskProtocol: AnyObject {
-    var expirationHandler: (() -> Void)? { get set }
     var progress: Progress { get }
 
+    func setExpirationHandler(_ handler: (@Sendable () -> Void)?)
     func updateTitle(_ title: String, subtitle: String)
     func setTaskCompleted(success: Bool)
 }
@@ -181,7 +181,7 @@ private final class BackgroundTaskSession {
             LogManager.debug("Continued background task started")
         case .terminal(let success):
             configure(task)
-            task.expirationHandler = nil
+            task.setExpirationHandler(nil)
             complete(task, success: success)
         case .legacy, .continued:
             task.setTaskCompleted(success: false)
@@ -218,7 +218,7 @@ private final class BackgroundTaskSession {
             system.cancelContinuedTask(identifier: identifier)
         case .continued(let task):
             state = .terminal(success: success)
-            task.expirationHandler = nil
+            task.setExpirationHandler(nil)
             complete(task, success: success)
         case .legacy(let taskIdentifier):
             state = .terminal(success: success)
@@ -232,8 +232,13 @@ private final class BackgroundTaskSession {
     private func configure(_ task: ContinuedProcessingTaskProtocol) {
         task.progress.totalUnitCount = 100
         applyProgress(to: task)
-        task.expirationHandler = { [weak self] in
-            self?.expire()
+        task.setExpirationHandler { [weak self] in
+            // BackgroundTasks can deliver expiration independently of the launch queue.
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { self?.expire() }
+            } else {
+                Task { @MainActor [weak self] in self?.expire() }
+            }
         }
     }
 
@@ -258,7 +263,7 @@ private final class BackgroundTaskSession {
             system.cancelContinuedTask(identifier: identifier)
         case .continued(let task):
             state = .terminal(success: false)
-            task.expirationHandler = nil
+            task.setExpirationHandler(nil)
             continuedTask = task
         case .legacy(let taskIdentifier):
             state = .terminal(success: false)
@@ -331,12 +336,11 @@ private final class SystemContinuedProcessingTask: ContinuedProcessingTaskProtoc
         self.task = task
     }
 
-    var expirationHandler: (() -> Void)? {
-        get { task.expirationHandler }
-        set { task.expirationHandler = newValue }
-    }
-
     var progress: Progress { task.progress }
+
+    func setExpirationHandler(_ handler: (@Sendable () -> Void)?) {
+        task.expirationHandler = handler
+    }
 
     func updateTitle(_ title: String, subtitle: String) {
         task.updateTitle(title, subtitle: subtitle)

@@ -226,6 +226,7 @@ private extension CloudSyncManager {
         let templates = try await loadTemplatesFromCloud()
         var revisions = conversations.conversations.values.map(\.updatedAt)
         revisions += conversations.folderState.revisions
+        revisions += conversations.drafts.values.map(\.updatedAt)
         revisions += conversations.tombstones.map(\.deletedAt)
         revisions += [conversations.deleteAllMarker?.deletedAt].compactMap { $0 }
         switch profile.state {
@@ -285,29 +286,40 @@ private extension CloudSyncManager {
 
     func purgeConversations(in documentsURL: URL, marker: CloudPurgeMarker) throws {
         let previous = try loadConversationFolderState(in: documentsURL)
+        let drafts = try loadConversationDrafts(in: documentsURL)
         var folders = previous
         folders.purge(through: marker.deletedAt)
         let directory = documentsURL.appendingPathComponent("Conversations", isDirectory: true)
         var survivingIds = Set<UUID>()
+        var deleted: [(id: UUID, url: URL)] = []
         if fileManager.fileExists(atPath: directory.path) {
             for url in try categoryContents(of: directory) where url.pathExtension == "json" {
                 let conversation = try decode(Conversation.self, at: url)
                 if conversation.updatedAt > marker.deletedAt {
                     survivingIds.insert(conversation.id)
                 } else {
-                    try removeCategoryItemIfPresent(at: url)
+                    deleted.append((conversation.id, url))
                 }
             }
         }
         try writeConversationFolderState(folders, replacing: previous, in: documentsURL) {
             guard try readPurgeMarker(in: documentsURL) == marker else { throw CloudSyncError.cloudContentChanged }
         }
+        let deletedIds = Set(deleted.map(\.id))
+        let survivingDrafts = drafts.filter { !deletedIds.contains($0.key) && $0.value.updatedAt > marker.deletedAt }
+        try writeConversationDrafts(survivingDrafts, replacing: drafts, in: documentsURL) {
+            guard try readPurgeMarker(in: documentsURL) == marker else { throw CloudSyncError.cloudContentChanged }
+        }
         let attachmentsURL = documentsURL.appendingPathComponent("Attachments", isDirectory: true)
-        guard fileManager.fileExists(atPath: attachmentsURL.path) else { return }
-        for url in try categoryContents(of: attachmentsURL) {
-            let folderId = UUID(uuidString: url.lastPathComponent)
-            guard folderId.map({ !survivingIds.contains($0) }) ?? true else { continue }
-            try removeCategoryItemIfPresent(at: url)
+        if fileManager.fileExists(atPath: attachmentsURL.path) {
+            for url in try categoryContents(of: attachmentsURL) {
+                let folderId = UUID(uuidString: url.lastPathComponent)
+                guard folderId.map({ !survivingIds.contains($0) }) ?? true else { continue }
+                try removeCategoryItemIfPresent(at: url)
+            }
+        }
+        for parent in deleted {
+            try removeCategoryItemIfPresent(at: parent.url)
         }
     }
 

@@ -25,6 +25,8 @@ final class MockCloudSyncManager: CloudSyncManagerProtocol, @unchecked Sendable 
     var deleteAllCalled: Bool = false
     var syncError: Error?
     var validationError: Error?
+    var validateConversationHandler: (@Sendable () throws -> Void)?
+    var applyConversationHandler: (@Sendable () throws -> Void)?
     var loadError: Error?
     var conversationLoadError: Error?
     var profileLoadError: Error?
@@ -53,6 +55,7 @@ final class MockCloudSyncManager: CloudSyncManagerProtocol, @unchecked Sendable 
     var pendingConversationDownloads: Bool = false
     var cloudTombstones: [ConversationTombstone] = []
     var cloudFolderState = ConversationFolderState()
+    var cloudDrafts: [UUID: ChatDraftRecord] = [:]
     var cloudDeleteAllMarker: ConversationDeleteAllMarker?
     var cloudAttachmentData: [CloudAttachmentKey: Data] = [:]
     var materializedConversationIds: [UUID] = []
@@ -118,7 +121,8 @@ extension MockCloudSyncManager {
             attachmentPlaceholders: [],
             attachmentConversationIds: Set(cloudAttachmentData.keys.map(\.conversationId)),
             purgeMarker: purgeMarker,
-            folderState: cloudFolderState
+            folderState: cloudFolderState,
+            drafts: cloudDrafts
         )
     }
 
@@ -126,6 +130,7 @@ extension MockCloudSyncManager {
         _ output: ConversationCloudSyncOutput,
         basedOn snapshot: ConversationCloudSyncSnapshot
     ) throws {
+        try applyConversationHandler?()
         if let syncError { throw syncError }
         try requireCloudAvailable()
         let outputIds = Set(output.conversations.map(\.id))
@@ -134,6 +139,7 @@ extension MockCloudSyncManager {
         cloudConversations = output.conversations
         cloudTombstones = output.tombstones
         cloudFolderState = output.folderState
+        cloudDrafts = output.drafts
         cloudDeleteAllMarker = output.deleteAllMarker
         cloudAttachmentData = output.attachments
     }
@@ -143,6 +149,7 @@ extension MockCloudSyncManager {
         basedOn snapshot: ConversationCloudSyncSnapshot
     ) throws {
         if let validationError { throw validationError }
+        try validateConversationHandler?()
         try requireCloudAvailable()
     }
 

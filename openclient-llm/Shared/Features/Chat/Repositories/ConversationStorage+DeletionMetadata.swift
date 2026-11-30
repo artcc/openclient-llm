@@ -80,17 +80,21 @@ extension ConversationStorage {
 
     func applyLocalDelete(_ conversationId: UUID) throws {
         let conversationDate = try loadLocalConversation(id: conversationId)?.updatedAt
+        let draft = try draftStore.record(for: conversationId)
         let existingTombstoneDate = try loadTombstones()
             .first(where: { $0.conversationId == conversationId })?.deletedAt
-        let hasNewerConversation = conversationDate.map { $0 > existingTombstoneDate ?? .distantPast } == true
-        if existingTombstoneDate == nil || hasNewerConversation {
-            let barrier = [conversationDate, existingTombstoneDate].compactMap { $0 }.max()
-            let tombstone = ConversationTombstone(
-                conversationId: conversationId,
-                deletedAt: nextModificationDate(after: barrier)
-            )
+        let newestRevision = [conversationDate, draft?.updatedAt].compactMap { $0 }.max()
+        let hasNewerConversation = newestRevision.map { $0 > existingTombstoneDate ?? .distantPast } == true
+        let deletedAt: Date
+        if let existingTombstoneDate, !hasNewerConversation {
+            deletedAt = existingTombstoneDate
+        } else {
+            let barrier = [newestRevision, existingTombstoneDate].compactMap { $0 }.max()
+            deletedAt = try nextLocalDeletionDate(after: barrier)
+            let tombstone = ConversationTombstone(conversationId: conversationId, deletedAt: deletedAt)
             try saveTombstones(try mergedTombstones([tombstone]))
         }
+        try stageDraftRemoval([:], deletedParents: [conversationId: deletedAt])
         var state = try readFolderState()
         state.memberships.removeAll { $0.conversationId == conversationId }
         state.discardUnassignedCreationPlacements()
@@ -131,35 +135,41 @@ extension ConversationStorage {
     }
 
     func applyLocalDeleteAll(createCloudMarker: Bool) throws {
+        let drafts = try draftStore.snapshot()
+        let newestRevision = try (loadLocalConversations().map(\.updatedAt) + drafts.values.map(\.updatedAt)).max()
+        let deletedAt: Date
         if createCloudMarker {
-            let newestConversationDate = try loadLocalConversations().map(\.updatedAt).max()
             let existingMarkerDate = try loadDeleteAllMarker()?.deletedAt
-            let hasNewerConversation = newestConversationDate.map {
+            let hasNewerConversation = newestRevision.map {
                 $0 > existingMarkerDate ?? .distantPast
             } == true
-            if existingMarkerDate == nil || hasNewerConversation {
-                let barrier = [newestConversationDate, existingMarkerDate].compactMap { $0 }.max()
-                try saveDeleteAllMarker(
-                    ConversationDeleteAllMarker(deletedAt: nextModificationDate(after: barrier))
-                )
+            if let existingMarkerDate, !hasNewerConversation {
+                deletedAt = existingMarkerDate
+            } else {
+                let barrier = [newestRevision, existingMarkerDate].compactMap { $0 }.max()
+                deletedAt = try nextLocalDeletionDate(after: barrier)
+                try saveDeleteAllMarker(ConversationDeleteAllMarker(deletedAt: deletedAt))
             }
         } else {
-            let newestConversationDate = try loadLocalConversations().map(\.updatedAt).max()
             let existingResetDate = try loadLocalResetMarker()?.deletedAt
-            try saveLocalResetMarker(ConversationDeleteAllMarker(
-                deletedAt: nextModificationDate(after: [
-                    newestConversationDate,
-                    existingResetDate
-                ].compactMap { $0 }.max())
-            ))
+            let draftBarrier = try draftStore.latestDeletionBarrier()
+            let barrier = [newestRevision, existingResetDate, draftBarrier].compactMap { $0 }.max()
+            deletedAt = try nextLocalDeletionDate(after: barrier)
+            try saveLocalResetMarker(ConversationDeleteAllMarker(deletedAt: deletedAt))
             try removeLocalFileIfPresent(tombstonesURL)
             try removeLocalFileIfPresent(deleteAllMarkerURL)
         }
+        try stageDraftRemoval([:], purgeThrough: deletedAt, reset: true)
         try removeAllPendingMutations()
         try removeAllPendingDeletions()
         try removeLocalFileIfPresent(documentsURL.appendingPathComponent(ConversationFolderState.fileName))
         try removeLocalFileIfPresent(directoryURL)
         try attachmentRepository.deleteAll()
+    }
+
+    private func nextLocalDeletionDate(after barrier: Date?) throws -> Date {
+        let next = max(Date(), barrier?.addingTimeInterval(0.001) ?? .distantPast)
+        return try makeDecoder().decode(Date.self, from: makeEncoder().encode(next))
     }
 
     func deletionTombstone(
@@ -170,7 +180,9 @@ extension ConversationStorage {
             .first { $0.conversationId == conversationId }
         let newestRevision = [
             try loadLocalConversation(id: conversationId)?.updatedAt,
-            snapshot.conversations[conversationId]?.updatedAt
+            snapshot.conversations[conversationId]?.updatedAt,
+            try draftStore.record(for: conversationId)?.updatedAt,
+            snapshot.drafts[conversationId]?.updatedAt
         ].compactMap { $0 }.max()
         if let existingTombstone,
            newestRevision.map({ $0 < existingTombstone.deletedAt }) ?? true {
@@ -195,7 +207,8 @@ extension ConversationStorage {
         let chatRevisions = try loadLocalConversations().map(\.updatedAt)
             + snapshot.conversations.values.map(\.updatedAt)
         let folderRevisions = try readFolderState().revisions + snapshot.folderState.revisions
-        let newestRevision = (chatRevisions + folderRevisions).max()
+        let draftRevisions = try draftStore.snapshot().values.map(\.updatedAt) + snapshot.drafts.values.map(\.updatedAt)
+        let newestRevision = (chatRevisions + folderRevisions + draftRevisions).max()
         if let existingMarker,
            newestRevision.map({ $0 < existingMarker.deletedAt }) ?? true {
             return existingMarker
@@ -208,6 +221,7 @@ extension ConversationStorage {
 
     func removeRecoveryData(conversationId: UUID) throws {
         guard fileManager.fileExists(atPath: recoveryDirectoryURL.path) else { return }
+        try manageDraftRecovery { $0.conversationId == conversationId }
         let urls = try fileManager.contentsOfDirectory(at: recoveryDirectoryURL, includingPropertiesForKeys: nil)
         for url in urls where url.lastPathComponent.hasPrefix(conversationId.uuidString) {
             try fileManager.removeItem(at: url)

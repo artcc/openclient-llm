@@ -37,5 +37,11 @@ extension ConversationStorage {
         let resolvedPendingDeletionIds: Set<UUID>
         let localAttachmentKeys: Set<CloudAttachmentKey>
         let localConflictAttachmentKeys: Set<CloudAttachmentKey>
+        let localDrafts: ChatDraftStore.Snapshot
+        let draftRemoval: ChatDraftStore.Removal?
+
+        var stagedDrafts: ChatDraftStore.Snapshot {
+            localDrafts.merging(output.drafts) { _, winner in winner }
+        }
     }
 }

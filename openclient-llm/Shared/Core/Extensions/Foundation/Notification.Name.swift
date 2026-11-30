@@ -15,6 +15,8 @@ extension Notification.Name {
     /// Posted whenever a conversation is persisted (message sent, updated, etc.).
     /// ConversationListViewModel observes this to reload the list without recreating views.
     nonisolated static let conversationDidUpdate = Notification.Name("openclient.conversationDidUpdate")
+    nonisolated static let chatDraftsDidChange = Notification.Name("openclient.chatDraftsDidChange")
+    nonisolated static let chatDraftDidChangeLocally = Notification.Name("openclient.chatDraftDidChangeLocally")
     nonisolated static let promptTemplatesDidChangeExternally = Notification.Name(
         "openclient.promptTemplatesDidChangeExternally"
     )

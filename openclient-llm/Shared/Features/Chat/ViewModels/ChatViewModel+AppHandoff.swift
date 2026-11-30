@@ -20,7 +20,7 @@ extension ChatViewModel {
 
     var canPrepareForAppHandoff: Bool {
         guard case .loaded(let loadedState) = state else { return false }
-        return loadedState.inputText.isEmpty
+        return composerText.isEmpty
             && loadedState.pendingAttachments.isEmpty
             && !loadedState.isPreparingAttachment
             && !loadedState.isRecording

@@ -27,6 +27,7 @@ final class ConversationCloudObserverTests: XCTestCase {
             "/PromptTemplateTombstones",
             "/Conversations",
             "/ConversationFolders",
+            "/ConversationDrafts",
             "/ConversationFolderMemberships",
             "/ConversationFolderTombstones",
             "/ConversationTombstones",
@@ -130,6 +131,36 @@ final class ConversationCloudObserverTests: XCTestCase {
         XCTAssertEqual(synchronizeAppData.executeCallCount, 0)
     }
 
+    func test_localDraftChange_readyBaseline_requestsSynchronization() async {
+        // Given
+        let center = NotificationCenter()
+        let settings = MockSettingsManager()
+        settings.isCloudSyncEnabled = true
+        let synchronize = MockSynchronizeAppDataUseCase()
+        synchronize.result = AppSynchronizationResult(outcomes: [.conversations: .synchronized])
+        let readiness = CloudMetadataReadiness()
+        let sut = ConversationCloudObserver(
+            settingsManager: settings,
+            cloudSyncManager: MockCloudSyncManager(),
+            synchronizeAppDataUseCase: synchronize,
+            notificationCenter: center,
+            metadataReadiness: readiness,
+            metadataDebounceDuration: .zero
+        )
+        let session = CloudSyncSession(containerURL: URL(fileURLWithPath: "/test-cloud"), identity: Data([1]))
+        sut.metadataSession = session
+        sut.hasEstablishedBaseline = true
+        readiness.setReady(for: session)
+
+        // When
+        center.post(name: .chatDraftDidChangeLocally, object: nil)
+        await sut.metadataDebounceTask?.value
+        await sut.synchronizationTask?.value
+
+        // Then
+        XCTAssertEqual(synchronize.executeCallCount, 1)
+    }
+
     func test_handleMetadataChange_syncDisabled_doesNotSynchronize() async {
         // Given
         let settingsManager = MockSettingsManager()
@@ -221,8 +252,7 @@ final class ConversationCloudObserverTests: XCTestCase {
 
         // When
         sut.synchronizeDetectedChanges()
-        while synchronizeAppData.executeCallCount == 0 { await Task.yield() }
-        while recorder.names.count < 3 { await Task.yield() }
+        await sut.synchronizationTask?.value
 
         // Then
         XCTAssertEqual(synchronizeAppData.executeCallCount, 1)

@@ -33,6 +33,7 @@ nonisolated struct ConversationCloudSyncSnapshot: Sendable {
     let attachmentConversationIds: Set<UUID>
     var purgeMarker: CloudPurgeMarker?
     var folderState: ConversationFolderState
+    var drafts: [UUID: ChatDraftRecord]
 
     init(
         session: CloudSyncSession,
@@ -48,7 +49,8 @@ nonisolated struct ConversationCloudSyncSnapshot: Sendable {
         attachmentPlaceholders: Set<CloudAttachmentKey>,
         attachmentConversationIds: Set<UUID> = [],
         purgeMarker: CloudPurgeMarker? = nil,
-        folderState: ConversationFolderState = ConversationFolderState()
+        folderState: ConversationFolderState = ConversationFolderState(),
+        drafts: [UUID: ChatDraftRecord] = [:]
     ) {
         self.session = session
         self.manifestData = manifestData
@@ -64,6 +66,7 @@ nonisolated struct ConversationCloudSyncSnapshot: Sendable {
         self.attachmentConversationIds = attachmentConversationIds
         self.purgeMarker = purgeMarker
         self.folderState = folderState
+        self.drafts = drafts
     }
 }
 
@@ -74,6 +77,7 @@ nonisolated struct ConversationCloudSyncOutput: Sendable {
     let deleteAllMarker: ConversationDeleteAllMarker?
     let attachments: [CloudAttachmentKey: Data]
     var folderState = ConversationFolderState()
+    var drafts: [UUID: ChatDraftRecord] = [:]
 }
 
 nonisolated enum ConversationAttachmentPath {

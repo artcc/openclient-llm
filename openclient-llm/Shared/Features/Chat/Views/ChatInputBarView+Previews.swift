@@ -12,6 +12,7 @@ private struct ChatInputBarPreview: View {
     var model = LLMModel(id: "Preview", capabilities: [.functionCalling])
     var isStartingRecording = false
     @State private var showActions = true
+    @State private var text = "Help me review this layout."
 
     var body: some View {
         ChatInputBarView(
@@ -19,11 +20,11 @@ private struct ChatInputBarPreview: View {
             showDocumentPicker: .constant(false),
             showCameraPicker: .constant(false),
             state: ChatInputBarState(loadedState: .init(
-                inputText: "Help me review this layout.",
                 selectedModel: model,
                 isStartingRecording: isStartingRecording
             )),
-            onSend: { _ in },
+            inputText: $text,
+            onSend: { text = "" },
             onStopStreaming: {},
             onStartRecording: {},
             onStopRecording: {},

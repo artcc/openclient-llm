@@ -6,7 +6,7 @@ description: "Use when implementing or changing iCloud synchronization, iCloud D
 
 ## Scope
 
-OpenClient synchronizes conversations, their attachments and folder organization, the user profile, memory items, custom prompt templates, and
+OpenClient synchronizes conversations, their text drafts, attachments and folder organization, the user profile, memory items, custom prompt templates, and
 their deletion metadata through the private iCloud Documents container. The contract is file based through `Codable` and
 `FileManager`; SwiftData, CloudKit records, third-party databases, and server-side synchronization are outside its scope.
 
@@ -32,6 +32,7 @@ Neither the developer nor the configured LiteLLM server can access it.
 ```text
 Documents/
   Conversations/<conversation UUID>.json
+  ConversationDrafts/<conversation UUID>.json
   Attachments/<conversation UUID>/<attachment file>
   ConversationTombstones/<conversation UUID>.json
   ConversationTombstones.json
@@ -115,6 +116,10 @@ deterministically; persist and verify local then cloud output; and apply deletio
 - Conversations are keyed by `Conversation.id`; the newest valid `updatedAt` wins. A tombstone rejects versions not newer
   than its deletion date. Attachments are children of conversations; referenced files are materialized, and unreferenced
   cloud folders are removed only after verified parent reconciliation.
+- Composer drafts belong to existing conversations and reconcile by conversation UUID and their own `updatedAt`.
+  An explicitly cleared draft retains an empty text revision so an older offline copy cannot reappear. Editing a draft
+  does not change the conversation timestamp, history, or attachments. Drafts follow conversation deletion and purge;
+  missing draft files in older containers are valid.
 - Folder organization is additive within the conversations category. Each folder has `id`, `name`, and `updatedAt`;
   each membership has `conversationId`, an optional `folderId`, and an independent `updatedAt`. Moving a chat or renaming
   a folder does not change the chat payload, timestamp, or attachments. An explicit move to the root persists a nil

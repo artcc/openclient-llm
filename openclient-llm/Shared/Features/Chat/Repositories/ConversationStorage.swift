@@ -162,6 +162,7 @@ actor ConversationStorage {
             try transaction.rollback()
             throw error
         }
+        try finishDraftRemoval()
         try removeRecoveryData(conversationId: conversationId)
     }
 
@@ -259,26 +260,23 @@ extension ConversationStorage {
             snapshot: snapshot,
             pendingDeletionIds: pendingDeletionIds
         )
-        var merged = try mergeConversations(context: MergeContext(
+        let context = MergeContext(
             local: local,
             snapshot: snapshot,
             tombstones: tombstones,
             deleteAllMarker: marker,
             pendingMutationBases: pendingMutationBases,
             localAttachmentData: localAttachmentData
-        ))
+        )
+        var merged = try mergeConversations(context: context)
         let mutatedConversation = try mutateMergedConversation(
             conversationId: conversationId,
             merged: &merged,
             attachmentData: mutationAttachmentData,
             mutation: mutation
         )
-        let output = try makeSyncOutput(
-            merged: merged,
-            tombstones: tombstones,
-            marker: marker,
-            snapshot: snapshot
-        )
+        var output = try makeSyncOutput(merged: merged, tombstones: tombstones, marker: marker, snapshot: snapshot)
+        let drafts = try planDraftSynchronization(output: &output, context: context)
         let localAttachmentKeys = try storedAttachmentKeys(in: Array(local.values.values))
         let localConflictAttachmentKeys = try localConflictAttachmentKeys(
             local: local,
@@ -292,7 +290,9 @@ extension ConversationStorage {
             resolvedPendingMutationIds: Set(pendingMutationBases.keys),
             resolvedPendingDeletionIds: pendingDeletionIds,
             localAttachmentKeys: localAttachmentKeys,
-            localConflictAttachmentKeys: localConflictAttachmentKeys
+            localConflictAttachmentKeys: localConflictAttachmentKeys,
+            localDrafts: drafts.local,
+            draftRemoval: drafts.removal
         )
     }
 

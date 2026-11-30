@@ -24,7 +24,7 @@ extension ConversationStorage {
         let markers = Dictionary((local.tombstones + remote.tombstones).map { ($0.id, $0) }) {
             $0.deletedAt >= $1.deletedAt ? $0 : $1
         }
-        let folders = try mergeFolderRecords(
+        let folders = try mergeRevisionedRecords(
             (local.folders + remote.folders).filter { markers[$0.id] == nil },
             id: \.id, date: \.updatedAt, recovery: ConversationFolderState.foldersDirectory
         )
@@ -47,7 +47,7 @@ extension ConversationStorage {
             })
             local.memberships.removeAll { superseded.contains($0.conversationId) }
         }
-        let memberships = try mergeFolderRecords(
+        let memberships = try mergeRevisionedRecords(
             local.memberships.filter(keepMembership) + remoteMemberships,
             id: \.conversationId, date: \.updatedAt, recovery: ConversationFolderState.membershipsDirectory
         )
@@ -70,8 +70,8 @@ extension ConversationStorage {
     }
 }
 
-private extension ConversationStorage {
-    func mergeFolderRecords<Record: Codable & Equatable>(
+extension ConversationStorage {
+    func mergeRevisionedRecords<Record: Codable & Equatable>(
         _ records: [Record],
         id: KeyPath<Record, UUID>,
         date: KeyPath<Record, Date>,
