@@ -105,17 +105,8 @@ final class AudioPlayerManagerTests: XCTestCase {
         }
         await fulfillment(of: [firstStarted], timeout: 2)
 
-        let secondStarted = expectation(description: "Replacement started")
-        let finished = expectation(description: "Replacement finished successfully")
-        Task {
-            do {
-                try await sut.play(data: Data(), messageId: messageId) { secondStarted.fulfill() }
-            } catch {
-                XCTFail("Unexpected playback failure: \(error)")
-            }
-            finished.fulfill()
-        }
-        await fulfillment(of: [replaced, secondStarted], timeout: 2)
+        let finished = await startSuccessor(sut, messageID: messageId)
+        await fulfillment(of: [replaced], timeout: 2)
 
         first.onFinish?(.invalidAudio)
         XCTAssertEqual(sut.playingMessageId, messageId)
@@ -148,21 +139,157 @@ final class AudioPlayerManagerTests: XCTestCase {
         XCTAssertNil(sut.playingMessageId)
         XCTAssertEqual(session.stopCount, 1)
     }
+
+    func test_withReadingSession_twoClips_reusesSessionAndIgnoresLateClipCompletion() async throws {
+        let session = PlaybackSessionStub()
+        var sessionCount = 0
+        let sut = AudioPlayerManager {
+            sessionCount += 1
+            return session
+        }
+        let messageID = UUID()
+
+        try await sut.withReadingSession {
+            try await sut.play(data: Data(), messageId: messageID) { session.onFinish?(nil) }
+            let firstCompletion = session.onFinish
+            XCTAssertEqual(session.stopCount, 0)
+            XCTAssertFalse(sut.isPlaying)
+
+            try await sut.play(data: Data(), messageId: messageID) {
+                firstCompletion?(.invalidAudio)
+                XCTAssertEqual(sut.playingMessageId, messageID)
+                session.onFinish?(nil)
+            }
+            XCTAssertEqual(session.stopCount, 0)
+        }
+
+        XCTAssertEqual(sessionCount, 1)
+        XCTAssertEqual(session.stopCount, 1)
+        XCTAssertFalse(sut.isPlaying)
+    }
+
+    func test_withReadingSession_playAndStopAnotherManager_keepsBothReadingsIndependent() async throws {
+        let firstSession = PlaybackSessionStub()
+        let secondSession = PlaybackSessionStub()
+        let first = AudioPlayerManager { firstSession }
+        let second = AudioPlayerManager { secondSession }
+        let started = expectation(description: "Second manager started its own playback")
+        let messageID = UUID()
+
+        try await first.withReadingSession {
+            let playback = Task {
+                try await second.play(data: Data(), messageId: messageID) { started.fulfill() }
+            }
+            await self.fulfillment(of: [started], timeout: 2)
+            XCTAssertEqual(second.playingMessageId, messageID)
+
+            second.stop()
+            XCTAssertFalse(second.isPlaying)
+            XCTAssertEqual(secondSession.stopCount, 1)
+            secondSession.onFinish?(nil)
+            do {
+                try await playback.value
+                XCTFail("Stopping the second manager must cancel its playback")
+            } catch {
+                XCTAssertTrue(error is CancellationError)
+            }
+
+            XCTAssertEqual(firstSession.stopCount, 0)
+            try await first.play(data: Data(), messageId: messageID) { firstSession.onFinish?(nil) }
+        }
+
+        XCTAssertEqual(firstSession.stopCount, 1)
+    }
+
+    func test_withReadingSession_interruptedBetweenClips_cancelsPrefetchAndProtectsSuccessor() async {
+        let first = PlaybackSessionStub()
+        let second = PlaybackSessionStub()
+        var sessions = [first, second]
+        let sut = AudioPlayerManager { sessions.removeFirst() }
+        let waiting = expectation(description: "Waiting for synthesis after the first clip")
+        let cancelled = expectation(description: "Prefetch received cancellation")
+        let interrupted = expectation(description: "Caller received the interruption before prefetch returned")
+        let cleanedUp = expectation(description: "Interrupted body finished its late cleanup")
+        var releasePrefetch: CheckedContinuation<Void, Never>?
+        let messageID = UUID()
+
+        @MainActor func prefetch() async {
+            await withTaskCancellationHandler {
+                await withCheckedContinuation {
+                    releasePrefetch = $0
+                    waiting.fulfill()
+                }
+            } onCancel: {
+                cancelled.fulfill()
+            }
+        }
+        Task {
+            do {
+                try await sut.withReadingSession {
+                    try await sut.play(data: Data(), messageId: messageID) { first.onFinish?(nil) }
+                    await prefetch()
+                    sut.stop()
+                    cleanedUp.fulfill()
+                }
+                XCTFail("Expected interruption")
+            } catch {
+                XCTAssertEqual(error as? AudioPlaybackError, .interrupted)
+            }
+            interrupted.fulfill()
+        }
+        await fulfillment(of: [waiting], timeout: 2)
+        first.onInterrupt?()
+        await fulfillment(of: [interrupted, cancelled], timeout: 2)
+        XCTAssertEqual(first.stopCount, 1)
+
+        let finished = await startSuccessor(sut, messageID: messageID)
+        first.onInterrupt?()
+        releasePrefetch?.resume()
+        await fulfillment(of: [cleanedUp], timeout: 2)
+
+        XCTAssertEqual(sut.playingMessageId, messageID)
+        XCTAssertEqual(second.stopCount, 0)
+        second.onFinish?(nil)
+        await fulfillment(of: [finished], timeout: 2)
+        XCTAssertEqual(second.stopCount, 1)
+    }
+
+    private func startSuccessor(_ manager: AudioPlayerManager, messageID: UUID) async -> XCTestExpectation {
+        let started = expectation(description: "Successor started")
+        let finished = expectation(description: "Successor finished")
+        Task {
+            do {
+                try await manager.play(data: Data(), messageId: messageID) { started.fulfill() }
+            } catch {
+                XCTFail("Unexpected successor failure: \(error)")
+            }
+            finished.fulfill()
+        }
+        await fulfillment(of: [started], timeout: 2)
+        return finished
+    }
 }
 
 @MainActor
 private final class PlaybackSessionStub: AudioPlaybackSessionProtocol {
     var startError: AudioPlaybackError?
     var onFinish: (@MainActor (AudioPlaybackError?) -> Void)?
+    var onInterrupt: (@MainActor () -> Void)?
     private(set) var stopCount = 0
+
+    func observeInterruptions(_ onInterrupt: @escaping @MainActor () -> Void) {
+        self.onInterrupt = onInterrupt
+    }
 
     func start(data: Data, onFinish: @escaping @MainActor (AudioPlaybackError?) -> Void) throws {
         if let startError { throw startError }
         self.onFinish = onFinish
     }
 
+    // Keep callbacks so tests can deliver events already queued when a clip or reading stopped.
+    func stopClip() {}
+
     func stop() {
-        // Keep the callback so a test can deliver events already queued when the player stopped.
         stopCount += 1
     }
 }

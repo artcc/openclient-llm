@@ -49,16 +49,16 @@ extension ChatViewModel {
             apiClient: makeChatAPIClient(chatID: current.chatID)
         ))
         let voice = getChatPreferencesUseCase.getSelectedTTSVoice(forModelId: model)
-        speechTask = Task { [weak self, playAudioUseCase, messageID = source.id] in
+        let reading = ReadAloudUseCase(synthesis: synthesis, player: playAudioUseCase, model: model, voice: voice)
+        speechTask = Task { [weak self, messageID = source.id] in
             do {
-                try Task.checkCancellation()
-                let data = try await synthesis.execute(text: operation.text, model: model, voice: voice)
-                guard self?.speechOperation?.id == operation.id, !Task.isCancelled else { return }
-                try await playAudioUseCase.play(data: data, messageId: messageID) { [weak self] in
+                try await reading.execute(text: operation.text, messageID: messageID) { [weak self] phase in
                     guard let self, speechOperation?.id == operation.id, case .loaded(var current) = state else {
                         return
                     }
-                    current.speechPlayback = .playing(messageID)
+                    let playback: ChatSpeechPlayback = phase == .playing ? .playing(messageID) : .preparing(messageID)
+                    guard current.speechPlayback != playback else { return }
+                    current.speechPlayback = playback
                     state = .loaded(current)
                 }
                 self?.finishSpeech(operationID: operation.id)

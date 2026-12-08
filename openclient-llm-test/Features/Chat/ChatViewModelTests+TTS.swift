@@ -324,7 +324,7 @@ extension ChatViewModelTests {
 
 // MARK: - Helpers
 
-private extension ChatViewModelTests {
+extension ChatViewModelTests {
     @discardableResult
     func configureSpeech(messages: [ChatMessage]) -> MockSynthesizeSpeechUseCase {
         let synthesize = MockSynthesizeSpeechUseCase()
@@ -349,7 +349,7 @@ private extension ChatViewModelTests {
         return synthesize
     }
 
-    func holdPlayback(of message: ChatMessage) -> SpeechGate {
+    private func holdPlayback(of message: ChatMessage) -> SpeechGate {
         let playing = SpeechGate("Playing \(message.id)")
         mockPlayAudio.playHandler = { _, onStarted in
             onStarted()
@@ -358,7 +358,7 @@ private extension ChatViewModelTests {
         return playing
     }
 
-    func assertPendingSpeechDiscarded(
+    private func assertPendingSpeechDiscarded(
         messageID: UUID = UUID(),
         by event: ChatViewModel.Event,
         result: Result<Data, Error>
@@ -386,7 +386,7 @@ private extension ChatViewModelTests {
         XCTAssertNil(try audioState().errorMessage)
     }
 
-    func assertPlaybackStopped(messageID: UUID = UUID(), by event: ChatViewModel.Event) async {
+    private func assertPlaybackStopped(messageID: UUID = UUID(), by event: ChatViewModel.Event) async {
         let message = ChatMessage(id: messageID, role: .assistant, content: "Still playing")
         configureSpeech(messages: [message])
         let playing = SpeechGate("Playback started")
@@ -429,7 +429,7 @@ private extension ChatViewModelTests {
     }
 }
 
-private struct SpeechGate {
+struct SpeechGate {
     let entered: XCTestExpectation
     private let gate = TestAsyncGate()
 

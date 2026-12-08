@@ -10,6 +10,7 @@ import Foundation
 
 @MainActor
 protocol PlayAudioUseCaseProtocol: AnyObject {
+    func withReadingSession(_ body: @escaping @MainActor () async throws -> Void) async throws
     func play(data: Data, messageId: UUID, onStarted: @escaping @MainActor () -> Void) async throws
     func stop()
 }
@@ -27,6 +28,10 @@ final class PlayAudioUseCase: PlayAudioUseCaseProtocol {
     }
 
     // MARK: - Execute
+
+    func withReadingSession(_ body: @escaping @MainActor () async throws -> Void) async throws {
+        try await manager.withReadingSession(body)
+    }
 
     func play(data: Data, messageId: UUID, onStarted: @escaping @MainActor () -> Void) async throws {
         try await manager.play(data: data, messageId: messageId, onStarted: onStarted)

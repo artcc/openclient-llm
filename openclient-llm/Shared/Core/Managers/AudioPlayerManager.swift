@@ -8,6 +8,9 @@
 
 import AVFoundation
 import Foundation
+#if os(macOS)
+import AppKit
+#endif
 
 enum AudioPlaybackError: LocalizedError, Equatable {
     case invalidAudio
@@ -34,20 +37,35 @@ enum AudioPlaybackError: LocalizedError, Equatable {
 
 @MainActor
 protocol AudioPlaybackSessionProtocol: AnyObject {
+    func observeInterruptions(_ onInterrupt: @escaping @MainActor () -> Void)
     func start(data: Data, onFinish: @escaping @MainActor (AudioPlaybackError?) -> Void) throws
+    func stopClip()
     func stop()
+}
+
+private nonisolated enum ReadingContext {
+    @TaskLocal static var operations: [UUID: UUID] = [:]
 }
 
 @Observable
 @MainActor
 final class AudioPlayerManager {
-    private struct Playback {
+    private struct Reading {
         let id: UUID
         let session: any AudioPlaybackSessionProtocol
+        let task: Task<Void, Never>
         let completion: CheckedContinuation<Void, any Error>
     }
 
+    private struct Playback {
+        let id: UUID
+        let completion: CheckedContinuation<Void, any Error>
+    }
+
+    private let managerID = UUID()
+    private var scopedReadingID: UUID? { ReadingContext.operations[managerID] }
     private let makeSession: @MainActor () -> any AudioPlaybackSessionProtocol
+    @ObservationIgnored private var reading: Reading?
     @ObservationIgnored private var playback: Playback?
     private(set) var playingMessageId: UUID?
     var isPlaying: Bool { playingMessageId != nil }
@@ -56,7 +74,14 @@ final class AudioPlayerManager {
         self.makeSession = makeSession
     }
 
-    func play(data: Data, messageId: UUID, onStarted: @escaping @MainActor () -> Void) async throws {
+    func withReadingSession(_ body: @escaping @MainActor () async throws -> Void) async throws {
+        try Task.checkCancellation()
+        if let id = scopedReadingID {
+            guard reading?.id == id else { throw CancellationError() }
+            try await body()
+            return
+        }
+
         let id = UUID()
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (completion: CheckedContinuation<Void, any Error>) in
@@ -66,35 +91,90 @@ final class AudioPlayerManager {
                 }
                 stop()
                 let session = makeSession()
-                playback = Playback(id: id, session: session, completion: completion)
+                var operations = ReadingContext.operations
+                operations[managerID] = id
+                // The observer can cancel pending synthesis and release the caller without waiting for its cleanup.
+                let task = Task<Void, Never> { @MainActor [weak self, operations] in
+                    do {
+                        try Task.checkCancellation()
+                        try await ReadingContext.$operations.withValue(operations) { try await body() }
+                        self?.finishReading(id: id, error: nil)
+                    } catch {
+                        self?.finishReading(id: id, error: error)
+                    }
+                }
+                reading = Reading(id: id, session: session, task: task, completion: completion)
+                session.observeInterruptions { [weak self] in
+                    self?.finishReading(id: id, error: AudioPlaybackError.interrupted)
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in self.finishReading(id: id, error: CancellationError()) }
+        }
+        try Task.checkCancellation()
+    }
+
+    func play(data: Data, messageId: UUID, onStarted: @escaping @MainActor () -> Void) async throws {
+        if scopedReadingID == nil {
+            try await withReadingSession {
+                try await self.playClip(data: data, messageId: messageId, onStarted: onStarted)
+            }
+        } else {
+            try await playClip(data: data, messageId: messageId, onStarted: onStarted)
+        }
+    }
+
+    func stop() {
+        guard let reading, scopedReadingID == nil || scopedReadingID == reading.id else { return }
+        finishReading(id: reading.id, error: CancellationError())
+    }
+
+    private func playClip(data: Data, messageId: UUID, onStarted: @escaping @MainActor () -> Void) async throws {
+        let id = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (completion: CheckedContinuation<Void, any Error>) in
+                guard !Task.isCancelled, let reading, reading.id == scopedReadingID else {
+                    completion.resume(throwing: CancellationError())
+                    return
+                }
+                if let playback { finishClip(id: playback.id, error: CancellationError()) }
+                playback = Playback(id: id, completion: completion)
                 do {
-                    try session.start(data: data) { [weak self] error in
-                        self?.finish(id: id, error: error)
+                    try reading.session.start(data: data) { [weak self] error in
+                        self?.finishClip(id: id, error: error)
                     }
                     try Task.checkCancellation()
                     guard playback?.id == id else { return }
                     playingMessageId = messageId
                     onStarted()
                 } catch {
-                    finish(id: id, error: error)
+                    finishClip(id: id, error: error)
                 }
             }
         } onCancel: {
-            Task { @MainActor in self.finish(id: id, error: CancellationError()) }
+            Task { @MainActor in self.finishClip(id: id, error: CancellationError()) }
         }
         try Task.checkCancellation()
     }
 
-    func stop() {
-        guard let playback else { return }
-        finish(id: playback.id, error: CancellationError())
+    private func finishReading(id: UUID, error: (any Error)?) {
+        guard let reading, reading.id == id else { return }
+        if let playback { finishClip(id: playback.id, error: error ?? CancellationError()) }
+        self.reading = nil
+        reading.session.stop()
+        if let error {
+            reading.task.cancel()
+            reading.completion.resume(throwing: error)
+        } else {
+            reading.completion.resume()
+        }
     }
 
-    private func finish(id: UUID, error: (any Error)?) {
+    private func finishClip(id: UUID, error: (any Error)?) {
         guard let playback, playback.id == id else { return }
         self.playback = nil
         playingMessageId = nil
-        playback.session.stop()
+        reading?.session.stopClip()
         if let error {
             playback.completion.resume(throwing: error)
         } else {
@@ -104,39 +184,67 @@ final class AudioPlayerManager {
 }
 
 @MainActor
-private final class AudioPlaybackSession: NSObject, AudioPlaybackSessionProtocol, AVAudioPlayerDelegate {
+private final class AudioPlaybackSession: AudioPlaybackSessionProtocol {
     private var player: AVAudioPlayer?
-    private var onFinish: (@MainActor (AudioPlaybackError?) -> Void)?
+    private var delegate: ClipDelegate?
+    private var interruptionObserver: (any NSObjectProtocol)?
     #if os(iOS)
     // AVAudioSession is shared even when different chats have separate playback managers.
     private static var activePlayers: Set<ObjectIdentifier> = []
-    private var interruptionObserver: (any NSObjectProtocol)?
     #endif
+
+    func observeInterruptions(_ onInterrupt: @escaping @MainActor () -> Void) {
+        #if os(iOS)
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: nil
+        ) { @Sendable notification in
+            guard let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  type == AVAudioSession.InterruptionType.began.rawValue else { return }
+            Task { @MainActor in onInterrupt() }
+        }
+        #elseif os(macOS)
+        interruptionObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: nil
+        ) { @Sendable _ in
+            Task { @MainActor in onInterrupt() }
+        }
+        #endif
+    }
 
     func start(data: Data, onFinish: @escaping @MainActor (AudioPlaybackError?) -> Void) throws {
         #if os(iOS)
         guard !AudioRecordingSession.hasCaptureOwner else { throw AudioPlaybackError.recordingInProgress }
         #endif
         guard !data.isEmpty, let player = try? AVAudioPlayer(data: data) else { throw AudioPlaybackError.invalidAudio }
+        let delegate = ClipDelegate(onFinish: onFinish)
+        self.delegate = delegate
         self.player = player
-        self.onFinish = onFinish
-        player.delegate = self
+        player.delegate = delegate
         #if os(iOS)
         try activateAudioSession()
         #endif
         guard player.play() else { throw AudioPlaybackError.startFailed }
     }
 
-    func stop() {
-        onFinish = nil
+    func stopClip() {
         player?.delegate = nil
         player?.stop()
         player = nil
-        #if os(iOS)
+        delegate = nil
+    }
+
+    func stop() {
         if let interruptionObserver {
+            #if os(macOS)
+            NSWorkspace.shared.notificationCenter.removeObserver(interruptionObserver)
+            #else
             NotificationCenter.default.removeObserver(interruptionObserver)
+            #endif
             self.interruptionObserver = nil
         }
+        #if os(iOS)
         let session = AVAudioSession.sharedInstance()
         guard Self.activePlayers.remove(ObjectIdentifier(self)) != nil,
               Self.activePlayers.isEmpty, !AudioRecordingSession.hasCaptureOwner,
@@ -149,26 +257,10 @@ private final class AudioPlaybackSession: NSObject, AudioPlaybackSessionProtocol
         #endif
     }
 
-    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        Task { @MainActor in onFinish?(flag ? nil : .playbackFailed) }
-    }
-
-    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) {
-        Task { @MainActor in onFinish?(.invalidAudio) }
-    }
-
     #if os(iOS)
     private func activateAudioSession() throws {
         let session = AVAudioSession.sharedInstance()
-        interruptionObserver = NotificationCenter.default.addObserver(
-            forName: AVAudioSession.interruptionNotification,
-            object: session,
-            queue: nil
-        ) { @Sendable [weak self] notification in
-            guard let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                  type == AVAudioSession.InterruptionType.began.rawValue else { return }
-            Task { @MainActor [weak self] in self?.onFinish?(.interrupted) }
-        }
+        if Self.activePlayers.contains(ObjectIdentifier(self)), session.category == .playback { return }
         do {
             try session.setCategory(.playback, mode: .default)
             try session.setActive(true)
@@ -178,4 +270,22 @@ private final class AudioPlaybackSession: NSObject, AudioPlaybackSessionProtocol
         }
     }
     #endif
+}
+
+// Each delegate retains its own completion so an already queued event cannot finish the next clip.
+@MainActor
+private final class ClipDelegate: NSObject, AVAudioPlayerDelegate {
+    let onFinish: @MainActor (AudioPlaybackError?) -> Void
+
+    init(onFinish: @escaping @MainActor (AudioPlaybackError?) -> Void) {
+        self.onFinish = onFinish
+    }
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in onFinish(flag ? nil : .playbackFailed) }
+    }
+
+    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) {
+        Task { @MainActor in onFinish(.invalidAudio) }
+    }
 }

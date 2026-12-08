@@ -166,6 +166,10 @@ description: "Use when changing OpenAI-compatible or LiteLLM networking, model d
 - Audio transcription uses `POST /v1/audio/transcriptions`; speech synthesis uses `POST /v1/audio/speech`.
 - Read Aloud uses the selected `audio_speech` model and its stored voice (default `alloy`). Trim surrounding whitespace
   from custom voice IDs and retain the previous voice on empty input. Resetting app data clears all per-model voices.
+- Synthesize short replies in one request. For longer, completed replies, group whole sentences and split only after
+  sentence-ending periods (including their CJK equivalents). Keep long sentences intact and include any unpunctuated
+  tail. Reuse the reading's captured chat client, model and voice for every request. Start at most one request ahead,
+  only once the current clip is playing; never replay completed clips on error.
 
 ## Security And Logging
 

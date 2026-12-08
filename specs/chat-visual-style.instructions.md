@@ -84,6 +84,9 @@ applyTo: "{openclient-llm/Shared/Features/Chat/**/*.swift,openclient-llm/Shared/
   synthesis and playback; late results and errors cannot affect a newer reading. Sending a new turn keeps an unchanged
   message's reading active. A playback failure restores Listen and presents a localized error. On iOS, playback must
   not take over a session owned by microphone capture or deactivate a session another operation is using.
+- Read only completed responses. A segmented reply remains one reading: play its clips in order, keep Stop available
+  between clips, and show preparing if the previous clip finishes before the next audio is ready. A failure preparing
+  the next clip does not cut short the one already playing.
 
 ## Composer
 

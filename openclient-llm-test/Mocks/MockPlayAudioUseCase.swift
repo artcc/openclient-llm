@@ -17,14 +17,19 @@ final class MockPlayAudioUseCase: PlayAudioUseCaseProtocol {
         onStarted()
     }
     private(set) var playedMessageIds: [UUID] = []
-    private(set) var lastData: Data?
+    private(set) var playedData: [Data] = []
+    var lastData: Data? { playedData.last }
     private(set) var stopCount = 0
 
     // MARK: - PlayAudioUseCaseProtocol
 
+    func withReadingSession(_ body: @escaping @MainActor () async throws -> Void) async throws {
+        try await body()
+    }
+
     func play(data: Data, messageId: UUID, onStarted: @escaping @MainActor () -> Void) async throws {
         playedMessageIds.append(messageId)
-        lastData = data
+        playedData.append(data)
         try await playHandler(messageId, onStarted)
     }
 
