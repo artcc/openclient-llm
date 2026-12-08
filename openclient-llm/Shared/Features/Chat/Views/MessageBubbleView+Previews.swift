@@ -109,6 +109,16 @@ import SwiftUI
     .frame(width: 390)
 }
 
+#Preview("Read aloud") {
+    let message = ChatMessage(role: .assistant, content: "Here is your answer.")
+    VStack {
+        MessageBubbleView(message: message, speechPlayback: .preparing(message.id), hasTTS: true)
+        MessageBubbleView(message: message, speechPlayback: .playing(message.id), hasTTS: true)
+    }
+    .padding()
+    .frame(width: 320)
+}
+
 #Preview("Assistant actions, large text") {
     MessageBubbleView(
         message: ChatMessage(

@@ -57,15 +57,7 @@ extension ChatViewModel {
         )
         invalidateCompactionIfNeeded(in: &loadedState, changedAt: loadedState.messages.count)
 
-        loadedState.isStreaming = true
-        loadedState.errorMessage = nil
-        let assistantMessage = ChatMessage(role: .assistant, content: "", attachments: retainedImages)
-        loadedState.messages.append(assistantMessage)
-        loadedState.responseRevision += 1
-        refreshContextUsage(in: &loadedState)
-        state = .loaded(loadedState)
-
-        let assistantMessageId = assistantMessage.id
+        let assistantMessageId = appendReplacementResponse(in: &loadedState, attachments: retainedImages)
         let currentMessages = loadedState.messages.filter { $0.id != assistantMessageId }
         LogManager.info("regenerateLastResponse model=\(model.id) messages=\(currentMessages.count)")
         streamTask?.cancel()
@@ -116,16 +108,7 @@ extension ChatViewModel {
 
         let configuration = captureModelConfiguration(for: loadedState)
 
-        loadedState.isStreaming = true
-        loadedState.errorMessage = nil
-
-        let assistantMessage = ChatMessage(role: .assistant, content: "")
-        loadedState.messages.append(assistantMessage)
-        loadedState.responseRevision += 1
-        refreshContextUsage(in: &loadedState)
-        state = .loaded(loadedState)
-
-        let assistantMessageId = assistantMessage.id
+        let assistantMessageId = appendReplacementResponse(in: &loadedState)
         let currentMessages = loadedState.messages.filter { $0.id != assistantMessageId }
         let webSearchEnabled = loadedState.isWebSearchEnabled
         let modelCapabilities = model.capabilities
@@ -242,6 +225,20 @@ extension ChatViewModel {
 // MARK: - Private
 
 private extension ChatViewModel {
+    func appendReplacementResponse(
+        in loadedState: inout LoadedState, attachments: [ChatMessage.Attachment] = []
+    ) -> UUID {
+        cancelSpeechIfSourceChanged(in: &loadedState)
+        let message = ChatMessage(role: .assistant, content: "", attachments: attachments)
+        loadedState.messages.append(message)
+        loadedState.isStreaming = true
+        loadedState.errorMessage = nil
+        loadedState.responseRevision += 1
+        refreshContextUsage(in: &loadedState)
+        state = .loaded(loadedState)
+        return message.id
+    }
+
     func validateImageEditRegeneration(model: LLMModel, loadedState: LoadedState) -> Bool {
         guard model.supportsNativeImageGeneration,
               ImageOperationAttempt(messages: loadedState.messages).preventsNativeRestart else { return true }

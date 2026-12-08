@@ -79,6 +79,11 @@ applyTo: "{openclient-llm/Shared/Features/Chat/**/*.swift,openclient-llm/Shared/
   hover or an undiscoverable gesture as the only route.
 - Keep destructive message or conversation actions confirmed according to the general UI specification.
 - Action feedback must not shift message content or obscure streaming state.
+- Read Aloud allows one reading per chat. The message shows preparing or playing and offers Stop in both phases.
+  Stopping, selecting another message, leaving the chat, or removing or changing the spoken text invalidates pending
+  synthesis and playback; late results and errors cannot affect a newer reading. Sending a new turn keeps an unchanged
+  message's reading active. A playback failure restores Listen and presents a localized error. On iOS, playback must
+  not take over a session owned by microphone capture or deactivate a session another operation is using.
 
 ## Composer
 

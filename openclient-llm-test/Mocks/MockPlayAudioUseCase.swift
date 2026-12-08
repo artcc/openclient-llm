@@ -13,16 +13,22 @@ import Foundation
 final class MockPlayAudioUseCase: PlayAudioUseCaseProtocol {
     // MARK: - Properties
 
-    var playCalled = false
-    var stopCalled = false
+    var playHandler: @MainActor (UUID, @escaping @MainActor () -> Void) async throws -> Void = { _, onStarted in
+        onStarted()
+    }
+    private(set) var playedMessageIds: [UUID] = []
+    private(set) var lastData: Data?
+    private(set) var stopCount = 0
 
     // MARK: - PlayAudioUseCaseProtocol
 
-    func play(data: Data, messageId: UUID) async {
-        playCalled = true
+    func play(data: Data, messageId: UUID, onStarted: @escaping @MainActor () -> Void) async throws {
+        playedMessageIds.append(messageId)
+        lastData = data
+        try await playHandler(messageId, onStarted)
     }
 
     func stop() {
-        stopCalled = true
+        stopCount += 1
     }
 }

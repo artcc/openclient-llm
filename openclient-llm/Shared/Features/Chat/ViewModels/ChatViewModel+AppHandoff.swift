@@ -33,6 +33,7 @@ extension ChatViewModel {
 
         isPreparingAppHandoff = true
         defer { isPreparingAppHandoff = false }
+        stopSpeaking()
         let activeAssistantId = activeAssistantMessageId
         cancelActiveStreaming(shouldPersist: false)
         removeEmptyAssistantMessage(id: activeAssistantId)

@@ -205,10 +205,11 @@ private extension ModelsViewModel {
     }
 
     func selectVoice(_ voice: String, forModelId modelId: String) {
-        guard case .loaded(var loadedState) = state else { return }
-        loadedState.selectedTTSVoices[modelId] = voice
+        guard case .loaded(var loadedState) = state,
+              let voiceId = SettingsManager.normalizedTTSVoiceId(voice) else { return }
+        loadedState.selectedTTSVoices[modelId] = voiceId
         state = .loaded(loadedState)
-        settingsManager.setSelectedTTSVoice(voice, forModelId: modelId)
+        settingsManager.setSelectedTTSVoice(voiceId, forModelId: modelId)
     }
 
     func selectVisionModel(_ modelId: String?) {

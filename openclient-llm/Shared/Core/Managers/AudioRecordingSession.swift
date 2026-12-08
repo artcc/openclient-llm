@@ -23,7 +23,17 @@ protocol AudioRecordingSessionProtocol: AnyObject {
 final class AudioRecordingSession: AudioRecordingSessionProtocol {
     private var recorder: AVAudioRecorder?
     #if os(iOS)
-    private var ownsAudioSession = false
+    // Each recorder holds one token from successful session activation until it stops.
+    @MainActor
+    final class CaptureOwnership {
+        init() { AudioRecordingSession.ownerCount += 1 }
+        isolated deinit { AudioRecordingSession.ownerCount -= 1 }
+    }
+
+    private static var ownerCount = 0
+    static var hasCaptureOwner: Bool { ownerCount > 0 }
+
+    private var captureOwnership: CaptureOwnership?
     #endif
 
     var isRecording: Bool { recorder?.isRecording ?? false }
@@ -46,7 +56,7 @@ final class AudioRecordingSession: AudioRecordingSessionProtocol {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
         try session.setActive(true)
-        ownsAudioSession = true
+        if captureOwnership == nil { captureOwnership = CaptureOwnership() }
         #endif
 
         recorder = try AVAudioRecorder(url: url, settings: [
@@ -62,8 +72,9 @@ final class AudioRecordingSession: AudioRecordingSessionProtocol {
         recorder?.stop()
         recorder = nil
         #if os(iOS)
-        guard ownsAudioSession else { return }
-        ownsAudioSession = false
+        guard captureOwnership != nil else { return }
+        captureOwnership = nil
+        guard !Self.hasCaptureOwner else { return }
         do {
             try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         } catch {

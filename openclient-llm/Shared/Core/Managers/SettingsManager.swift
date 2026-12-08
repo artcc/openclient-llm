@@ -22,6 +22,7 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         static let showTokenUsage = "showTokenUsage"
         static let isWebSearchEnabled = "isWebSearchEnabled"
         static let selectedTTSModelId = "selectedTTSModelId"
+        static let ttsVoicePrefix = "tts_voice_"
         static let selectedSTTModelId = "selectedSTTModelId"
         static let selectedRealtimeModelId = "selectedRealtimeModelId"
         static let selectedVisionModelId = "selectedVisionModelId"
@@ -44,7 +45,7 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         static let freshInstallVersion = "freshInstallVersion"
 
         static func ttsVoiceKey(forModelId modelId: String) -> String {
-            "tts_voice_\(modelId)"
+            ttsVoicePrefix + modelId
         }
     }
 
@@ -140,11 +141,19 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     }
 
     func getSelectedTTSVoice(forModelId modelId: String) -> String {
-        defaults.string(forKey: Keys.ttsVoiceKey(forModelId: modelId)) ?? TTSVoice.alloy.rawValue
+        let storedVoice = defaults.string(forKey: Keys.ttsVoiceKey(forModelId: modelId))
+        return Self.normalizedTTSVoiceId(storedVoice) ?? TTSVoice.alloy.rawValue
+    }
+
+    static func normalizedTTSVoiceId(_ voice: String?) -> String? {
+        guard let voiceId = voice?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !voiceId.isEmpty else { return nil }
+        return voiceId
     }
 
     func setSelectedTTSVoice(_ voice: String, forModelId modelId: String) {
-        defaults.set(voice, forKey: Keys.ttsVoiceKey(forModelId: modelId))
+        guard let voiceId = Self.normalizedTTSVoiceId(voice) else { return }
+        defaults.set(voiceId, forKey: Keys.ttsVoiceKey(forModelId: modelId))
     }
 
     func getSelectedSTTModelId() -> String? {
@@ -254,6 +263,9 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         defaults.removeObject(forKey: Keys.showTokenUsage)
         defaults.removeObject(forKey: Keys.isWebSearchEnabled)
         defaults.removeObject(forKey: Keys.selectedTTSModelId)
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(Keys.ttsVoicePrefix) {
+            defaults.removeObject(forKey: key)
+        }
         defaults.removeObject(forKey: Keys.selectedSTTModelId)
         defaults.removeObject(forKey: Keys.selectedRealtimeModelId)
         defaults.removeObject(forKey: Keys.selectedVisionModelId)

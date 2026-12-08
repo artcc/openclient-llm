@@ -458,22 +458,18 @@ private extension ModelsView {
     }
 
     func voiceCustomField(model: LLMModel, currentVoice: String, isPresetVoice: Bool) -> some View {
-        TextField(
-            String(localized: "Voice ID"),
-            text: Binding(
-                get: { ttsCustomVoiceTexts[model.id] ?? (isPresetVoice ? "" : currentVoice) },
-                set: { ttsCustomVoiceTexts[model.id] = $0 }
-            )
+        let draft = Binding(
+            get: { ttsCustomVoiceTexts[model.id] ?? (isPresetVoice ? "" : currentVoice) },
+            set: { ttsCustomVoiceTexts[model.id] = $0 }
         )
-        .textFieldStyle(.roundedBorder)
-        .font(.subheadline)
-        .onSubmit {
-            let text = ttsCustomVoiceTexts[model.id] ?? ""
-            guard !text.isEmpty else { return }
-            viewModel.send(.voiceSelected(text, forModelId: model.id))
-            ttsCustomVoiceTexts.removeValue(forKey: model.id)
-            ttsCustomModeActive.remove(model.id)
-        }
+        return TextField(String(localized: "Voice ID"), text: draft)
+            .textFieldStyle(.roundedBorder)
+            .font(.subheadline)
+            .onSubmit {
+                viewModel.send(.voiceSelected(draft.wrappedValue, forModelId: model.id))
+                ttsCustomVoiceTexts.removeValue(forKey: model.id)
+                ttsCustomModeActive.remove(model.id)
+            }
     }
 }
 

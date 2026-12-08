@@ -9,21 +9,21 @@
 import Foundation
 @testable import openclient_llm
 
-// Safety: Only used within serialized @MainActor test methods.
-final class MockSynthesizeSpeechUseCase: SynthesizeSpeechUseCaseProtocol, @unchecked Sendable {
+@MainActor
+final class MockSynthesizeSpeechUseCase: SynthesizeSpeechUseCaseProtocol {
     // MARK: - Properties
 
-    var result: Result<Data, Error> = .success(Data())
-    var executeCalled = false
-    var lastVoice: String?
-    var lastModel: String?
+    var executeHandler: @MainActor (String) async throws -> Data = { _ in Data([1]) }
+    private(set) var texts: [String] = []
+    private(set) var lastVoice: String?
+    private(set) var lastModel: String?
 
     // MARK: - Execute
 
     func execute(text: String, model: String, voice: String) async throws -> Data {
-        executeCalled = true
+        texts.append(text)
         lastVoice = voice
         lastModel = model
-        return try result.get()
+        return try await executeHandler(text)
     }
 }
