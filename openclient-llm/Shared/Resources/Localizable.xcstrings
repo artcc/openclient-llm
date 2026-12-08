@@ -8795,6 +8795,134 @@
         }
       }
     },
+    "Choose a default model for live audio." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wählen Sie ein Standardmodell für Live-Audio aus."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Επιλέξτε ένα προεπιλεγμένο μοντέλο για ζωντανό ήχο."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a default model for live audio."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un modelo predeterminado para el audio en directo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez un modèle par défaut pour l’audio en direct."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli un modello predefinito per l’audio in tempo reale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブオーディオのデフォルトモデルを選択してください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een standaardmodel voor live audio."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha um modelo predefinido para áudio em direto."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Välj en standardmodell för liveröstljud."
+          }
+        }
+      }
+    },
+    "Choose Apple speech recognition or a server model to turn your recordings into text." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wählen Sie die Apple-Spracherkennung oder ein Servermodell, um Ihre Aufnahmen in Text umzuwandeln."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Επιλέξτε την αναγνώριση ομιλίας της Apple ή ένα μοντέλο διακομιστή για να μετατρέψετε τις ηχογραφήσεις σας σε κείμενο."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Apple speech recognition or a server model to turn your recordings into text."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige el reconocimiento de voz de Apple o un modelo del servidor para convertir tus grabaciones en texto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez la reconnaissance vocale Apple ou un modèle serveur pour transcrire vos enregistrements."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli il riconoscimento vocale di Apple o un modello server per convertire le tue registrazioni in testo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appleの音声認識またはサーバーモデルを選択して、録音をテキストに変換します。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies Apple-spraakherkenning of een servermodel om je opnamen naar tekst om te zetten."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha o reconhecimento de voz da Apple ou um modelo de servidor para converter as suas gravações em texto."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Välj Apples taligenkänning eller en servermodell för att omvandla dina inspelningar till text."
+          }
+        }
+      }
+    },
     "Choose how OpenClient appears on your Home Screen." : {
       "comment" : "A description of the app icon settings.",
       "localizations" : {
@@ -8920,6 +9048,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Välj modellfunktioner"
+          }
+        }
+      }
+    },
+    "Choose the model and voice used to read text aloud." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wählen Sie das Modell und die Stimme aus, die zum Vorlesen des Textes verwendet werden."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Επιλέξτε το μοντέλο και τη φωνή που χρησιμοποιούνται για την εκφώνηση του κειμένου."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the model and voice used to read text aloud."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige el modelo y la voz que se usarán para leer el texto en voz alta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez le modèle et la voix utilisés pour lire le texte à voix haute."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli il modello e la voce utilizzati per leggere il testo ad alta voce."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み上げに使用するモデルと音声を選択します。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies het model en de stem die worden gebruikt om tekst hardop voor te lezen."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha o modelo e a voz utilizados para ler o texto em voz alta."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Välj modell och röst för uppläsning av text."
           }
         }
       }
@@ -38774,6 +38966,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Klar att synkronisera"
+          }
+        }
+      }
+    },
+    "Realtime" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Echtzeit"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Πραγματικός χρόνος"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Realtime"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo real"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En temps réel"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In tempo reale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リアルタイム"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Realtime"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em tempo real"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Realtid"
           }
         }
       }

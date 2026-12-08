@@ -19,6 +19,7 @@ final class ModelsViewModel {
         case modelTapped(LLMModel)
         case ttsModelTapped(LLMModel)
         case sttModelTapped(LLMModel)
+        case realtimeModelTapped(LLMModel)
         case visionModelSelected(String?)
         case imageGenerationModelSelected(String?)
         case voiceSelected(String, forModelId: String)
@@ -36,6 +37,7 @@ final class ModelsViewModel {
         var selectedModelId: String?
         var selectedTTSModelId: String?
         var selectedSTTModelId: String?
+        var selectedRealtimeModelId: String?
         var selectedVisionModelId: String?
         var selectedImageGenerationModelId: String?
         var selectedTTSVoices: [String: String] = [:]
@@ -106,6 +108,8 @@ final class ModelsViewModel {
             selectTTSModel(model)
         case .sttModelTapped(let model):
             selectSTTModel(model)
+        case .realtimeModelTapped(let model):
+            selectRealtimeModel(model)
         case .visionModelSelected(let modelId):
             selectVisionModel(modelId)
         case .imageGenerationModelSelected(let modelId):
@@ -138,21 +142,7 @@ private extension ModelsViewModel {
             do {
                 let serverBaseURL = settingsManager.getServerBaseURL()
                 let models = try await fetchModelsUseCase.execute()
-                let allModels = [LLMModel.appleSpeechRecognition] + models
-                let selectedModelId = settingsManager.getSelectedModelId()
-                let selectedTTSModelId = selectDefaultTTSModel(from: allModels)
-                let selectedSTTModelId = resolveSelectedSTTModelId(from: allModels)
-                let ttsVoices = buildTTSVoices(from: allModels)
-                state = .loaded(LoadedState(
-                    models: allModels,
-                    serverBaseURL: serverBaseURL,
-                    selectedModelId: selectedModelId,
-                    selectedTTSModelId: selectedTTSModelId,
-                    selectedSTTModelId: selectedSTTModelId,
-                    selectedVisionModelId: settingsManager.getSelectedVisionModelId(),
-                    selectedImageGenerationModelId: settingsManager.getSelectedImageGenerationModelId(),
-                    selectedTTSVoices: ttsVoices
-                ))
+                state = .loaded(loadedState(from: models, serverBaseURL: serverBaseURL))
             } catch {
                 state = .loaded(LoadedState(
                     selectedVisionModelId: settingsManager.getSelectedVisionModelId(),
@@ -206,6 +196,14 @@ private extension ModelsViewModel {
         settingsManager.setSelectedSTTModelId(model.id)
     }
 
+    func selectRealtimeModel(_ model: LLMModel) {
+        guard case .loaded(var loadedState) = state,
+              loadedState.models.contains(where: { $0.id == model.id && $0.mode == .realtime }) else { return }
+        loadedState.selectedRealtimeModelId = model.id
+        state = .loaded(loadedState)
+        settingsManager.setSelectedRealtimeModelId(model.id)
+    }
+
     func selectVoice(_ voice: String, forModelId modelId: String) {
         guard case .loaded(var loadedState) = state else { return }
         loadedState.selectedTTSVoices[modelId] = voice
@@ -237,21 +235,7 @@ private extension ModelsViewModel {
         do {
             let serverBaseURL = settingsManager.getServerBaseURL()
             let models = try await fetchModelsUseCase.execute()
-            let allModels = [LLMModel.appleSpeechRecognition] + models
-            let selectedModelId = settingsManager.getSelectedModelId()
-            let selectedTTSModelId = selectDefaultTTSModel(from: allModels)
-            let selectedSTTModelId = resolveSelectedSTTModelId(from: allModels)
-            let ttsVoices = buildTTSVoices(from: allModels)
-            state = .loaded(LoadedState(
-                models: allModels,
-                serverBaseURL: serverBaseURL,
-                selectedModelId: selectedModelId,
-                selectedTTSModelId: selectedTTSModelId,
-                selectedSTTModelId: selectedSTTModelId,
-                selectedVisionModelId: settingsManager.getSelectedVisionModelId(),
-                selectedImageGenerationModelId: settingsManager.getSelectedImageGenerationModelId(),
-                selectedTTSVoices: ttsVoices
-            ))
+            state = .loaded(loadedState(from: models, serverBaseURL: serverBaseURL))
         } catch {
             guard case .loaded(var currentState) = state else { return }
             currentState.isRefreshing = false
@@ -261,13 +245,35 @@ private extension ModelsViewModel {
         }
     }
 
-    func selectDefaultTTSModel(from models: [LLMModel]) -> String? {
-        let savedModelId = settingsManager.getSelectedTTSModelId()
-        if let savedModelId, models.contains(where: { $0.id == savedModelId && $0.mode == .audioSpeech }) {
+    func loadedState(from models: [LLMModel], serverBaseURL: String) -> LoadedState {
+        let allModels = [LLMModel.appleSpeechRecognition] + models
+        return LoadedState(
+            models: allModels,
+            serverBaseURL: serverBaseURL,
+            selectedModelId: settingsManager.getSelectedModelId(),
+            selectedTTSModelId: selectDefaultModel(
+                from: models, mode: .audioSpeech, savedModelId: settingsManager.getSelectedTTSModelId(),
+                save: settingsManager.setSelectedTTSModelId
+            ),
+            selectedSTTModelId: resolveSelectedSTTModelId(from: allModels),
+            selectedRealtimeModelId: selectDefaultModel(
+                from: models, mode: .realtime, savedModelId: settingsManager.getSelectedRealtimeModelId(),
+                save: settingsManager.setSelectedRealtimeModelId
+            ),
+            selectedVisionModelId: settingsManager.getSelectedVisionModelId(),
+            selectedImageGenerationModelId: settingsManager.getSelectedImageGenerationModelId(),
+            selectedTTSVoices: buildTTSVoices(from: models)
+        )
+    }
+
+    func selectDefaultModel(
+        from models: [LLMModel], mode: LLMModel.Mode, savedModelId: String?, save: (String?) -> Void
+    ) -> String? {
+        if let savedModelId, models.contains(where: { $0.id == savedModelId && $0.mode == mode }) {
             return savedModelId
         }
-        guard let model = models.first(where: { $0.mode == .audioSpeech }) else { return nil }
-        settingsManager.setSelectedTTSModelId(model.id)
+        guard let model = models.first(where: { $0.mode == mode }) else { return nil }
+        save(model.id)
         return model.id
     }
 

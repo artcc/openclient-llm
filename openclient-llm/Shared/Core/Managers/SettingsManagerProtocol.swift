@@ -43,6 +43,8 @@ protocol SettingsManagerProtocol: Sendable {
     func setSelectedTTSVoice(_ voice: String, forModelId modelId: String)
     func getSelectedSTTModelId() -> String?
     func setSelectedSTTModelId(_ value: String?)
+    func getSelectedRealtimeModelId() -> String?
+    func setSelectedRealtimeModelId(_ value: String?)
     func getSelectedVisionModelId() -> String?
     func setSelectedVisionModelId(_ value: String?)
     func getSelectedImageGenerationModelId() -> String?

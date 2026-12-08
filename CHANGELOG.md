@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
+## [1.7.65-build-146] - Unreleased
+
+### Added
+
+- The Models screen lists LiteLLM Realtime models in their own section and remembers your preferred model, selecting the first available one if your choice is unavailable.
+- Short descriptions explain what the Text to Speech, Realtime, and Speech to Text selections control.
+
+### Changed
+
+- Specialist sections now appear in this order: Image and Vision, Text to Speech, Realtime, and Speech to Text.
+- Image Generation now appears before Vision within Image and Vision.
+
 ## [1.7.60-build-145] - 2026-11-30
 
 ### Added

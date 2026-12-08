@@ -23,6 +23,7 @@ final class MockSettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     var modelCapabilityOverrides: [String: [String: [LLMModel.Capability]]] = [:]
     var selectedTTSModelId: String?
     var selectedSTTModelId: String?
+    var selectedRealtimeModelId: String?
     var selectedVisionModelId: String?
     var selectedImageGenerationModelId: String?
     var ttsVoices: [String: String] = [:]
@@ -173,6 +174,14 @@ final class MockSettingsManager: SettingsManagerProtocol, @unchecked Sendable {
 
     func setSelectedSTTModelId(_ value: String?) {
         selectedSTTModelId = value
+    }
+
+    func getSelectedRealtimeModelId() -> String? {
+        selectedRealtimeModelId
+    }
+
+    func setSelectedRealtimeModelId(_ value: String?) {
+        selectedRealtimeModelId = value
     }
 
     func getSelectedVisionModelId() -> String? {
@@ -343,6 +352,7 @@ final class MockSettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         selectedModelId = nil
         selectedTTSModelId = nil
         selectedSTTModelId = nil
+        selectedRealtimeModelId = nil
         selectedVisionModelId = nil
         selectedImageGenerationModelId = nil
         lastSuccessfulCloudSyncDate = nil

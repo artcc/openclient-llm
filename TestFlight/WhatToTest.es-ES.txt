@@ -1,7 +1,7 @@
 ¡Hola! Esta actualización viene cargada de novedades.
 
-• Retoma tu borrador donde lo dejaste: el texto sin enviar se guarda automáticamente en los chats existentes y, si activas la sincronización con iCloud, puedes seguir escribiendo en otro dispositivo.
-• Correcciones de errores menores y mejoras de estabilidad.
+• Elige un modelo Realtime predeterminado en Modelos, independiente de los modelos de chat, síntesis de voz y transcripción.
+• Cada sección de audio explica para qué sirve su selección y, en Imagen y visión, Generación de imágenes aparece primero.
 
 Gracias por seguir apoyándonos y por ayudarnos a crear juntos el mejor cliente posible para modelos de lenguaje.
 

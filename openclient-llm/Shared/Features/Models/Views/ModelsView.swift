@@ -97,23 +97,9 @@ private extension ModelsView {
     }
 
     func modelsList(_ loadedState: ModelsViewModel.LoadedState) -> some View {
-        let chatModels = loadedState.models.filter {
-            $0.mode != .audioSpeech && $0.mode != .audioTranscription
-        }
-        let ttsModels = loadedState.models.filter { $0.mode == .audioSpeech }
-        let sttModels = loadedState.models.filter { $0.mode == .audioTranscription }
-        let localModels = chatModels.filter { $0.provider == .local }
-        let cloudModels = chatModels.filter { $0.provider == .cloud }
-
 #if os(iOS)
-        return List {
-            modelSections(
-                localModels: localModels,
-                cloudModels: cloudModels,
-                ttsModels: ttsModels,
-                sttModels: sttModels,
-                loadedState: loadedState
-            )
+        List {
+            modelSections(loadedState)
         }
         .refreshable {
             await viewModel.refreshAsync()
@@ -121,14 +107,8 @@ private extension ModelsView {
         .frame(maxWidth: 900)
         .frame(maxWidth: .infinity)
 #else
-        return Form {
-            modelSections(
-                localModels: localModels,
-                cloudModels: cloudModels,
-                ttsModels: ttsModels,
-                sttModels: sttModels,
-                loadedState: loadedState
-            )
+        Form {
+            modelSections(loadedState)
         }
         .formStyle(.grouped)
         .frame(maxWidth: .infinity)
@@ -136,13 +116,12 @@ private extension ModelsView {
     }
 
     @ViewBuilder
-    func modelSections(
-        localModels: [LLMModel],
-        cloudModels: [LLMModel],
-        ttsModels: [LLMModel],
-        sttModels: [LLMModel],
-        loadedState: ModelsViewModel.LoadedState
-    ) -> some View {
+    func modelSections(_ loadedState: ModelsViewModel.LoadedState) -> some View {
+        let generalModels = loadedState.models.filter {
+            $0.mode != .audioSpeech && $0.mode != .audioTranscription && $0.mode != .realtime
+        }
+        let localModels = generalModels.filter { $0.provider == .local }
+        let cloudModels = generalModels.filter { $0.provider == .cloud }
         if !localModels.isEmpty {
             Section {
                 ForEach(localModels) { model in
@@ -162,31 +141,59 @@ private extension ModelsView {
             }
         }
         ImageAndVisionSection(loadedState: loadedState, sendEvent: viewModel.send)
+        audioSections(loadedState)
+    }
 
-        if !ttsModels.isEmpty {
-            Section {
-                ForEach(ttsModels) { model in
-                    ttsModelRow(model, loadedState: loadedState)
+    @ViewBuilder
+    func audioSections(_ loadedState: ModelsViewModel.LoadedState) -> some View {
+        audioSection(
+            String(localized: "Text to Speech"), systemImage: "waveform",
+            models: loadedState.models.filter { $0.mode == .audioSpeech },
+            footer: "Choose the model and voice used to read text aloud."
+        ) { model in
+            ttsModelRow(model, loadedState: loadedState)
+        }
+        audioSection(
+            String(localized: "Realtime"), systemImage: "waveform",
+            models: loadedState.models.filter { $0.mode == .realtime },
+            footer: "Choose a default model for live audio."
+        ) { model in
+            HStack(spacing: 0) {
+                audioModelRow(model, selectedId: loadedState.selectedRealtimeModelId, symbol: "waveform") {
+                    viewModel.send(.realtimeModelTapped(model))
                 }
-            } header: {
-                modelSectionHeader(
-                    String(localized: "Text to Speech"),
-                    systemImage: "waveform",
-                    count: ttsModels.count
-                )
+#if os(iOS)
+                .buttonStyle(.plain)
+#endif
+                modelInfoButton(model, serverBaseURL: loadedState.serverBaseURL)
             }
         }
-        if !sttModels.isEmpty {
+        audioSection(
+            String(localized: "Speech to Text"), systemImage: "waveform.badge.mic",
+            models: loadedState.models.filter { $0.mode == .audioTranscription },
+            footer: "Choose Apple speech recognition or a server model to turn your recordings into text."
+        ) { model in
+            audioModelRow(model, selectedId: loadedState.selectedSTTModelId, symbol: "waveform.badge.mic") {
+                viewModel.send(.sttModelTapped(model))
+            }
+        }
+    }
+
+    @ViewBuilder
+    func audioSection<Row: View>(
+        _ title: String,
+        systemImage: String,
+        models: [LLMModel],
+        footer: LocalizedStringResource,
+        @ViewBuilder row: @escaping (LLMModel) -> Row
+    ) -> some View {
+        if !models.isEmpty {
             Section {
-                ForEach(sttModels) { model in
-                    sttModelRow(model, loadedState: loadedState)
-                }
+                ForEach(models, content: row)
             } header: {
-                modelSectionHeader(
-                    String(localized: "Speech to Text"),
-                    systemImage: "waveform.badge.mic",
-                    count: sttModels.count
-                )
+                modelSectionHeader(title, systemImage: systemImage, count: models.count)
+            } footer: {
+                Text(footer)
             }
         }
     }
@@ -321,55 +328,29 @@ private extension ModelsView {
     }
 
     func ttsModelRow(_ model: LLMModel, loadedState: ModelsViewModel.LoadedState) -> some View {
-        let isSelected = model.id == loadedState.selectedTTSModelId
-
-        return VStack(alignment: .leading, spacing: 0) {
-            Button {
+        VStack(alignment: .leading, spacing: 0) {
+            audioModelRow(
+                model, selectedId: loadedState.selectedTTSModelId, symbol: "waveform.circle.fill", verticalPadding: 0
+            ) {
                 viewModel.send(.ttsModelTapped(model))
-            } label: {
-                VStack(spacing: 0) {
-                    HStack(spacing: 12) {
-                        providerLogo(model)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(model.id)
-                                .font(.body.weight(.medium))
-                                .foregroundStyle(.primary)
-                                .multilineTextAlignment(.leading)
-                            if !model.providerName.isEmpty {
-                                Text(model.providerName)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        Spacer()
-                        if isSelected {
-                            Image(systemName: "waveform.circle.fill")
-                                .foregroundStyle(Color.appAccent)
-                                .font(.body.weight(.semibold))
-                                .frame(width: 24)
-                                .accessibilityHidden(true)
-                        }
-                    }
-                }
             }
-#if os(macOS)
-            .buttonStyle(.borderless)
-#endif
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
-
-            if isSelected {
+            if model.id == loadedState.selectedTTSModelId {
                 voicePicker(model: model, loadedState: loadedState)
             }
         }
         .padding(.vertical, 4)
     }
 
-    func sttModelRow(_ model: LLMModel, loadedState: ModelsViewModel.LoadedState) -> some View {
-        let isSelected = model.id == loadedState.selectedSTTModelId
+    func audioModelRow(
+        _ model: LLMModel,
+        selectedId: String?,
+        symbol: String,
+        verticalPadding: CGFloat = 4,
+        onSelect: @escaping () -> Void
+    ) -> some View {
+        let isSelected = model.id == selectedId
 
-        return Button {
-            viewModel.send(.sttModelTapped(model))
-        } label: {
+        return Button(action: onSelect) {
             HStack(spacing: 12) {
                 providerLogo(model)
                 VStack(alignment: .leading, spacing: 2) {
@@ -385,14 +366,15 @@ private extension ModelsView {
                 }
                 Spacer()
                 if isSelected {
-                    Image(systemName: "waveform.badge.mic")
+                    Image(systemName: symbol)
                         .foregroundStyle(Color.appAccent)
                         .font(.body.weight(.semibold))
                         .frame(width: 24)
                         .accessibilityHidden(true)
                 }
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, verticalPadding)
+            .contentShape(Rectangle())
         }
 #if os(macOS)
         .buttonStyle(.borderless)
@@ -497,4 +479,14 @@ private extension ModelsView {
 
 #Preview {
     ModelsView()
+}
+
+#Preview("Realtime") {
+    ModelsView().modelsList(.init(
+        models: [
+            LLMModel(id: "voice-a", mode: .realtime, providerName: "OpenAI"),
+            LLMModel(id: "voice-b", mode: .realtime, providerName: "Azure")
+        ],
+        selectedRealtimeModelId: "voice-b"
+    ))
 }

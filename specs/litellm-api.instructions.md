@@ -100,6 +100,9 @@ description: "Use when changing OpenAI-compatible or LiteLLM networking, model d
 
 - `GET /model/info` is optional LiteLLM enrichment for capabilities, provider, mode, context/output limits, pricing, and
   supported output modalities. Match enrichment to `/models` by model ID.
+- In Models, `realtime` entries appear in a separate Realtime section when available. On load and refresh, retain the
+  saved Realtime selection if eligible, otherwise select and save the first available Realtime model. This local default
+  is independent of chat, STT (`audio_transcription`), and TTS (`audio_speech`) and does not enable a realtime transport.
 - If `/model/info` is missing, fails, or is empty, keep `/models` usable. Treat capabilities, limits, pricing, and usage as
   optional; conversations may use a manually configured context window.
 - When enrichment is unavailable, attempt Ollama `/api/show` capability enrichment from the server root without making

@@ -1,7 +1,7 @@
 Hi there! We've got some great new features for you in this update.
 
-• Pick up where you left off: unsent text in existing chats is saved automatically, and you can continue writing on another device if iCloud sync is enabled.
-• Minor bug fixes and stability improvements.
+• Choose a default Realtime model in Models, independently of your chat, speech, and transcription models.
+• Each audio section now explains its selection, and Image Generation appears before Vision.
 
 Thanks for your continued support and for helping us build the best possible LLM client together.
 

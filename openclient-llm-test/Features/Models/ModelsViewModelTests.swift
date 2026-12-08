@@ -106,6 +106,48 @@ final class ModelsViewModelTests: XCTestCase {
         XCTAssertNil(mockSettingsManager.getModelCapabilityOverride(for: "model", serverBaseURL: currentServer))
     }
 
+    // MARK: - Tests — Realtime selection
+
+    func test_refreshAsync_unavailableRealtimeDefault_selectsFirstAvailableRealtimeModel() async {
+        let chat = LLMModel(id: "chat")
+        let realtime = LLMModel(id: "live", mode: .realtime)
+        mockSettingsManager.selectedRealtimeModelId = chat.id
+        mockFetchModels.result = .success([chat, realtime, LLMModel(id: "other-live", mode: .realtime)])
+        sut = ModelsViewModel(
+            state: .loaded(.init()), fetchModelsUseCase: mockFetchModels, settingsManager: mockSettingsManager
+        )
+
+        await sut.refreshAsync()
+
+        guard case .loaded(let state) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertEqual(state.selectedRealtimeModelId, realtime.id)
+        XCTAssertEqual(mockSettingsManager.selectedRealtimeModelId, realtime.id)
+    }
+
+    func test_send_realtimeModelTapped_restoresIndependentSelectionOnRefresh() async {
+        let model = LLMModel(id: "second", mode: .realtime)
+        let models = [
+            LLMModel(id: "first", mode: .realtime), model, LLMModel(id: "speech", mode: .audioSpeech)
+        ]
+        mockFetchModels.result = .success(models)
+        mockSettingsManager.selectedModelId = "chat"
+        sut = ModelsViewModel(
+            state: .loaded(.init(models: models)),
+            fetchModelsUseCase: mockFetchModels,
+            settingsManager: mockSettingsManager
+        )
+
+        sut.send(.realtimeModelTapped(model))
+        await sut.refreshAsync()
+
+        guard case .loaded(let state) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertEqual(state.selectedRealtimeModelId, model.id)
+        XCTAssertEqual(mockSettingsManager.selectedRealtimeModelId, model.id)
+        XCTAssertEqual(state.selectedModelId, "chat")
+        XCTAssertEqual(state.selectedTTSModelId, "speech")
+        XCTAssertEqual(state.selectedSTTModelId, LLMModel.appleSpeechRecognition.id)
+    }
+
     // MARK: - Tests — viewAppeared
 
     func test_send_viewAppeared_withModels_setsLoadedState() async throws {

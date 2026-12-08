@@ -23,6 +23,7 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         static let isWebSearchEnabled = "isWebSearchEnabled"
         static let selectedTTSModelId = "selectedTTSModelId"
         static let selectedSTTModelId = "selectedSTTModelId"
+        static let selectedRealtimeModelId = "selectedRealtimeModelId"
         static let selectedVisionModelId = "selectedVisionModelId"
         static let selectedImageGenerationModelId = "selectedImageGenerationModelId"
         static let webSearchToolName = "webSearchToolName"
@@ -154,6 +155,14 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         defaults.set(value, forKey: Keys.selectedSTTModelId)
     }
 
+    func getSelectedRealtimeModelId() -> String? {
+        defaults.string(forKey: Keys.selectedRealtimeModelId)
+    }
+
+    func setSelectedRealtimeModelId(_ value: String?) {
+        defaults.set(value, forKey: Keys.selectedRealtimeModelId)
+    }
+
     func getSelectedVisionModelId() -> String? {
         defaults.string(forKey: Keys.selectedVisionModelId)
     }
@@ -246,6 +255,7 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         defaults.removeObject(forKey: Keys.isWebSearchEnabled)
         defaults.removeObject(forKey: Keys.selectedTTSModelId)
         defaults.removeObject(forKey: Keys.selectedSTTModelId)
+        defaults.removeObject(forKey: Keys.selectedRealtimeModelId)
         defaults.removeObject(forKey: Keys.selectedVisionModelId)
         defaults.removeObject(forKey: Keys.selectedImageGenerationModelId)
         defaults.removeObject(forKey: Keys.webSearchToolName)
