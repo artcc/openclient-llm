@@ -188,6 +188,7 @@ extension LLMModel {
         case imageGeneration = "image_generation"
         case audioTranscription = "audio_transcription"
         case audioSpeech = "audio_speech"
+        case realtime
         case unknown
 
         // MARK: - Init

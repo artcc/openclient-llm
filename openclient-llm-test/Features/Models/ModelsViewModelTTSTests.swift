@@ -141,6 +141,43 @@ final class ModelsViewModelTTSTests: XCTestCase {
         XCTAssertEqual(mockSettingsManager.ttsVoices["tts-1"], "nova")
     }
 
+    func test_send_paddedCustomVoice_selectsAndPersistsTrimmedId() {
+        // Given
+        sut = ModelsViewModel(
+            state: .loaded(.init()),
+            fetchModelsUseCase: mockFetchModels,
+            settingsManager: mockSettingsManager
+        )
+
+        // When
+        sut.send(.voiceSelected(" \tStudio Voice-7\n", forModelId: "tts-1"))
+
+        // Then
+        guard case .loaded(let loadedState) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertEqual(loadedState.selectedTTSVoices["tts-1"], "Studio Voice-7")
+        XCTAssertEqual(mockSettingsManager.ttsVoices["tts-1"], "Studio Voice-7")
+    }
+
+    func test_send_blankCustomVoice_preservesPreviousSelection() {
+        // Given
+        let voices = ["tts-1": "nova"]
+        mockSettingsManager.ttsVoices = voices
+        sut = ModelsViewModel(
+            state: .loaded(.init(selectedTTSVoices: voices)),
+            fetchModelsUseCase: mockFetchModels,
+            settingsManager: mockSettingsManager
+        )
+
+        // When
+        sut.send(.voiceSelected(" \t\n", forModelId: "tts-1"))
+        sut.send(.voiceSelected("", forModelId: "tts-1"))
+
+        // Then
+        guard case .loaded(let loadedState) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertEqual(loadedState.selectedTTSVoices, voices)
+        XCTAssertEqual(mockSettingsManager.ttsVoices, voices)
+    }
+
     // MARK: - Tests — loaded state population
 
     func test_send_viewAppearedWithSingleTTSModel_selectsAndPersistsModel() async {

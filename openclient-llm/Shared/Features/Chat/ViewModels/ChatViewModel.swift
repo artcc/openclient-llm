@@ -32,7 +32,7 @@ final class ChatViewModel {
         case contextWindowChanged(Int?)
         case modelConfigurationChanged(ChatModelConfiguration)
         case speakMessageTapped(ChatMessage)
-        case stopSpeakingTapped
+        case stopSpeakingTapped(UUID)
         case startRecordingTapped
         case stopRecordingTapped
         case cancelRecordingTapped
@@ -75,7 +75,7 @@ final class ChatViewModel {
     let agentStreamUseCase: AgentStreamUseCaseProtocol?
     let webSearchUseCase: WebSearchUseCaseProtocol?
     let saveConversationUseCase: SaveConversationUseCaseProtocol
-    private let synthesizeSpeechUseCase: SynthesizeSpeechUseCaseProtocol?
+    let synthesizeSpeechUseCase: SynthesizeSpeechUseCaseProtocol?
     let transcribeAudioUseCase: TranscribeAudioUseCaseProtocol?
     let exportConversationUseCase: ExportConversationUseCaseProtocol
     let branchConversationUseCase: BranchConversationUseCaseProtocol
@@ -90,7 +90,7 @@ final class ChatViewModel {
     let getMemoryContextUseCase: GetMemoryContextUseCaseProtocol?
     let memoryManager: MemoryManagerProtocol?
     let getConversationStartersUseCase: GetConversationStartersUseCaseProtocol
-    private let playAudioUseCase: any PlayAudioUseCaseProtocol
+    let playAudioUseCase: any PlayAudioUseCaseProtocol
     let recordAudioUseCase: any RecordAudioUseCaseProtocol
     let triggerHapticFeedbackUseCase: TriggerHapticFeedbackUseCaseProtocol
     let streamingBackgroundUseCase: StreamingBackgroundUseCaseProtocol
@@ -115,6 +115,8 @@ final class ChatViewModel {
     var durationTrackingTask: Task<Void, Never>?
     var recordingStartTask: Task<Void, Never>?
     var transcriptionTask: Task<Void, Never>?
+    @ObservationIgnored var speechTask: Task<Void, Never>?
+    @ObservationIgnored var speechOperation: SpeechOperation?
     var audioGeneration = 0
     var mcpSettingsObservationTask: Task<Void, Never>?
     var builtInToolSettingsObservationTask: Task<Void, Never>?
@@ -221,6 +223,8 @@ final class ChatViewModel {
     }
 
     isolated deinit {
+        speechTask?.cancel()
+        if speechTask != nil { playAudioUseCase.stop() }
         draftSaveTask?.cancel()
         recordingStartTask?.cancel()
         transcriptionTask?.cancel()
@@ -245,6 +249,7 @@ extension ChatViewModel {
     func send(_ event: Event) {
         guard !isPreparingAppHandoff else { return }
         if case .viewDisappeared = event {
+            stopSpeaking()
             flushDraft()
             cancelRecording()
             cancelAttachmentPreparation()
@@ -333,6 +338,7 @@ extension ChatViewModel {
 private extension ChatViewModel {
 
     func loadInitialData(restoringCurrentConversation: Bool = false) {
+        stopSpeaking()
         flushDraft()
         if restoringCurrentConversation, case .loaded(let loadedState) = state {
             pendingConversation = loadedState.conversation
@@ -389,7 +395,7 @@ private extension ChatViewModel {
         case .contextWindowChanged(let tokens): updateContextWindow(tokens)
         case .modelConfigurationChanged(let configuration): updateModelConfiguration(configuration)
         case .speakMessageTapped(let message): speakMessage(message)
-        case .stopSpeakingTapped: stopSpeaking()
+        case .stopSpeakingTapped(let id): stopSpeaking(messageID: id)
         default: break
         }
     }
@@ -425,48 +431,6 @@ private extension ChatViewModel {
             parameters: parameters,
             contextWindowTokens: loadedState.contextWindowTokens
         ))
-    }
-
-    func speakMessage(_ message: ChatMessage) {
-        guard case .loaded(var loadedState) = state,
-              !message.content.isEmpty else { return }
-        guard let ttsModelId = loadedState.ttsModelId else { return }
-
-        loadedState.isSpeaking = true
-        loadedState.speakingMessageId = message.id
-        state = .loaded(loadedState)
-        let useCase = synthesizeSpeechUseCase ?? SynthesizeSpeechUseCase(repository: TextToSpeechRepository(
-            apiClient: makeChatAPIClient(chatID: loadedState.chatID)
-        ))
-        Task {
-            do {
-                let audioData = try await useCase.execute(
-                    text: message.content,
-                    model: ttsModelId,
-                    voice: getChatPreferencesUseCase.getSelectedTTSVoice(forModelId: ttsModelId)
-                )
-                await playAudioUseCase.play(data: audioData, messageId: message.id)
-                guard case .loaded(var currentState) = state else { return }
-                currentState.isSpeaking = false
-                currentState.speakingMessageId = nil
-                state = .loaded(currentState)
-            } catch {
-                guard case .loaded(var currentState) = state else { return }
-                currentState.isSpeaking = false
-                currentState.speakingMessageId = nil
-                currentState.errorMessage = error.localizedDescription
-                state = .loaded(currentState)
-                scheduleErrorDismiss()
-            }
-        }
-    }
-
-    func stopSpeaking() {
-        playAudioUseCase.stop()
-        guard case .loaded(var loadedState) = state else { return }
-        loadedState.isSpeaking = false
-        loadedState.speakingMessageId = nil
-        state = .loaded(loadedState)
     }
 
     func observeAppDataReset() {

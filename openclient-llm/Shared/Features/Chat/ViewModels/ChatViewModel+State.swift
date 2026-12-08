@@ -37,8 +37,9 @@ extension ChatViewModel {
             ChatModelConfiguration(parameters: modelParameters, contextWindowTokens: contextWindowTokens)
         }
         var contextUsage: ContextUsage?
-        var isSpeaking: Bool = false
-        var speakingMessageId: UUID?
+        var speechPlayback: ChatSpeechPlayback = .idle
+        var isSpeaking: Bool { speechPlayback != .idle }
+        var speakingMessageId: UUID? { speechPlayback.messageID }
         var isRecording: Bool = false
         var isStartingRecording: Bool = false
         var recordingDuration: TimeInterval = 0
@@ -83,8 +84,12 @@ extension ChatViewModel {
             return
         }
         persistenceBase = conversation
+        if loadedState.chatID != conversation.id {
+            cancelSpeech(in: &loadedState)
+        }
         loadedState.conversation = conversation
         loadedState.messages = conversation.messages
+        cancelSpeechIfSourceChanged(in: &loadedState)
         loadedState.systemPrompt = conversation.systemPrompt
         loadedState.modelParameters = conversation.modelParameters
         loadedState.contextWindowTokens = conversation.contextWindowTokens

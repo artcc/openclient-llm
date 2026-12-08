@@ -64,11 +64,12 @@ extension ChatView {
 private extension ChatView {
     func presentedMessageListState(for liveState: ChatMessageListState) -> ChatMessageListState {
         guard scrollState.isUserScrolling,
-              let frozenState = frozenMessageListState,
+              var frozenState = frozenMessageListState,
               frozenState.scrollSnapshot.sessionId == liveState.scrollSnapshot.sessionId,
               frozenState.scrollSnapshot.responseRevision == liveState.scrollSnapshot.responseRevision else {
             return liveState
         }
+        frozenState.speechPlayback = liveState.speechPlayback
         return frozenState
     }
 

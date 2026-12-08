@@ -1,7 +1,12 @@
 Hi there! We've got some great new features for you in this update.
 
-• Pick up where you left off: unsent text in existing chats is saved automatically, and you can continue writing on another device if iCloud sync is enabled.
-• Minor bug fixes and stability improvements.
+• Choose a default Realtime model in Models, independently of your chat, speech, and transcription models.
+• Each audio section now explains its selection, and Image Generation appears before Vision.
+• Once a long reply is complete, you can listen to its first sentences while the next ones are prepared. Words are never split between clips.
+• You can see when audio is being prepared or played and stop it at either point. Choosing another message or leaving the chat cancels the previous reading.
+• Playback errors and interruptions now return the message to Listen. On iPhone and iPad, listening no longer interrupts an active microphone recording.
+• Custom voice IDs ignore surrounding spaces. A blank entry keeps your current voice, and resetting app data clears all saved voice choices.
+• The speech recognition permission prompt now explains that Apple may process dictated audio on its servers.
 
 Thanks for your continued support and for helping us build the best possible LLM client together.
 

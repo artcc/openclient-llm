@@ -298,6 +298,7 @@ private extension LLMModel.Mode {
         case .imageGeneration: String(localized: "Image Generation")
         case .audioTranscription: String(localized: "Speech to Text")
         case .audioSpeech: String(localized: "Text to Speech")
+        case .realtime: String(localized: "Realtime")
         case .unknown: String(localized: "Unknown")
         }
     }

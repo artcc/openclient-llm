@@ -70,9 +70,24 @@ final class SettingsManagerTTSTests: XCTestCase {
         XCTAssertEqual(sut.getSelectedTTSVoice(forModelId: "tts-1"), TTSVoice.alloy.rawValue)
     }
 
-    func test_setSelectedTTSVoice_persistsValue() {
-        // When
+    func test_getSelectedTTSVoice_paddedLegacyValue_returnsTrimmedId() {
+        sut.defaults.set("\t Studio Voice-7 \n", forKey: "tts_voice_tts-1")
+
+        XCTAssertEqual(sut.getSelectedTTSVoice(forModelId: "tts-1"), "Studio Voice-7")
+    }
+
+    func test_getSelectedTTSVoice_blankLegacyValue_returnsAlloy() {
+        sut.defaults.set(" \t\n", forKey: "tts_voice_tts-1")
+
+        XCTAssertEqual(sut.getSelectedTTSVoice(forModelId: "tts-1"), TTSVoice.alloy.rawValue)
+    }
+
+    func test_setSelectedTTSVoice_blankInput_preservesPreviousVoice() {
+        // Given
         sut.setSelectedTTSVoice("nova", forModelId: "tts-1")
+
+        // When
+        sut.setSelectedTTSVoice(" \t\n", forModelId: "tts-1")
 
         // Then
         XCTAssertEqual(sut.getSelectedTTSVoice(forModelId: "tts-1"), "nova")
@@ -88,24 +103,30 @@ final class SettingsManagerTTSTests: XCTestCase {
         XCTAssertEqual(sut.getSelectedTTSVoice(forModelId: "tts-2"), "echo")
     }
 
-    func test_setSelectedTTSVoice_customVoiceId_persists() {
+    func test_setSelectedTTSVoice_paddedCustomVoiceId_persistsTrimmedId() {
         // When
-        sut.setSelectedTTSVoice("eleven_labs_voice_xyz", forModelId: "tts-el")
+        sut.setSelectedTTSVoice("  Studio Voice-7\n", forModelId: "tts-el")
 
         // Then
-        XCTAssertEqual(sut.getSelectedTTSVoice(forModelId: "tts-el"), "eleven_labs_voice_xyz")
+        XCTAssertEqual(sut.defaults.string(forKey: "tts_voice_tts-el"), "Studio Voice-7")
     }
 
     // MARK: - Tests — deleteAll
 
-    func test_deleteAll_clearsTTSModelId() {
+    func test_deleteAll_withMultipleTTSModels_clearsSelectionAndAllVoices() {
         // Given
         sut.setSelectedTTSModelId("tts-1")
+        sut.setSelectedTTSVoice("nova", forModelId: "tts-1")
+        sut.setSelectedTTSVoice("Custom Voice", forModelId: "removed-model")
+        sut.defaults.set("keep", forKey: "other_tts_voice_preference")
 
         // When
         sut.deleteAll()
 
         // Then
         XCTAssertNil(sut.getSelectedTTSModelId())
+        XCTAssertEqual(sut.getSelectedTTSVoice(forModelId: "tts-1"), TTSVoice.alloy.rawValue)
+        XCTAssertEqual(sut.getSelectedTTSVoice(forModelId: "removed-model"), TTSVoice.alloy.rawValue)
+        XCTAssertEqual(sut.defaults.string(forKey: "other_tts_voice_preference"), "keep")
     }
 }

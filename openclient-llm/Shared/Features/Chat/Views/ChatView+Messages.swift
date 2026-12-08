@@ -29,15 +29,15 @@ extension ChatView {
                     MessageBubbleView(
                         message: message,
                         isStreaming: isStreamingMsg,
-                        isSpeaking: state.speakingMessageId == message.id,
-                        hasTTS: state.hasTTS,
+                        speechPlayback: state.speechPlayback.messageID == message.id ? state.speechPlayback : .idle,
+                        hasTTS: state.hasTTS && state.generatingMessageID != message.id,
                         showTokenUsage: state.showTokenUsage,
                         isLastMessage: isLast,
                         isInterruptedRetryEnabled: state.canRetryInterruptedResponse,
                         isRunningTool: isLast && state.isRunningTool,
                         showsMessageActionsTip: message.id == tipMessageId && !state.isStreaming,
                         onSpeakTapped: { viewModel.send(.speakMessageTapped(message)) },
-                        onStopSpeakingTapped: { viewModel.send(.stopSpeakingTapped) },
+                        onStopSpeakingTapped: { viewModel.send(.stopSpeakingTapped(message.id)) },
                         onEditTapped: message.role == .user ? {
                             editingMessage = message
                             editingMessageText = message.content

@@ -19,20 +19,6 @@ struct ImageAndVisionSection: View {
     var body: some View {
         Section {
             modelPicker(
-                "Vision",
-                models: loadedState.visionModels,
-                selection: Binding(
-                    get: { loadedState.selectedVisionModelId },
-                    set: { sendEvent(.visionModelSelected($0)) }
-                ),
-                isUnavailable: loadedState.isSelectedVisionModelUnavailable
-            )
-            if loadedState.isSelectedVisionSpecialistUnsupported {
-                Text("This model advertises vision, but its mode does not support automatic vision requests.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            modelPicker(
                 "Image Generation",
                 models: loadedState.imageGenerationModels,
                 selection: Binding(
@@ -45,6 +31,20 @@ struct ImageAndVisionSection: View {
                 Text(
                     "This model advertises image generation, but its mode has no supported image generation transport."
                 )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            modelPicker(
+                "Vision",
+                models: loadedState.visionModels,
+                selection: Binding(
+                    get: { loadedState.selectedVisionModelId },
+                    set: { sendEvent(.visionModelSelected($0)) }
+                ),
+                isUnavailable: loadedState.isSelectedVisionModelUnavailable
+            )
+            if loadedState.isSelectedVisionSpecialistUnsupported {
+                Text("This model advertises vision, but its mode does not support automatic vision requests.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

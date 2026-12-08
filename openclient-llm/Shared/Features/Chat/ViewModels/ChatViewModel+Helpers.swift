@@ -369,6 +369,7 @@ extension ChatViewModel {
         let contextUsage = loadedState.contextUsage
         loadedState.conversation = mergedConversation
         loadedState.messages = mergedConversation.messages
+        cancelSpeechIfSourceChanged(in: &loadedState)
         loadedState.systemPrompt = mergedConversation.systemPrompt
         loadedState.modelParameters = mergedConversation.modelParameters
         loadedState.contextWindowTokens = mergedConversation.contextWindowTokens

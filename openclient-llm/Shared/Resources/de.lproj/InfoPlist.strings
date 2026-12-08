@@ -10,4 +10,4 @@
 "NSMicrophoneUsageDescription" = "OpenClient verwendet das Mikrofon, um Audio aufzunehmen und es mit dem KI-Modell zu transkribieren.";
 "NSLocalNetworkUsageDescription" = "OpenClient benötigt Zugriff auf Ihr lokales Netzwerk, um sich mit Ihrem LiteLLM-Server zu verbinden.";
 "NSPhotoLibraryAddUsageDescription" = "Speichern Sie generierte Bilder in Ihrer Fotomediathek.";
-"NSSpeechRecognitionUsageDescription" = "OpenClient verwendet die Spracherkennung, um Ihre Stimme lokal auf dem Gerät zu transkribieren.";
+"NSSpeechRecognitionUsageDescription" = "OpenClient verwendet die Spracherkennung von Apple, um Ihre diktierten Nachrichten in Text umzuwandeln. Apple kann die Audiodaten auf seinen Servern verarbeiten.";
