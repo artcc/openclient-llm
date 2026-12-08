@@ -10,4 +10,4 @@
 "NSMicrophoneUsageDescription" = "OpenClient använder mikrofonen för att spela in ljud och transkribera det med AI-modellen.";
 "NSLocalNetworkUsageDescription" = "OpenClient behöver åtkomst till ditt lokala nätverk för att ansluta till din LiteLLM-server.";
 "NSPhotoLibraryAddUsageDescription" = "Spara genererade bilder i ditt fotobibliotek.";
-"NSSpeechRecognitionUsageDescription" = "OpenClient använder taligenkänning för att transkribera din röst lokalt på enheten.";
+"NSSpeechRecognitionUsageDescription" = "OpenClient använder Apples taligenkänning för att omvandla de meddelanden du dikterar till text. Apple kan behandla ljudet på sina servrar.";

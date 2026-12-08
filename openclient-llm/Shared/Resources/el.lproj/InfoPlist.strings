@@ -10,4 +10,4 @@
 "NSMicrophoneUsageDescription" = "Το OpenClient χρησιμοποιεί το μικρόφωνο για εγγραφή ήχου και μεταγραφή του με το μοντέλο AI.";
 "NSLocalNetworkUsageDescription" = "Το OpenClient χρειάζεται πρόσβαση στο τοπικό σας δίκτυο για σύνδεση με τον διακομιστή LiteLLM.";
 "NSPhotoLibraryAddUsageDescription" = "Αποθήκευση παραγόμενων εικόνων στη βιβλιοθήκη φωτογραφιών σας.";
-"NSSpeechRecognitionUsageDescription" = "Το OpenClient χρησιμοποιεί την αναγνώριση ομιλίας για να μεταγράψει τη φωνή σας τοπικά στη συσκευή.";
+"NSSpeechRecognitionUsageDescription" = "Το OpenClient χρησιμοποιεί την αναγνώριση ομιλίας της Apple για να μετατρέψει σε κείμενο τα μηνύματα που υπαγορεύετε. Η Apple ενδέχεται να επεξεργαστεί τον ήχο στους διακομιστές της.";

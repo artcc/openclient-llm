@@ -1004,7 +1004,7 @@
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "OpenClient needs access to your local network to connect to your self-hosted LiteLLM server.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "OpenClient uses the microphone to record audio for transcription by the AI model.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save generated images to your photo library.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "OpenClient uses speech recognition to transcribe your voice locally on device.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "OpenClient uses Apple speech recognition to transcribe the messages you dictate. Apple may process the audio on its servers.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -1053,7 +1053,7 @@
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "OpenClient needs access to your local network to connect to your self-hosted LiteLLM server.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "OpenClient uses the microphone to record audio for transcription by the AI model.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save generated images to your photo library.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "OpenClient uses speech recognition to transcribe your voice locally on device.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "OpenClient uses Apple speech recognition to transcribe the messages you dictate. Apple may process the audio on its servers.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -1117,7 +1117,7 @@
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Arturo Carretero Calvo. All rights reserved.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "OpenClient needs access to your local network to connect to your self-hosted LiteLLM server.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "OpenClient uses the microphone to record audio for transcription by the AI model.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "OpenClient uses speech recognition to transcribe your voice locally on device.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "OpenClient uses Apple speech recognition to transcribe the messages you dictate. Apple may process the audio on its servers.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -1174,7 +1174,7 @@
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Arturo Carretero Calvo. All rights reserved.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "OpenClient needs access to your local network to connect to your self-hosted LiteLLM server.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "OpenClient uses the microphone to record audio for transcription by the AI model.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "OpenClient uses speech recognition to transcribe your voice locally on device.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "OpenClient uses Apple speech recognition to transcribe the messages you dictate. Apple may process the audio on its servers.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
