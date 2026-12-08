@@ -86,6 +86,8 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   Cancel or dismiss discards edits. Explain server-specific precedence and that open chats keep their loaded capabilities.
 - Update the Models list and its image/vision selectors after saving without refetching the catalog or notifying chats.
   Keep the server identity captured when the detail was opened so edits cannot be saved against a different server.
+- On iOS, keep each Image and Vision selector on one line. Give the role label priority and truncate long model IDs
+  in the closed selector; retain the full IDs in the menu.
 - The Automatic Capabilities toggle hosts a shared TipKit tip explaining manual selection. Show it only in automatic mode,
   invalidate it when the user switches to manual, and include it in the existing feature-tip eligibility reset.
 - Sort capability labels in the Models list and detail (including manual toggles) using localized comparison of their
