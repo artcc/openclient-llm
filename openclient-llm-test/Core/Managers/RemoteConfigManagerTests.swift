@@ -50,6 +50,7 @@ final class RemoteConfigManagerTests: XCTestCase {
 
         // Then
         XCTAssertEqual(config.appUpdate.ios.latestVersion, "1.0.0")
+        XCTAssertTrue(config.isFeedbackOptionVisible)
         XCTAssertEqual(manager.currentConfig, config)
     }
 
@@ -139,6 +140,19 @@ final class RemoteConfigManagerTests: XCTestCase {
         XCTAssertTrue(config.isTipJarEnabled)
     }
 
+    func test_loadConfig_feedbackOptionDisabled_hidesFeedbackOption() async throws {
+        let manager = RemoteConfigManager(
+            endpoint: endpoint,
+            dataLoader: try makeLoader(version: "1.0.0", feedbackOption: false),
+            defaults: defaults,
+            refreshInterval: .zero
+        )
+
+        let config = try await manager.loadConfig()
+
+        XCTAssertFalse(config.isFeedbackOptionVisible)
+    }
+
     func test_loadConfig_showIconPacksConfigured_returnsIdentifiers() async throws {
         // Given
         let manager = RemoteConfigManager(
@@ -195,32 +209,24 @@ private extension RemoteConfigManagerTests {
     func makeLoader(
         version: String,
         tipJarEnabled: Bool? = true,
+        feedbackOption: Bool? = nil,
         showIconPacks: [String]? = nil
     ) throws -> RemoteConfigDataLoader {
         let endpoint = try XCTUnwrap(endpoint)
         let response = try XCTUnwrap(
             HTTPURLResponse(url: endpoint, statusCode: 200, httpVersion: nil, headerFields: nil)
         )
-        let data = Data(
-            configJSON(
-                version: version,
-                tipJarEnabled: tipJarEnabled,
-                showIconPacks: showIconPacks
-            ).utf8
+        let settingsSection = settingsSectionJSON(
+            tipJarEnabled: tipJarEnabled,
+            feedbackOption: feedbackOption,
+            showIconPacks: showIconPacks
         )
+        let data = Data(configJSON(version: version, settingsSection: settingsSection).utf8)
         return { _ in (data, response) }
     }
 
-    func configJSON(
-        version: String,
-        tipJarEnabled: Bool?,
-        showIconPacks: [String]?
-    ) -> String {
-        let settingsSection = settingsSectionJSON(
-            tipJarEnabled: tipJarEnabled,
-            showIconPacks: showIconPacks
-        )
-        return """
+    func configJSON(version: String, settingsSection: String) -> String {
+        """
         {
           "schema_version": 1,
         \(settingsSection)
@@ -258,12 +264,13 @@ private extension RemoteConfigManagerTests {
         """
     }
 
-    func settingsSectionJSON(tipJarEnabled: Bool?, showIconPacks: [String]?) -> String {
-        guard tipJarEnabled != nil || showIconPacks != nil else { return "" }
+    func settingsSectionJSON(tipJarEnabled: Bool?, feedbackOption: Bool?, showIconPacks: [String]?) -> String {
+        guard tipJarEnabled != nil || feedbackOption != nil || showIconPacks != nil else { return "" }
+        let feedback = feedbackOption.map { ", \"feedback_option\": \($0)" } ?? ""
         let packValues = showIconPacks?.map { "\"\($0)\"" }.joined(separator: ", ")
         let packs = packValues.map { ", \"show_icon_packs\": [\($0)]" } ?? ""
         return """
-          "settings_section": { "tip_option": \(tipJarEnabled ?? true)\(packs) },
+          "settings_section": { "tip_option": \(tipJarEnabled ?? true)\(feedback)\(packs) },
         """
     }
 }

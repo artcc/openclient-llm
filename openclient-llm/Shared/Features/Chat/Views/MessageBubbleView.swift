@@ -19,7 +19,7 @@ struct MessageBubbleView: View {
 
     let message: ChatMessage
     var isStreaming: Bool = false
-    var isSpeaking: Bool = false
+    var speechPlayback: ChatSpeechPlayback = .idle
     var hasTTS: Bool = false
     var showTokenUsage: Bool = true
     var isLastMessage: Bool = false
@@ -262,7 +262,7 @@ private extension MessageBubbleView {
 
     var assistantInlineActions: some View {
         HStack(spacing: 0) {
-            if !isStreaming && !message.content.isEmpty && message.role == .assistant && hasTTS {
+            if hasTTS && !message.content.isEmpty && message.role == .assistant {
                 speakButton
             }
             if !isStreaming, !message.content.isEmpty, !message.isInterruptedResponse,
@@ -462,33 +462,6 @@ private extension MessageBubbleView {
             .font(.caption2)
             .foregroundStyle(.secondary)
             .accessibilityLabel(message.timestamp.formatted(date: .long, time: .shortened))
-    }
-
-    var speakButton: some View {
-        Button {
-            if isSpeaking {
-                onStopSpeakingTapped?()
-            } else {
-                onSpeakTapped?()
-            }
-        } label: {
-            Label(
-                isSpeaking ? String(localized: "Stop") : String(localized: "Listen"),
-                systemImage: isSpeaking ? "stop.circle.fill" : "speaker.wave.2"
-            )
-            .labelStyle(.iconOnly)
-            .font(.caption)
-            .foregroundStyle(isSpeaking ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
-#if os(iOS)
-            .frame(width: 44, height: 44)
-#else
-            .frame(width: 28, height: 28)
-#endif
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(isSpeaking ? String(localized: "Stop") : String(localized: "Listen"))
-        .help(isSpeaking ? String(localized: "Stop") : String(localized: "Listen"))
     }
 
     // MARK: - Image Actions

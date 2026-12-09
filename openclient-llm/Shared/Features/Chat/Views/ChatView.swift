@@ -310,11 +310,11 @@ private extension ChatView {
     func loadedView(
         _ loadedState: ChatViewModel.LoadedState
     ) -> some View {
-        let messageListState = ChatMessageListState(loadedState: loadedState)
+        let listState = ChatMessageListState(loadedState: loadedState, activeID: viewModel.activeAssistantMessageId)
         let inputBarState = ChatInputBarState(loadedState: loadedState)
         let errorMessage = loadedState.errorMessage
         let pendingAttachments = loadedState.pendingAttachments
-        return messagesScrollView(messageListState)
+        return messagesScrollView(listState)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 0) {
                     errorBanner(errorMessage)

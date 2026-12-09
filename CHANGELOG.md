@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
+## [1.7.65-build-149] - 2026-12-09
+
+### Added
+
+- The Models screen lists LiteLLM Realtime models in their own section and remembers your preferred model, selecting the first available one if your choice is unavailable.
+- Short descriptions explain what the Text to Speech, Realtime, and Speech to Text selections control.
+
+### Changed
+
+- Specialist sections now appear in this order: Image and Vision, Text to Speech, Realtime, and Speech to Text.
+- Image Generation now appears before Vision within Image and Vision.
+- Read Aloud now shows when audio is being prepared and when it is playing, with Stop available in both states.
+- Read Aloud can start long, completed replies at the first group of sentences and prepare the next group during playback, splitting only at sentence-ending periods.
+- The speech recognition permission prompt now explains in all supported languages that Apple may process dictated audio on its servers.
+
+### Fixed
+
+- Stopping Read Aloud or choosing another message now prevents the earlier request from playing audio or showing an error later.
+- Leaving the chat or replacing the text being read now stops that reading, while sending a new message leaves it playing.
+- Playback failures and interruptions now return the message to Listen and show an error instead of leaving it marked as playing.
+- On iPhone and iPad, Read Aloud no longer takes over an active microphone session or deactivates it when playback ends.
+- Custom voice IDs now ignore surrounding whitespace, and submitting a blank ID keeps the previous voice.
+- Resetting app data now clears saved Text to Speech voices for all models.
+
 ## [1.7.60-build-145] - 2026-11-30
 
 ### Added

@@ -9,4 +9,4 @@
 "NSCameraUsageDescription" = "OpenClientはカメラを使用して写真を撮影し、AIモデルに送信します。";
 "NSMicrophoneUsageDescription" = "OpenClientはマイクを使用して音声を録音し、AIモデルで文字起こしします。";
 "NSLocalNetworkUsageDescription" = "OpenClientは、自己ホスト型LiteLLMサーバーに接続するためにローカルネットワークへのアクセスが必要です。";"NSPhotoLibraryAddUsageDescription" = "生成した画像をフォトライブラリに保存します。";
-"NSSpeechRecognitionUsageDescription" = "OpenClientは音声認識を使用して、デバイス上でローカルにあなたの声を文字起こしします。";
+"NSSpeechRecognitionUsageDescription" = "OpenClientはAppleの音声認識を使って、話した内容をメッセージとして文字に起こします。音声はAppleのサーバーで処理される場合があります。";

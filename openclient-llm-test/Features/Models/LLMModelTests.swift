@@ -186,6 +186,10 @@ final class LLMModelTests: XCTestCase {
         XCTAssertEqual(LLMModel.Mode(rawString: "audio_speech"), .audioSpeech)
     }
 
+    func test_modeRawString_realtime_returnsRealtime() {
+        XCTAssertEqual(LLMModel.Mode(rawString: "realtime"), .realtime)
+    }
+
     func test_modeRawString_nil_returnsChat() {
         XCTAssertEqual(LLMModel.Mode(rawString: nil), .chat)
     }

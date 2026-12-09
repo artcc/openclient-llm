@@ -19,21 +19,7 @@ struct ImageAndVisionSection: View {
     var body: some View {
         Section {
             modelPicker(
-                "Vision",
-                models: loadedState.visionModels,
-                selection: Binding(
-                    get: { loadedState.selectedVisionModelId },
-                    set: { sendEvent(.visionModelSelected($0)) }
-                ),
-                isUnavailable: loadedState.isSelectedVisionModelUnavailable
-            )
-            if loadedState.isSelectedVisionSpecialistUnsupported {
-                Text("This model advertises vision, but its mode does not support automatic vision requests.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            modelPicker(
-                "Image Generation",
+                "Generation",
                 models: loadedState.imageGenerationModels,
                 selection: Binding(
                     get: { loadedState.selectedImageGenerationModelId },
@@ -45,6 +31,20 @@ struct ImageAndVisionSection: View {
                 Text(
                     "This model advertises image generation, but its mode has no supported image generation transport."
                 )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            modelPicker(
+                "Vision",
+                models: loadedState.visionModels,
+                selection: Binding(
+                    get: { loadedState.selectedVisionModelId },
+                    set: { sendEvent(.visionModelSelected($0)) }
+                ),
+                isUnavailable: loadedState.isSelectedVisionModelUnavailable
+            )
+            if loadedState.isSelectedVisionSpecialistUnsupported {
+                Text("This model advertises vision, but its mode does not support automatic vision requests.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -73,7 +73,7 @@ private extension ImageAndVisionSection {
         selection: Binding<String?>,
         isUnavailable: Bool
     ) -> some View {
-        Picker(title, selection: selection) {
+        let picker = Picker(title, selection: selection) {
             Text("None")
                 .tag(String?.none)
             if isUnavailable, let modelId = selection.wrappedValue {
@@ -87,8 +87,21 @@ private extension ImageAndVisionSection {
             }
         }
         .pickerStyle(.menu)
+
 #if os(iOS)
+        return HStack {
+            Text(title)
+                .layoutPriority(1)
+                .accessibilityHidden(true)
+            Spacer(minLength: 8)
+            picker
+                .labelsHidden()
+                .truncationMode(.middle)
+        }
+        .lineLimit(1)
         .frame(minHeight: 44)
+#else
+        return picker
 #endif
     }
 }
@@ -116,6 +129,23 @@ private extension ImageAndVisionSection {
         )
     }
 }
+
+#if os(iOS)
+#Preview("Compact Spanish") {
+    let modelId = "provider/gpt-image-2.6-sunburst-preview"
+    Form {
+        ImageAndVisionSection(
+            loadedState: .init(
+                models: [LLMModel(id: modelId, mode: .imageGeneration)],
+                selectedImageGenerationModelId: modelId
+            ),
+            sendEvent: { _ in }
+        )
+    }
+    .frame(width: 320)
+    .environment(\.locale, Locale(identifier: "es"))
+}
+#endif
 
 #Preview("Shared Native Capabilities") {
     Form {

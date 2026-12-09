@@ -29,12 +29,14 @@ extension SettingsView {
             }
             .buttonStyle(.plain)
 
-            Button {
-                isShowingVotice = true
-            } label: {
-                settingsDestinationLabel("Suggest Features", systemImage: "lightbulb")
+            if loadedState.isFeedbackOptionVisible {
+                Button {
+                    isShowingVotice = true
+                } label: {
+                    settingsDestinationLabel("Suggest Features", systemImage: "lightbulb")
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
 
             Button {
                 isShowingHelp = true

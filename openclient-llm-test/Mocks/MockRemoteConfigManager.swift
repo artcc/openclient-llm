@@ -56,6 +56,7 @@ extension RemoteConfig {
         guard isTipJarEnabled != nil || showIconPacks != nil else { return nil }
         return SettingsSection(
             tipOption: isTipJarEnabled ?? true,
+            feedbackOption: nil,
             showIconPacks: showIconPacks
         )
     }
