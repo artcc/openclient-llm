@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
-## [1.7.65-build-146] - Unreleased
+## [1.7.65-build-149] - 2026-12-09
 
 ### Added
 

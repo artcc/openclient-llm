@@ -7,6 +7,7 @@
 • Si la reproducción falla o se interrumpe, el mensaje vuelve a mostrar «Escuchar». En iPhone y iPad, la lectura ya no interrumpe una grabación de micrófono en curso.
 • Los identificadores de voz personalizados ignoran los espacios al principio y al final. Si dejas el campo en blanco, conservas tu voz actual; si borras los datos de la app, se eliminan todas las voces guardadas.
 • El aviso de permiso de reconocimiento de voz ahora explica que Apple puede procesar el audio dictado en sus servidores.
+• También hemos corregido errores y pulido pequeños detalles para que la app sea más fiable en el día a día.
 
 Gracias por seguir apoyándonos y por ayudarnos a crear juntos el mejor cliente posible para modelos de lenguaje.
 
