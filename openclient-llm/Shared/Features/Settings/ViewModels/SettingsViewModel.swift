@@ -85,6 +85,7 @@ final class SettingsViewModel {
         var synchronizationResult: AppSynchronizationResult?
         var resetErrorMessage: String?
         var isTipJarEnabled: Bool = true
+        var isFeedbackOptionVisible: Bool = true
         var availableMCPTools: [MCPToolInfo] = []
         var availableMCPServers: [MCPServerInfo] = []
         var failedMCPServerIds: Set<String> = []
@@ -222,6 +223,7 @@ extension SettingsViewModel {
             availableSearchTools: settingsManager.getAvailableSearchTools(),
             isPrivacyScreenEnabled: settingsManager.getIsPrivacyScreenEnabled(),
             isTipJarEnabled: remoteConfigManager.currentConfig?.isTipJarEnabled ?? true,
+            isFeedbackOptionVisible: remoteConfigManager.currentConfig?.isFeedbackOptionVisible ?? true,
             enabledMCPToolIds: Set(settingsManager.getEnabledMCPToolIds()),
             selectedAppIcon: appIconManager.selectedIcon,
             canChangeAppIcon: appIconManager.supportsAlternateIcons,

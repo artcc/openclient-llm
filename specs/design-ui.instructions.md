@@ -70,6 +70,10 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 - Show at most one kind of announcement per app process, including across windows. After What's New closes, leave the
   banner eligible for a later launch without recording a banner dismissal.
 
+## Settings Support
+
+- Show the Votice “Suggest Features” row unless `settings_section.feedback_option` is `false`.
+
 ## Model Parameter Editor
 
 - Settings > Chat and each chat's Model Parameters action share the same modal editor and controls. The global editor saves

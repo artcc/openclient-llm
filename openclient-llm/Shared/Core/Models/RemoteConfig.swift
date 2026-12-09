@@ -34,6 +34,7 @@ nonisolated struct RemoteConfig: Codable, Equatable, Sendable {
 
     struct SettingsSection: Codable, Equatable, Sendable {
         let tipOption: Bool
+        let feedbackOption: Bool?
         let showIconPacks: [String]?
     }
 
@@ -68,6 +69,10 @@ nonisolated struct RemoteConfig: Codable, Equatable, Sendable {
 
     var isTipJarEnabled: Bool {
         settingsSection?.tipOption ?? true
+    }
+
+    var isFeedbackOptionVisible: Bool {
+        settingsSection?.feedbackOption ?? true
     }
 
     var showIconPacks: [String]? {
@@ -131,6 +136,7 @@ private extension RemoteConfig.Banner {
 private extension RemoteConfig.SettingsSection {
     enum CodingKeys: String, CodingKey {
         case tipOption = "tip_option"
+        case feedbackOption = "feedback_option"
         case showIconPacks = "show_icon_packs"
     }
 }
