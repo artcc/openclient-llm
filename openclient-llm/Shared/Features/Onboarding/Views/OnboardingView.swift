@@ -12,33 +12,44 @@ struct OnboardingView: View {
     // MARK: - Properties
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var viewModel = OnboardingViewModel()
+    @State private var viewModel: OnboardingViewModel?
     @State private var serverURL: String = ""
     @State private var apiKey: String = ""
     @State private var isAPIKeyVisible = false
 
+    var isLaunching = false
     let onComplete: () -> Void
+
+    private var loadedState: OnboardingViewModel.LoadedState? {
+        guard case .loaded(let state) = viewModel?.state else { return nil }
+        return state
+    }
 
     // MARK: - View
 
     var body: some View {
         Group {
-            switch viewModel.state {
-            case .loading:
-                ProgressView()
-                    .accessibilityLabel(String(localized: "Loading setup..."))
-                    .tint(.secondary)
-            case .loaded(let loadedState):
-                loadedView(loadedState)
+            if let loadedState, loadedState.currentStep != .welcome {
+                setupView(loadedState)
+            } else {
+                OnboardingWelcomeView(
+                    isLaunching: loadedState == nil,
+                    onSetUp: { viewModel?.send(.getStartedTapped) },
+                    onSetUpLater: { viewModel?.send(.skipTapped) }
+                )
             }
         }
-        .task {
-            viewModel.onComplete = onComplete
-            viewModel.send(.viewAppeared)
-            if case .loaded(let initialState) = viewModel.state {
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: loadedState?.currentStep ?? .welcome)
+        .onChange(of: isLaunching, initial: true) { _, launching in
+            guard !launching, viewModel == nil else { return }
+            let model = OnboardingViewModel()
+            model.onComplete = onComplete
+            model.send(.viewAppeared)
+            if case .loaded(let initialState) = model.state {
                 serverURL = initialState.serverURL
                 apiKey = initialState.apiKey
             }
+            viewModel = model
         }
     }
 }
@@ -54,7 +65,7 @@ private extension OnboardingView {
 #endif
     }
 
-    func loadedView(_ loadedState: OnboardingViewModel.LoadedState) -> some View {
+    func setupView(_ loadedState: OnboardingViewModel.LoadedState) -> some View {
         GlassEffectContainer(spacing: 24) {
 #if os(macOS)
             macOSLayout(loadedState)
@@ -90,7 +101,6 @@ private extension OnboardingView {
 #endif
         }
         .background(backgroundColor.ignoresSafeArea())
-        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: loadedState.currentStep)
         .tint(Color.appAccent)
     }
 
@@ -115,7 +125,7 @@ private extension OnboardingView {
                 Divider()
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 16) {
-                        skippingNotice(loadedState)
+                        skippingNotice
                             .fixedSize()
                         Spacer(minLength: 0)
                         primaryAction(loadedState)
@@ -138,25 +148,20 @@ private extension OnboardingView {
     func topBar(_ loadedState: OnboardingViewModel.LoadedState) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                if loadedState.currentStep != .welcome {
-                    Button {
-                        viewModel.send(.backTapped)
-                    } label: {
-                        Label("Back", systemImage: "chevron.left")
+                Button {
+                    viewModel?.send(.backTapped)
+                } label: {
+                    Label("Back", systemImage: "chevron.left")
 #if os(iOS)
-                            .frame(minHeight: 44)
+                        .frame(minHeight: 44)
 #endif
-                    }
-                    .buttonStyle(.glass)
-                } else {
-                    Text("OpenClient")
-                        .font(.headline)
                 }
+                .buttonStyle(.glass)
 
                 Spacer(minLength: 16)
 
                 Button {
-                    viewModel.send(.skipTapped)
+                    viewModel?.send(.skipTapped)
                 } label: {
                     Text("Skip")
 #if os(iOS)
@@ -172,25 +177,27 @@ private extension OnboardingView {
     }
 
     func stepIndicator(currentStep: OnboardingStep) -> some View {
-        let number = (OnboardingStep.allCases.firstIndex(of: currentStep) ?? 0) + 1
+        let number = currentStep == .serverConfiguration ? 1 : 2
+        let name = currentStep == .serverConfiguration
+            ? String(localized: "Server configuration") : String(localized: "Finish setup")
         return VStack(alignment: .leading, spacing: 8) {
             ViewThatFits(in: .horizontal) {
                 HStack {
-                    Text(stepName(currentStep))
+                    Text(name)
                     Spacer(minLength: 12)
-                    Text("\(number) of 3")
+                    Text("\(number) of 2")
                         .monospacedDigit()
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(stepName(currentStep))
-                    Text("\(number) of 3")
+                    Text(name)
+                    Text("\(number) of 2")
                 }
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
 
             HStack(spacing: 6) {
-                ForEach(Array(OnboardingStep.allCases.enumerated()), id: \.offset) { index, _ in
+                ForEach(0..<2, id: \.self) { index in
                     Capsule()
                         .fill(index < number ? Color.appAccent : Color.secondary.opacity(0.2))
                         .frame(height: 3)
@@ -198,32 +205,21 @@ private extension OnboardingView {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(stepName(currentStep)))
-        .accessibilityValue(Text("Step \(number) of 3"))
-    }
-
-    func stepName(_ step: OnboardingStep) -> String {
-        switch step {
-        case .welcome: String(localized: "Welcome")
-        case .serverConfiguration: String(localized: "Server configuration")
-        case .allSet: String(localized: "Finish setup")
-        }
+        .accessibilityLabel(Text(name))
+        .accessibilityValue(Text("Step \(number) of 2"))
     }
 
     @ViewBuilder
     func stepContent(_ loadedState: OnboardingViewModel.LoadedState) -> some View {
-        switch loadedState.currentStep {
-        case .welcome:
-            OnboardingWelcomeView()
-        case .serverConfiguration:
+        if loadedState.currentStep == .serverConfiguration {
             OnboardingServerConfigurationView(
                 serverURL: $serverURL,
                 apiKey: $apiKey,
                 isAPIKeyVisible: $isAPIKeyVisible,
                 state: loadedState,
-                onEvent: viewModel.send
+                onEvent: { viewModel?.send($0) }
             )
-        case .allSet:
+        } else {
             allSetStep(loadedState)
         }
     }
@@ -264,29 +260,22 @@ private extension OnboardingView {
 
     func bottomAction(_ loadedState: OnboardingViewModel.LoadedState) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            skippingNotice(loadedState)
+            skippingNotice
 
             primaryAction(loadedState)
         }
     }
 
-    @ViewBuilder
-    func skippingNotice(_ loadedState: OnboardingViewModel.LoadedState) -> some View {
-        if loadedState.currentStep != .welcome {
-            Text("Skipping won't save these server settings.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+    var skippingNotice: some View {
+        Text("Skipping won't save these server settings.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     func primaryAction(_ loadedState: OnboardingViewModel.LoadedState) -> some View {
         Button {
-            switch loadedState.currentStep {
-            case .welcome: viewModel.send(.getStartedTapped)
-            case .serverConfiguration: viewModel.send(.nextTapped)
-            case .allSet: viewModel.send(.startChattingTapped)
-            }
+            viewModel?.send(loadedState.currentStep == .serverConfiguration ? .nextTapped : .startChattingTapped)
         } label: {
             Text(actionTitle(loadedState))
                 .font(.headline)
@@ -304,17 +293,12 @@ private extension OnboardingView {
     }
 
     func actionTitle(_ loadedState: OnboardingViewModel.LoadedState) -> String {
-        switch loadedState.currentStep {
-        case .welcome:
-            String(localized: "Set Up Your Server")
-        case .serverConfiguration:
+        if loadedState.currentStep == .serverConfiguration {
             String(localized: "Continue")
-        case .allSet:
-            if case .failure = loadedState.connectionStatus {
-                String(localized: "Try Again")
-            } else {
-                String(localized: "Finish Setup")
-            }
+        } else if case .failure = loadedState.connectionStatus {
+            String(localized: "Try Again")
+        } else {
+            String(localized: "Finish Setup")
         }
     }
 }

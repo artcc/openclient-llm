@@ -15,10 +15,12 @@ struct LaunchSplashView: View {
     @State private var videoLayer: AVPlayerLayer?
     @State private var isReady = false
     @State private var showsTitle = false
-    @State private var showsProgress = false
+    @State private var playbackFinished = false
+
+    let isLaunching: Bool
 
     private var showsStill: Bool {
-        reduceMotion || showsProgress || (showsTitle && videoLayer == nil)
+        reduceMotion || playbackFinished || (videoLayer == nil && (!isLaunching || showsTitle))
     }
 
     var body: some View {
@@ -33,32 +35,37 @@ struct LaunchSplashView: View {
                 .font(.poppins(.semiBold, size: 26, relativeTo: .title))
                 .tracking(-0.5)
                 .foregroundStyle(Color.launchTitle)
-                .opacity(reduceMotion || showsTitle ? 1 : 0)
-                .offset(y: reduceMotion || showsTitle ? 0 : 5)
+                .opacity(showsStill || showsTitle ? 1 : 0)
+                .offset(y: showsStill || showsTitle ? 0 : 5)
                 .overlay(alignment: .bottom) {
-                    if showsProgress {
+                    if isLaunching && playbackFinished {
                         ProgressView()
                             .controlSize(.small)
                             .offset(y: 32)
+                            .transition(.identity)
                     }
                 }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.launchBackground, ignoresSafeAreaEdges: .all)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("OpenClient")
-        .accessibilityValue("Loading")
-        .task(id: reduceMotion) {
+        .accessibilityValue("Loading", isEnabled: isLaunching)
+        .task {
+            guard isLaunching, !playbackFinished else { return }
             startPlayback()
             do {
                 try await Task.sleep(for: .milliseconds(1500))
-                stopPlayback()
-                showsProgress = true
+                finishPlayback()
             } catch {
                 return
             }
         }
-        .onDisappear { videoLayer?.player?.pause() }
+        .onChange(of: reduceMotion) { _, enabled in
+            if enabled {
+                stopPlayback()
+                showsTitle = true
+            }
+        }
+        .onDisappear { finishPlayback() }
     }
 
     private var aurora: some View {
@@ -101,7 +108,7 @@ struct LaunchSplashView: View {
 
     private func startPlayback() {
         stopPlayback()
-        guard !reduceMotion, !showsProgress,
+        guard !reduceMotion,
               let url = Bundle.main.url(forResource: "LaunchLogo", withExtension: "mov") else {
             showsTitle = true
             return
@@ -123,6 +130,11 @@ struct LaunchSplashView: View {
         videoLayer?.player?.pause()
         videoLayer = nil
         isReady = false
+    }
+
+    private func finishPlayback() {
+        stopPlayback()
+        playbackFinished = true
     }
 }
 
@@ -164,10 +176,14 @@ private struct LaunchVideoSurface: NSViewRepresentable {
 #endif
 
 #Preview {
-    LaunchSplashView()
+    LaunchSplashView(isLaunching: true)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.launchBackground, ignoresSafeAreaEdges: .all)
 }
 
 #Preview("Dark") {
-    LaunchSplashView()
+    LaunchSplashView(isLaunching: true)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.launchBackground, ignoresSafeAreaEdges: .all)
         .preferredColorScheme(.dark)
 }

@@ -18,6 +18,7 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guideli
 - The macOS DMG now directs update prompts to GitHub Releases and skips banners, What’s New cards, and App Store review requests.
 - OpenClient now launches with an animated logo and a soft glow that adapts to light and dark mode, with a static version for Reduce Motion.
 - The new 3D logo now appears throughout OpenClient, while Settings on iPhone and iPad still previews your chosen Home Screen icon.
+- The launch animation leads into a redesigned welcome screen where you can set up your server in two steps or leave it for later.
 
 ## [1.7.65-build-149] - 2026-12-09
 

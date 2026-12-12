@@ -4,6 +4,7 @@ Hi there! We've got some great new features for you in this update.
 • The app checks for existing support subscriptions after you update. You can also use Restore Purchases from the subscriptions screen.
 • If you subscribe, check that Settings shows your plan and that you can manage your subscription or leave a one-time tip.
 • Check out the new logo animation when you open OpenClient in Light and Dark Mode. With Reduce Motion enabled, the logo stays still.
+• On first launch, check that the animation flows into the welcome screen. You can set up your server in two steps or leave it for later.
 • The new 3D logo also appears throughout the app. On iPhone and iPad, check that Settings still shows your chosen Home Screen icon.
 • We’ve also fixed bugs and refined a few details to make the app more reliable in everyday use.
 

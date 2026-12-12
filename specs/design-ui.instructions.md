@@ -63,9 +63,14 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   of the selected app icon. Use an ice-white or midnight-blue background following system appearance. Expand a soft
   blue and cyan glow behind the logo as the antenna lights up. Fade in the Poppins SemiBold wordmark with a subtle
   rise that settles as the robot winks. With Reduce Motion, show the final still, steady glow, and wordmark immediately.
-  Keep the logo animation exclusive to launch.
-- Use the existing loading interval and a 200 ms fade into the destination. Never wait for playback to advance launch.
-  Show a still and a small progress indicator if loading continues beyond the animation.
+  Start playback only during launch.
+- Use the existing loading interval. Never wait for playback to advance launch. Show a still and a small progress
+  indicator if loading continues beyond the animation. Fade into destinations other than welcome over 200 ms.
+- On first run, keep the same logo, wordmark, and glow mounted as they rise into the welcome layout. Reveal the
+  introduction, benefits, and actions progressively. With Reduce Motion, present the layout immediately. Returning
+  from server configuration shows the final still without replaying the animation.
+- Welcome offers server setup and one secondary action to set up later. Keep the progress indicator off welcome;
+  count only server configuration and confirmation as steps 1 and 2, including for VoiceOver.
 
 ## Launch Announcements
 

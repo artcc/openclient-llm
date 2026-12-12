@@ -25,10 +25,15 @@ struct LaunchView: View {
             iOSBody
 #endif
 
-            if viewModel.state == .loading {
-                LaunchSplashView()
-                    .zIndex(1)
-                    .transition(.opacity.animation(.easeOut(duration: 0.2)))
+            // Keep the splash mounted while the first-run welcome expands around it.
+            if viewModel.state == .loading || viewModel.state == .onboarding {
+                OnboardingView(isLaunching: viewModel.state == .loading) {
+                    withAnimation(.smooth) {
+                        viewModel.send(.onboardingCompleted)
+                    }
+                }
+                .zIndex(1)
+                .transition(.opacity.animation(.easeOut(duration: 0.2)))
             }
         }
         .onContinueUserActivity(SpotlightConstants.activityType) { activity in
@@ -64,14 +69,8 @@ struct LaunchView: View {
     var iOSBody: some View {
         Group {
             switch viewModel.state {
-            case .loading:
+            case .loading, .onboarding:
                 Color.clear
-            case .onboarding:
-                OnboardingView {
-                    withAnimation(.smooth) {
-                        viewModel.send(.onboardingCompleted)
-                    }
-                }
             case .home:
                 homeView
             case .maintenance:
@@ -101,13 +100,6 @@ struct LaunchView: View {
                     .ignoresSafeArea()
             }
 #endif
-
-            if viewModel.state == .onboarding {
-                OnboardingView {
-                    viewModel.send(.onboardingCompleted)
-                }
-                .transition(.opacity)
-            }
 
             if viewModel.state == .maintenance {
                 MaintenanceView()
