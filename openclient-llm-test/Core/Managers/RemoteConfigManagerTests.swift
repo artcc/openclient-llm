@@ -36,6 +36,29 @@ final class RemoteConfigManagerTests: XCTestCase {
 
     // MARK: - Tests
 
+    func test_decode_dmgUpdate_preservesIndependentStoreAndDMGVersions() throws {
+        let dmg = """
+        {"enabled":true,"force_update":false,"latest_version":"2.0","update_url":"https://github.com/releases"}
+        """
+        let json = configJSON(version: "1.0", settingsSection: "", dmgUpdate: dmg)
+
+        let config = try JSONDecoder().decode(RemoteConfig.self, from: Data(json.utf8))
+
+        XCTAssertEqual(config.appUpdate.macos.latestVersion, "1.0")
+        XCTAssertEqual(config.appUpdate.macosDMG?.latestVersion, "2.0")
+        XCTAssertEqual(config.appUpdate.macosDMG?.updateURL.host, "github.com")
+    }
+
+    func test_decode_malformedDMGUpdate_keepsStoreUpdatesAvailable() throws {
+        let json = configJSON(version: "1.0", settingsSection: "", dmgUpdate: #"{"enabled":"invalid"}"#)
+
+        let config = try JSONDecoder().decode(RemoteConfig.self, from: Data(json.utf8))
+
+        XCTAssertNil(config.appUpdate.macosDMG)
+        XCTAssertEqual(config.appUpdate.macos.latestVersion, "1.0")
+        XCTAssertEqual(config.appUpdate.ios.latestVersion, "1.0")
+    }
+
     func test_loadConfig_withoutCache_downloadsAndParsesConfig() async throws {
         // Given
         let manager = RemoteConfigManager(
@@ -225,13 +248,15 @@ private extension RemoteConfigManagerTests {
         return { _ in (data, response) }
     }
 
-    func configJSON(version: String, settingsSection: String) -> String {
-        """
+    func configJSON(version: String, settingsSection: String, dmgUpdate: String? = nil) -> String {
+        let dmgField = dmgUpdate.map { "\"macos_dmg\": \($0)," } ?? ""
+        return """
         {
           "schema_version": 1,
         \(settingsSection)
           "maintenance_mode": { "enabled": false },
           "app_update": {
+            \(dmgField)
             "ios": {
               "enabled": true,
               "force_update": false,

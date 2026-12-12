@@ -40,10 +40,8 @@ private extension WhatsNewView {
     var notes: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                CurrentAppIconImage()
-                    .frame(width: 26, height: 26)
-                    .clipShape(.rect(cornerRadius: 6))
-                    .accessibilityHidden(true)
+                AppLogoImage()
+                    .frame(width: 32, height: 32)
                 Text("What's New")
                     .textCase(.uppercase)
                     .fontWeight(.semibold)

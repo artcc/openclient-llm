@@ -32,6 +32,8 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   typeface.
 - Ensure custom typography scales relative to a Dynamic Type text style and does not clip at accessibility sizes.
 - Prefer SF Symbols for generic actions, status, and concepts. Preserve custom artwork for OpenClient and provider branding.
+- Use `AppLogoImage` for static OpenClient branding across the apps, including the privacy cover and the final launch
+  still. The selected Home Screen icon appears in-app only in the Settings icon row and picker on iOS and iPadOS.
 
 ## Interaction
 
@@ -45,6 +47,8 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 ## Accessibility And Localization
 
 - Localize every user-facing source string in English according to the repository localization rules.
+- Write ellipses as three ASCII periods (`...`), never as `…` (U+2026), in app-authored UI strings, including
+  localization keys and translations in `Localizable.xcstrings`. Keep Swift literals and catalog keys identical.
 - Use localized SwiftUI literals, `String(localized:)`, or `LocalizedStringResource` according to the receiving API. Keep
   user, model, server, tag, and filename data verbatim. Permission prompts are maintained in localized
   `InfoPlist.strings`; do not edit `Localizable.xcstrings` manually.
@@ -53,8 +57,28 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 - Preserve sufficient contrast, Dynamic Type reflow, text selection where expected, and platform-appropriate target sizes.
 - Do not encode meaning solely through color or animation.
 
+## Launch Presentation
+
+- During launch loading, play the silent, transparent blue OpenClient logo once on iOS, iPadOS, and macOS, regardless
+  of the selected app icon. Use an ice-white or midnight-blue background following system appearance. Expand a soft
+  blue and cyan glow behind the logo as the antenna lights up. Fade in the Poppins SemiBold wordmark with a subtle
+  rise that settles as the robot winks. With Reduce Motion, show the final still, steady glow, and wordmark immediately.
+  Start playback only during launch.
+- Use the existing loading interval. Never wait for playback to advance launch. Show a still and a small progress
+  indicator if loading continues beyond the animation. Fade into destinations other than welcome over 200 ms.
+- On first run, keep the same logo, wordmark, and glow mounted as they rise into the welcome layout. Reveal the
+  introduction, benefits, and actions progressively. With Reduce Motion, present the layout immediately. Returning
+  from server configuration shows the final still without replaying the animation.
+- Welcome offers server setup and one secondary action to set up later. Keep the progress indicator off welcome;
+  count only server configuration and confirmation as steps 1 and 2, including for VoiceOver.
+- On macOS, present both setup steps in a centered, content-sized card over the adaptive launch background and glow.
+  Keep navigation and footer actions visible while the body scrolls when space is limited.
+
 ## Launch Announcements
 
+- In `MACOS_DMG` builds, show only update prompts from `app_update.macos_dmg`, never a banner or What's New.
+  Global maintenance still takes priority over updates. Omit automatic App Store review requests and the
+  Settings rating action in this distribution.
 - Keep the banner in its existing Home inset with independent close and action targets. Reflow the text action below
   the copy when it cannot fit beside it; support Dynamic Type and narrow windows.
 - What's New is a nonmodal floating card over the Home history for selected installed releases, not a first-install or
@@ -73,6 +97,14 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 ## Settings Support
 
 - Show the Votice “Suggest Features” row unless `settings_section.feedback_option` is `false`.
+- Offer the Tip Jar only when RevenueCat is configured and `settings_section.tip_option` is not `false`.
+  Apply this to Settings, requested presentations, banners, and What's New actions. Keep release notes visible
+  when their tip action is unavailable.
+- Keep the coffee row for non-subscribers. For active supporters, show a thank-you row with a text badge,
+  accent styling for monthly support and a warm gold gradient with sparkles for annual support. Allow the
+  badge to wrap below the title. Subscription checks must not block the rest of Settings.
+- In the Tip Jar, replace subscription offers for active supporters with their current plan and optional
+  one-time tips. Keep subscription management and restoration available even when the catalog fails to load.
 
 ## Model Parameter Editor
 

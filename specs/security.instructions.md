@@ -16,6 +16,9 @@ Apply these rules to new or materially changed paths while keeping reviews and e
   required, and enable synchronization only for an explicitly designed feature.
 - Treat values compiled from build configuration into an app bundle as recoverable client configuration, not privileged
   server-side secrets. Keep local secret configuration and CI credentials out of source control.
+- `REVENUECAT_API_KEY` is optional and accepts only an Apple public SDK key. Never embed secret or developer keys.
+  Configure RevenueCat without an app-supplied user identifier, skip initialization in tests and previews, and
+  keep raw SDK logs out of app diagnostics.
 - Apply platform data protection and least-privilege entitlements to files, App Groups, extensions, and widgets according to
   the sensitivity and required background access.
 - Microphone capture requires explicit system authorization before recording. The macOS app enables Audio Input in both

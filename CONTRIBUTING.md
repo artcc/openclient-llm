@@ -27,8 +27,12 @@ cat > Secrets.xcconfig <<'EOF'
 VOTICE_API_KEY =
 VOTICE_API_SECRET =
 VOTICE_APP_ID =
+REVENUECAT_API_KEY =
 EOF
 ```
+
+Leave `REVENUECAT_API_KEY` empty for normal development. To test the Tip Jar, supply your own RevenueCat
+Apple public SDK key (`appl_...`). Both app targets embed this value in `Info.plist`; never use a secret or developer key.
 
 ```bash
 open openclient-llm.xcodeproj

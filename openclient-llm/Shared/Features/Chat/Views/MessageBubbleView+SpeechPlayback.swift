@@ -14,7 +14,7 @@ extension MessageBubbleView {
         let actionLabel = isActive ? String(localized: "Stop") : String(localized: "Listen")
         let status: String? = switch speechPlayback {
         case .idle: nil
-        case .preparing: String(localized: "Preparing audio…")
+        case .preparing: String(localized: "Preparing audio...")
         case .playing: String(localized: "Playing audio")
         }
 

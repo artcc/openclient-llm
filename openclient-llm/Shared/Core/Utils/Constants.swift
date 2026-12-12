@@ -13,6 +13,11 @@ enum Constants {
 
     enum App {
         static let appStoreId = "id6761379499"
+#if os(macOS) && MACOS_DMG
+        static let isMacOSDMG = true
+#else
+        static let isMacOSDMG = false
+#endif
     }
 
     // MARK: - URLs

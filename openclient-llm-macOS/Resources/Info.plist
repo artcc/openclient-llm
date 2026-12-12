@@ -43,6 +43,8 @@
 	<string>OpenClient uses the microphone to record audio for transcription by the AI model.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>OpenClient uses Apple speech recognition to transcribe the messages you dictate. Apple may process the audio on its servers.</string>
+	<key>REVENUECAT_API_KEY</key>
+	<string>$(REVENUECAT_API_KEY)</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Poppins-Black.ttf</string>

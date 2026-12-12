@@ -7,7 +7,8 @@
   <title>Informativa sulla privacy — OpenClient</title>
   <meta name="description"
     content="Informativa sulla privacy di OpenClient, client Apple nativo per Ollama, LiteLLM e qualsiasi server compatibile con OpenAI.">
-  <link rel="icon" type="image/png" href="../assets/icon_radius.png">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
   <link rel="stylesheet" href="../css/style.css">
   <style>
@@ -26,9 +27,9 @@
   <div class="container legal">
     <div class="legal-content">
       <h2>Riepilogo</h2>
-      <p>OpenClient non invia analisi, telemetria o report di crash allo sviluppatore. L'app funziona principalmente sul
-        dispositivo. I dati ne escono solo per provider configurati e a monte, Apple Speech quando applicabile, uso di
-        Votice, iCloud o acquisti volontari elaborati da Apple tramite StoreKit.</p>
+      <p>OpenClient funziona principalmente sul tuo dispositivo. A seconda della configurazione, può contattare
+        il tuo server e i suoi fornitori, Apple Speech, iCloud, Votice e RevenueCat. Se RevenueCat è
+        configurato, l’app lo contatta all’avvio anche se non effettui acquisti.</p>
 
       <h2>Servizi dello sviluppatore</h2>
       <p>OpenClient non usa un backend dello sviluppatore per conversazioni, analisi, telemetria, tracciamento o report
@@ -83,15 +84,35 @@
         richiesta. Lo sviluppatore non lo riceve altrimenti.</p>
 
       <h2>Dipendenze di terze parti e analisi</h2>
-      <p>L'app include <strong>VoticeSDK</strong> e <strong>ConfettiSwiftUI</strong> come dipendenze di runtime. Non
-        integra reti pubblicitarie, framework di tracciamento né SDK di analisi. <strong>SwiftLint</strong> è usato come
-        strumento di analisi del codice durante la compilazione e non fa parte dell'app distribuita.</p>
+      <p>OpenClient include VoticeSDK, ConfettiSwiftUI e RevenueCat. Lo sviluppatore può consultare la
+        cronologia e le statistiche degli acquisti in RevenueCat. OpenClient non analizza le conversazioni a
+        fini statistici e non ti traccia per scopi pubblicitari. SwiftLint viene usato solo durante la
+        compilazione.</p>
       <p>VoticeSDK fornisce la bacheca facoltativa di feedback. Puoi inviare feedback anonimo senza account o nome
         obbligatorio. Configurare, aprire o usare la bacheca può inviare un identificatore casuale persistente del
         dispositivo e dati tecnici come piattaforma, lingua e versione/build, per gestire suggerimenti, commenti e voti
         ed evitare duplicati. L'identificatore non contiene direttamente nome, email, credenziali API o conversazioni.
         Testo, immagini e nickname facoltativi sono inviati solo se li fornisci. Feedback e commenti possono essere
         visibili ad altri utenti.</p>
+
+      <h2>Acquisti e abbonamenti con RevenueCat</h2>
+      <p>Apple elabora i pagamenti sull’App Store. Né OpenClient né RevenueCat ricevono i dati della tua carta.
+        RevenueCat, Inc. tratta per conto dello sviluppatore un identificativo pseudonimo generato dal suo SDK e
+        dati tecnici come indirizzo IP, piattaforma, versione e impostazioni locali. In caso di acquisto,
+        ripristino o sincronizzazione di acquisti precedenti dopo un aggiornamento, può anche trattare ricevute,
+        identificativi di transazioni e prodotti, prezzi, valuta, date e stato dell’abbonamento.</p>
+      <p>OpenClient disattiva la raccolta automatica degli identificativi del dispositivo in RevenueCat. Non
+        comunica a RevenueCat nome, email, conversazioni, allegati, profilo, memoria, chiavi API o
+        configurazione del server.</p>
+      <p>Quando si applica il GDPR, la convalida degli acquisti e la gestione e il ripristino degli abbonamenti
+        si basano sull’esecuzione del contratto. Le verifiche all’avvio e le statistiche sugli acquisti si
+        basano sul legittimo interesse dello sviluppatore a offrire opzioni di sostegno, prevenire le frodi e
+        analizzare i contributi. I documenti obbligatori vengono conservati per adempiere agli obblighi di
+        legge.</p>
+      <p>I dati vengono conservati per il tempo necessario a gestire e ripristinare gli acquisti, risolvere
+        controversie e rispettare i termini di legge. Eliminare l’app non cancella questi dati. RevenueCat
+        tratta dati negli Stati Uniti. Il suo <a href="https://www.revenuecat.com/dpa/">accordo sul trattamento dei dati</a> prevede, ove necessario,
+        le clausole contrattuali tipo dell’UE. Consulta anche la sua <a href="https://www.revenuecat.com/privacy/">informativa sulla privacy</a>.</p>
 
       <h2>Open source e verificabile</h2>
       <p>OpenClient è completamente open source con GNU Affero General Public License v3.0. Puoi ispezionare,
@@ -108,11 +129,14 @@
         revisione aggiornata.</p>
 
       <h2>Contatti</h2>
-      <p>Per domande su questa informativa, puoi aprire una segnalazione nel <a
-          href="https://github.com/ArtCC/openclient-llm/issues">repository GitHub</a>.</p>
+      <p>Il titolare del trattamento è Arturo Carretero Calvo. Puoi chiedere accesso, rettifica, cancellazione,
+        limitazione o portabilità dei dati e opporti al trattamento ove applicabile. Puoi presentare reclamo
+        all’autorità competente per la protezione dei dati.</p>
+      <p>Per richieste private o per esercitare i tuoi diritti, scrivi a <a href="mailto:contacto@arturocarreterocalvo.com">contacto@arturocarreterocalvo.com</a>. Per domande generali usa
+        <a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a>. Non pubblicare ricevute, identificativi o dati personali su GitHub.</p>
     </div>
 
-    <p class="legal-updated">Ultimo aggiornamento: 15 luglio 2026</p>
+    <p class="legal-updated">Ultimo aggiornamento: 12 dicembre 2026</p>
   </div>
 </body>
 

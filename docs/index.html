@@ -4,17 +4,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>OpenClient — Private AI Chat for Apple Platforms</title>
+  <title>OpenClient — AI Chat for Ollama &amp; LiteLLM on iPhone, iPad and Mac</title>
   <meta name="description"
-    content="OpenClient is a native, open-source iOS, iPadOS, and macOS client for LiteLLM, Ollama, and OpenAI-compatible servers. Connect directly to your AI server.">
+    content="Chat with your own models on iPhone, iPad and Mac. OpenClient is a free, open-source app for Ollama, LiteLLM, LM Studio and OpenAI-compatible servers.">
   <link rel="canonical" href="https://www.arturocarreterocalvo.com/openclient-llm/">
-  <link rel="icon" type="image/png" href="assets/icon_radius.png">
-  <link rel="apple-touch-icon" href="assets/icon_radius.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="assets/logo.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icon_radius.png">
+  <link rel="preload" href="assets/poppins-semibold.woff" as="font" type="font/woff" crossorigin>
   <meta name="apple-itunes-app" content="app-id=6761379499">
-  <meta name="theme-color" content="#007AFF">
-  <meta property="og:title" content="OpenClient — Private AI Chat for Apple Platforms">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7faff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#050a18">
+  <meta property="og:title" content="OpenClient — Your AI, Your Way.">
   <meta property="og:description"
-    content="A native, open-source Apple client for LiteLLM, Ollama, and OpenAI-compatible servers. Connect directly to your AI server.">
+    content="Native AI chat for iPhone, iPad and Mac. Connect directly to LiteLLM, Ollama, LM Studio or your own OpenAI-compatible server.">
   <meta property="og:url" content="https://www.arturocarreterocalvo.com/openclient-llm/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="OpenClient">
@@ -24,14 +26,14 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt"
-    content="OpenClient, a native Apple client for LiteLLM, Ollama, and OpenAI-compatible APIs">
+    content="OpenClient — Your AI, Your Way. A winking blue robot beside the app name on a dark blue background.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="OpenClient — Private AI Chat for Apple Platforms">
+  <meta name="twitter:title" content="OpenClient — Your AI, Your Way.">
   <meta name="twitter:description"
-    content="A native, open-source Apple client for LiteLLM, Ollama, and OpenAI-compatible servers. Connect directly to your AI server.">
+    content="Native AI chat for iPhone, iPad and Mac. Connect directly to LiteLLM, Ollama, LM Studio or your own OpenAI-compatible server.">
   <meta name="twitter:image" content="https://www.arturocarreterocalvo.com/openclient-llm/assets/og-image.png">
   <meta name="twitter:image:alt"
-    content="OpenClient, a native Apple client for LiteLLM, Ollama, and OpenAI-compatible APIs">
+    content="OpenClient — Your AI, Your Way. A winking blue robot beside the app name on a dark blue background.">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -40,8 +42,11 @@
       "url": "https://www.arturocarreterocalvo.com/openclient-llm/",
       "downloadUrl": "https://apps.apple.com/us/app/id6761379499",
       "applicationCategory": "ProductivityApplication",
-      "operatingSystem": "iOS 26, iPadOS 26, macOS 26",
-      "description": "A native, open-source Apple client for LiteLLM, Ollama, and OpenAI-compatible servers.",
+      "operatingSystem": ["iOS 26.6+", "iPadOS 26.6+", "macOS 26.6+"],
+      "description": "Free, open-source AI chat for LiteLLM, Ollama, LM Studio and OpenAI-compatible servers.",
+      "isAccessibleForFree": true,
+      "softwareRequirements": "Access to an OpenAI-compatible server",
+      "thumbnailUrl": "https://www.arturocarreterocalvo.com/openclient-llm/assets/logo.png",
       "image": "https://www.arturocarreterocalvo.com/openclient-llm/assets/og-image.png",
       "author": {
         "@type": "Person",
@@ -69,7 +74,7 @@
   <header class="site-header">
     <div class="site-header-inner">
       <a href="#" class="site-header-logo">
-        <img src="assets/icon_radius.png" alt="OpenClient" class="header-icon">
+        <img src="assets/logo.png" alt="" class="header-icon" width="32" height="32">
         <span class="header-name">OpenClient</span>
       </a>
       <nav class="site-header-nav">
@@ -92,16 +97,17 @@
       <div class="hero-orb hero-orb-left" aria-hidden="true"></div>
       <div class="hero-orb hero-orb-right" aria-hidden="true"></div>
       <div class="container">
-        <div class="app-icon-frame">
-          <img src="assets/icon_radius.png" alt="OpenClient" class="icon" width="140" height="140">
-        </div>
+        <picture class="app-icon-frame">
+          <source type="image/webp" media="(prefers-reduced-motion: no-preference)" srcset="assets/logo-awakening.webp">
+          <source type="image/webp" srcset="assets/logo-still.webp">
+          <img src="assets/logo.png" alt="" class="icon" width="192" height="192" fetchpriority="high">
+        </picture>
         <div class="platform-pill">iOS · iPadOS · macOS</div>
         <h1><span class="hero-gradient">OpenClient</span></h1>
-        <p class="tagline">
-          A native Apple client for <strong>LiteLLM</strong>, <strong>Ollama</strong>, and
-          <strong>OpenAI-compatible</strong> servers.<br>
-          Your server, your models, your choice.
-        </p>
+        <p class="hero-motto">Your AI, Your Way.</p>
+        <p class="tagline">Native, open-source AI chat for iPhone, iPad and Mac.
+          Connect directly to <strong>LiteLLM</strong>, <strong>Ollama</strong>, <strong>LM Studio</strong>
+          or your own OpenAI-compatible server.</p>
 
         <div class="cta-group">
           <a href="https://apps.apple.com/us/app/id6761379499" class="cta-appstore-badge cta-primary">
@@ -112,17 +118,20 @@
           </a>
           <a href="https://github.com/artcc/openclient-llm" class="cta-github">
             <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
-              style="vertical-align:-2px;margin-right:8px;">
+              class="github-icon">
               <path
                 d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
             </svg>
             View on GitHub
           </a>
           <a href="https://testflight.apple.com/join/MDxfUnGc" class="cta-testflight">
-            <img src="assets/testflight.jpg" alt="" class="cta-testflight-logo" aria-hidden="true">
+            <img src="assets/testflight.jpg" alt="" class="cta-testflight-logo" width="32" height="32">
             <span class="cta-testflight-text"><span class="cta-testflight-sub">Join the Beta on</span>TestFlight</span>
           </a>
         </div>
+        <a class="mac-download" href="https://github.com/artcc/openclient-llm/releases">
+          Download for Mac (.dmg) <span aria-hidden="true">↗</span>
+        </a>
       </div>
     </div>
 
@@ -130,10 +139,10 @@
     <section class="section">
       <div class="section-container">
         <p class="section-label">FEATURES</p>
-        <h2 class="section-title">Everything you need to work with your models</h2>
+        <h2 class="section-title">Your server. Your models. Your control.</h2>
         <div class="features">
-          <div class="feature feature-primary">
-            <div class="feature-icon-wrap" style="--icon-color: #007AFF; --icon-bg: rgba(0,122,255,0.12);">
+          <div class="feature feature-primary" style="--icon-color: #007AFF">
+            <div class="feature-icon-wrap">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="3" y="4" width="18" height="6" rx="2"></rect>
                 <rect x="3" y="14" width="18" height="6" rx="2"></rect>
@@ -141,40 +150,40 @@
               </svg>
             </div>
             <h3>Your AI Server</h3>
-            <p>Connect to Ollama, LiteLLM, or an OpenAI-compatible server and use the models and features it exposes.</p>
+            <p>Connect to local models on Ollama or LM Studio, or switch between providers through one LiteLLM server.</p>
           </div>
-          <div class="feature feature-primary">
-            <div class="feature-icon-wrap" style="--icon-color: #00B8D9; --icon-bg: rgba(0,184,217,0.12);">
+          <div class="feature feature-primary" style="--icon-color: #00A4C1">
+            <div class="feature-icon-wrap">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                 <path d="m9 12 2 2 4-4"></path>
               </svg>
             </div>
             <h3>Privacy First</h3>
-            <p>No OpenClient chat backend. Requests follow your server configuration, while API keys stay in Keychain.</p>
+            <p>Chats go directly to your server. API keys are stored in Keychain. Private chats disappear from the app when closed.</p>
           </div>
-          <div class="feature feature-primary">
-            <div class="feature-icon-wrap" style="--icon-color: #5856D6; --icon-bg: rgba(88,86,214,0.12);">
+          <div class="feature feature-primary" style="--icon-color: #7367EA">
+            <div class="feature-icon-wrap">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="4" y="7" width="16" height="13" rx="4"></rect>
                 <path d="M9 7V4M15 7V4M8 12h.01M16 12h.01M9 16h6"></path>
               </svg>
             </div>
-            <h3>Agent Mode</h3>
-            <p>Let supported models call enabled tools and chain their results to complete complex tasks.</p>
+            <h3>AI Agents &amp; MCP</h3>
+            <p>Let compatible models search the web and combine results from MCP tools you enable through LiteLLM.</p>
           </div>
-          <div class="feature feature-compact">
-            <div class="feature-icon-wrap" style="--icon-color: #007AFF; --icon-bg: rgba(0,122,255,0.12);">
+          <div class="feature feature-compact" style="--icon-color: #007AFF">
+            <div class="feature-icon-wrap">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"></path>
                 <path d="M8 11h.01M12 11h.01M16 11h.01"></path>
               </svg>
             </div>
-            <h3>Real-time Streaming</h3>
-            <p>Stream responses from compatible chat models token by token using Server-Sent Events.</p>
+            <h3>Rich Conversations</h3>
+            <p>Read streaming replies with Markdown, code blocks and collapsible reasoning. Organize chats with folders and tags.</p>
           </div>
-          <div class="feature feature-compact">
-            <div class="feature-icon-wrap" style="--icon-color: #FF2D55; --icon-bg: rgba(255,45,85,0.12);">
+          <div class="feature feature-compact" style="--icon-color: #F63460">
+            <div class="feature-icon-wrap">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="3" y="3" width="18" height="18" rx="3"></rect>
                 <circle cx="9" cy="9" r="2"></circle>
@@ -182,49 +191,47 @@
               </svg>
             </div>
             <h3>Image Generation</h3>
-            <p>Generate images from text prompts using compatible image models exposed by your server.</p>
+            <p>Describe an image in a chat and generate it with a compatible model on your server.</p>
           </div>
-          <div class="feature feature-compact">
-            <div class="feature-icon-wrap" style="--icon-color: #AF52DE; --icon-bg: rgba(175,82,222,0.12);">
+          <div class="feature feature-compact" style="--icon-color: #AF52DE">
+            <div class="feature-icon-wrap">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="9" y="2" width="6" height="12" rx="3"></rect>
                 <path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"></path>
               </svg>
             </div>
             <h3>Voice &amp; Audio</h3>
-            <p>Speech-to-text dictation and text-to-speech playback for hands-free interaction.</p>
+            <p>Dictate a message with Apple Speech or your server, then listen to replies read aloud.</p>
           </div>
-          <div class="feature feature-compact">
-            <div class="feature-icon-wrap" style="--icon-color: #00B8D9; --icon-bg: rgba(0,184,217,0.12);">
+          <div class="feature feature-compact" style="--icon-color: #00A4C1">
+            <div class="feature-icon-wrap">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                 <path d="M14 2v6h6M8 17l3-3 2 2 3-3 2 2"></path>
               </svg>
             </div>
             <h3>Vision &amp; Documents</h3>
-            <p>Attach images and PDFs for compatible multimodal models to analyze or summarize.</p>
+            <p>Ask a compatible model to explain a chart in a photo or summarize the text in a PDF.</p>
           </div>
-          <div class="feature feature-compact">
-            <div class="feature-icon-wrap" style="--icon-color: #34C759; --icon-bg: rgba(52,199,89,0.12);">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="6" cy="6" r="3"></circle>
-                <circle cx="18" cy="6" r="3"></circle>
-                <circle cx="12" cy="18" r="3"></circle>
-                <path d="m8.5 8 2 7M15.5 8l-2 7M9 6h6"></path>
-              </svg>
-            </div>
-            <h3>MCP Tools</h3>
-            <p>Discover and use tools from MCP servers configured on your LiteLLM backend.</p>
-          </div>
-          <div class="feature feature-compact">
-            <div class="feature-icon-wrap" style="--icon-color: #FF9500; --icon-bg: rgba(255,149,0,0.12);">
+          <div class="feature feature-compact" style="--icon-color: #E68700">
+            <div class="feature-icon-wrap">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
                 <path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"></path>
               </svg>
             </div>
-            <h3>Persistent Memory</h3>
-            <p>Save notes yourself or let enabled tools build memory across conversations.</p>
+            <h3>Memory &amp; Personalization</h3>
+            <p>Save preferences across chats, add context to your profile and reuse your favorite prompts.</p>
+          </div>
+          <div class="feature feature-compact" style="--icon-color: #28B769">
+            <div class="feature-icon-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2M9 17v4M6 21h6"></path>
+                <rect x="15" y="10" width="7" height="12" rx="1.5"></rect>
+              </svg>
+            </div>
+            <h3>Apple Ecosystem</h3>
+            <p>Sync chats with iCloud. Start a conversation from widgets, Shortcuts, the Share Sheet or the Mac menu bar.</p>
           </div>
         </div>
       </div>
@@ -235,14 +242,19 @@
       <div class="container">
         <p class="section-label">GET STARTED</p>
         <h2 class="section-title">Up and running in two steps</h2>
-        <ol class="steps">
+        <ol class="steps" role="list">
           <li>
-            <span>Run <a href="https://ollama.com">Ollama</a>, deploy a <a
-                href="https://docs.litellm.ai/docs/simple_proxy">LiteLLM proxy</a>, or use a compatible server</span>
+            <span><strong>Choose your AI server.</strong> Use <a href="https://ollama.com">Ollama</a>,
+              <a href="https://docs.litellm.ai/docs/simple_proxy">LiteLLM</a>,
+              <a href="https://lmstudio.ai/">LM Studio</a> or another OpenAI-compatible server.</span>
           </li>
-          <li><span>Download OpenClient, open Settings, and enter your server URL</span></li>
+          <li>
+            <span><strong>Connect and start chatting.</strong> From the welcome screen, enter your server URL and,
+              if required, your API key. Test the connection and finish setup.</span>
+          </li>
         </ol>
-        <p class="req-note">iOS 26+ · iPadOS 26+ · macOS 26+</p>
+        <p class="free-note">Free and open source. No OpenClient account or subscription required.</p>
+        <p class="req-note">iOS 26.6+ · iPadOS 26.6+ · macOS 26.6+</p>
       </div>
     </section>
 
@@ -250,13 +262,14 @@
     <section class="section">
       <div class="container">
         <p class="section-label">OPEN SOURCE</p>
-        <h2 class="section-title">Built in the open, auditable by anyone</h2>
+        <h2 class="section-title">Built in the open. Yours to explore.</h2>
         <p class="section-body">OpenClient is free and open source under the GNU Affero General Public License v3.0.
-          Browse the code, report
-          issues, or contribute on GitHub.</p>
+          Inspect the code, suggest improvements, report issues or contribute on GitHub.</p>
+        <p class="section-body">Every feature is available for free. Tips and support subscriptions are optional.
+          Your model provider may charge for usage.</p>
         <a href="https://github.com/artcc/openclient-llm" class="github-link">
           <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
-            style="vertical-align:-2px;margin-right:8px;">
+            class="github-icon">
             <path
               d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
           </svg>

@@ -1,5 +1,5 @@
 //
-//  CurrentAppIconImage.swift
+//  AppLogoImage.swift
 //  openclient-llm
 //
 //  Created by Arturo Carretero Calvo on 26/08/2026.
@@ -8,14 +8,16 @@
 
 import SwiftUI
 
-struct CurrentAppIconImage: View {
+struct AppLogoImage: View {
     var body: some View {
-#if os(iOS)
-        AppIconPreviewImage(icon: AppIconManager().selectedIcon)
-#else
-        Image("logo")
+        Image(.launchWink)
             .resizable()
-            .aspectRatio(1, contentMode: .fit)
-#endif
+            .scaledToFit()
+            .accessibilityHidden(true)
     }
+}
+
+#Preview {
+    AppLogoImage()
+        .frame(width: 144, height: 144)
 }

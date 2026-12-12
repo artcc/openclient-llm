@@ -65,13 +65,18 @@ extension RemoteConfig {
     }
 
     /// Resolves release notes only for the specified installed release, preferring region, language, then English.
-    func resolvedWhatsNew(installedVersion: String?, platform: Platform, localeIdentifier: String) -> RemoteWhatsNew? {
+    func resolvedWhatsNew(
+        installedVersion: String?,
+        platform: Platform,
+        localeIdentifier: String,
+        isTipJarAvailable: Bool = true
+    ) -> RemoteWhatsNew? {
         guard let news = whatsNew, news.active, news.version == installedVersion, !news.version.isEmpty,
               !news.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               news.platforms.contains(platform),
               let item = news.localizedItem(for: localeIdentifier) else { return nil }
 
-        let action = news.resolvedAction(for: item, isTipJarEnabled: isTipJarEnabled)
+        let action = news.resolvedAction(for: item, isTipJarEnabled: isTipJarAvailable && isTipJarEnabled)
         return RemoteWhatsNew(
             id: news.id,
             version: news.version,

@@ -6,7 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>プライバシーポリシー — OpenClient</title>
   <meta name="description" content="OpenClientのプライバシーポリシー。Ollama、LiteLLM、OpenAI互換サーバー対応のネイティブAppleクライアントです。">
-  <link rel="icon" type="image/png" href="../assets/icon_radius.png">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
   <link rel="stylesheet" href="../css/style.css">
   <style>
@@ -25,7 +26,7 @@
   <div class="container legal">
     <div class="legal-content">
       <h2>概要</h2>
-      <p>OpenClientは分析情報、テレメトリー、クラッシュレポートを開発者へ送信しません。アプリは主にデバイス上で動作します。データがデバイス外へ送られるのは、設定済みおよび上流のプロバイダー、必要に応じたApple Speech、Voticeの利用、iCloud、またはStoreKit経由でAppleが処理する任意の購入に限られます。</p>
+      <p>OpenClientは主にお使いのデバイス上で動作します。設定に応じて、指定したサーバーとそのプロバイダー、Apple Speech、iCloud、Votice、RevenueCatと通信することがあります。RevenueCatが設定されている場合は、購入しなくてもアプリの起動時にRevenueCatと通信します。</p>
 
       <h2>開発者のサービス</h2>
       <p>OpenClientは、会話、分析、テレメトリー、利用追跡、クラッシュレポートのために開発者のバックエンドを使用しません。フィードバックボードを設定、開く、または使用すると、以下のとおり開発者運営のVoticeサービスに接続する場合があります。</p>
@@ -61,8 +62,14 @@
       </p>
 
       <h2>サードパーティ依存関係と分析</h2>
-      <p>アプリはランタイム依存関係として<strong>VoticeSDK</strong>と<strong>ConfettiSwiftUI</strong>を含みます。広告ネットワーク、トラッキングフレームワーク、分析SDKは統合していません。<strong>SwiftLint</strong>はビルド時のコード解析ツールとして使用され、配布されるアプリには含まれません。</p>
+      <p>OpenClientにはVoticeSDK、ConfettiSwiftUI、RevenueCatが含まれます。開発者はRevenueCatで購入履歴と購入統計を確認できます。OpenClientは統計目的で会話を分析したり、広告目的でユーザーを追跡したりしません。SwiftLintはビルド時にのみ使用します。</p>
       <p>VoticeSDKは設定内の任意のフィードバックボードを提供します。アカウントや必須の名前なしで匿名送信できます。ボードの設定、表示、使用時には、提案、コメント、投票の運用と重複防止のため、ランダムで永続的なデバイスIDと、プラットフォーム、言語、アプリのバージョン/buildなどの技術情報が送信される場合があります。このID自体に氏名、メール、API認証情報、会話内容は含まれません。任意のテキスト、画像、ニックネームは、提供を選んだ場合にのみ送信されます。フィードバックやコメントは他のユーザーに表示される場合があります。</p>
+
+      <h2>RevenueCatによる購入とサブスクリプションの管理</h2>
+      <p>App Storeでの決済はAppleが処理します。OpenClientとRevenueCatはカード情報を受け取りません。RevenueCat, Inc.は開発者に代わり、SDKが生成した仮名のユーザーIDと、IPアドレス、プラットフォーム、バージョン、地域設定などの技術情報を処理します。購入時、復元時、またはアップデート後に過去の購入を同期する際には、レシート、取引ID、製品ID、価格、通貨、日付、サブスクリプションの状態も処理する場合があります。</p>
+      <p>OpenClientはRevenueCatによるデバイス識別子の自動収集を無効にしています。氏名、メールアドレス、会話、添付ファイル、プロフィール、メモリ、APIキー、サーバー設定をRevenueCatに送信することはありません。</p>
+      <p>GDPRが適用される場合、購入の検証とサブスクリプションの管理・復元は契約の履行に基づきます。起動時の確認と購入統計の作成は、支援方法の提供、不正防止、支援状況の分析という開発者の正当な利益に基づきます。法令で必要な記録は法的義務を果たすために保管します。</p>
+      <p>データは購入の管理・復元、紛争の解決、法定保存期間の遵守に必要な期間保管します。アプリを削除してもこれらの記録は消えません。RevenueCatは米国でデータを処理します。同社の<a href="https://www.revenuecat.com/dpa/">データ処理契約</a>では必要に応じてEUの標準契約条項を適用します。<a href="https://www.revenuecat.com/privacy/">プライバシーポリシー</a>もご覧ください。</p>
 
       <h2>オープンソースと監査可能性</h2>
       <p>OpenClientはGNU Affero General Public License v3.0の下で完全にオープンソースです。<a
@@ -76,10 +83,11 @@
       <p>このポリシーが更新された場合、変更は更新された改訂日とともにこのページに掲載されます。</p>
 
       <h2>お問い合わせ</h2>
-      <p>このポリシーについてご質問がある場合は、<a href="https://github.com/ArtCC/openclient-llm/issues">GitHubリポジトリ</a>でissueを開いてください。</p>
+      <p>データ管理者はArturo Carretero Calvoです。適用法に応じて、ご自身のデータへのアクセス、訂正、削除、処理の制限、データポータビリティを求めることができ、処理に異議を申し立てることもできます。管轄のデータ保護機関に苦情を申し立てることもできます。</p>
+      <p>個別のお問い合わせや権利の行使については、<a href="mailto:contacto@arturocarreterocalvo.com">contacto@arturocarreterocalvo.com</a>までご連絡ください。一般的なご質問には<a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a>をご利用ください。レシート、識別子、個人情報は公開しないでください。</p>
     </div>
 
-    <p class="legal-updated">最終更新日：2026年7月15日</p>
+    <p class="legal-updated">最終更新日：2026年12月12日</p>
   </div>
 </body>
 

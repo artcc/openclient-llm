@@ -8,10 +8,6 @@
 
 import SwiftUI
 import TipKit
-#if os(iOS)
-import StoreKit
-import SwiftUI
-#endif
 import VoticeSDK
 
 struct SettingsView: View {
@@ -148,7 +144,7 @@ private extension SettingsView {
 #endif
         }
         .sheet(isPresented: $isShowingTipJar) {
-            TipJarView()
+            TipJarView(supporter: viewModel.supporter)
 #if os(macOS)
                 .frame(width: 700, height: 500)
 #endif
@@ -165,7 +161,7 @@ private extension SettingsView {
             case .feedback:
                 isShowingVotice = true
             case .tipJar:
-                isShowingTipJar = true
+                isShowingTipJar = isTipJarEnabled
             }
             self.requestedPresentation = nil
         }
@@ -233,6 +229,18 @@ private extension SettingsView {
                 apiKey = initialState.apiKey
             }
             canShowMemoryTip = settingsManager.getHasEnoughConversationsForMemoryTip()
+        }
+        .task(id: isTipJarEnabled) {
+            guard isTipJarEnabled else { return }
+            await viewModel.supporter.observe()
+        }
+        .task(id: isTipJarEnabled && scenePhase == .active && !isShowingTipJar) {
+            guard isTipJarEnabled, scenePhase == .active, !isShowingTipJar else { return }
+            await viewModel.supporter.refresh()
+        }
+        .task(id: isTipJarEnabled ? viewModel.supporter.expirationDate : nil) {
+            guard isTipJarEnabled else { return }
+            await viewModel.supporter.refreshAtExpiration()
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
@@ -445,6 +453,8 @@ private extension SettingsView {
             Text(String(localized: "Deletes all local settings and credentials. iCloud data will not be affected."))
         }
     }
+
+    var isTipJarEnabled: Bool { currentLoadedState?.isTipJarEnabled == true }
 
     var currentLoadedState: SettingsViewModel.LoadedState? {
         guard case .loaded(let loadedState) = viewModel.state else { return nil }

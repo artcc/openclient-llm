@@ -27,6 +27,7 @@ extension RemoteConfig {
         isUpdateEnabled: Bool = true,
         isForceUpdate: Bool = false,
         latestVersion: String = "1.0.0",
+        dmgUpdate: PlatformUpdate? = nil,
         banner: Banner? = nil,
         isTipJarEnabled: Bool? = true,
         showIconPacks: [String]? = nil
@@ -40,7 +41,7 @@ extension RemoteConfig {
         return RemoteConfig(
             schemaVersion: 1,
             maintenanceMode: .init(enabled: isMaintenanceEnabled),
-            appUpdate: .init(ios: update, macos: update),
+            appUpdate: .init(ios: update, macos: update, macosDMG: dmgUpdate),
             banner: banner ?? .init(active: false, dismissBannerKey: "test", platforms: [], items: [:]),
             settingsSection: makeSettingsSection(
                 isTipJarEnabled: isTipJarEnabled,
