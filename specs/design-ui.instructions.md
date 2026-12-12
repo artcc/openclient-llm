@@ -71,6 +71,8 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   from server configuration shows the final still without replaying the animation.
 - Welcome offers server setup and one secondary action to set up later. Keep the progress indicator off welcome;
   count only server configuration and confirmation as steps 1 and 2, including for VoiceOver.
+- On macOS, present both setup steps in a centered, content-sized card over the adaptive launch background and glow.
+  Keep navigation and footer actions visible while the body scrolls when space is limited.
 
 ## Launch Announcements
 

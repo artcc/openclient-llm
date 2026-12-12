@@ -16,6 +16,9 @@ struct OnboardingView: View {
     @State private var serverURL: String = ""
     @State private var apiKey: String = ""
     @State private var isAPIKeyVisible = false
+#if os(macOS)
+    @State private var setupContentHeight: CGFloat?
+#endif
 
     var isLaunching = false
     let onComplete: () -> Void
@@ -59,7 +62,7 @@ struct OnboardingView: View {
 private extension OnboardingView {
     var backgroundColor: Color {
 #if os(macOS)
-        Color(nsColor: .windowBackgroundColor)
+        Color.launchBackground
 #else
         Color(uiColor: .systemBackground)
 #endif
@@ -106,42 +109,79 @@ private extension OnboardingView {
 
 #if os(macOS)
     func macOSLayout(_ loadedState: OnboardingViewModel.LoadedState) -> some View {
-        VStack(spacing: 0) {
+        let card = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        return VStack(spacing: 0) {
             topBar(loadedState)
-                .padding(.horizontal, 24)
-                .padding(.top, 12)
-                .padding(.bottom, 20)
+                .tint(nil)
+                .padding(.horizontal, 32)
+                .padding(.top, 24)
                 .fixedSize(horizontal: false, vertical: true)
 
             ScrollView {
                 stepContent(loadedState)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-
-            VStack(spacing: 16) {
-                Divider()
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 16) {
-                        skippingNotice
-                            .fixedSize()
-                        Spacer(minLength: 0)
-                        primaryAction(loadedState)
-                            .fixedSize()
+                    .padding(.horizontal, 32)
+                    .padding(.vertical, 24)
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.size.height.rounded(.up)
+                    } action: { height in
+                        setupContentHeight = height
                     }
-                    bottomAction(loadedState)
-                }
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 16)
-            .padding(.bottom, 12)
-            .fixedSize(horizontal: false, vertical: true)
+            .id(loadedState.currentStep)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: setupContentHeight)
+
+            macOSFooter(loadedState)
+                .padding(.horizontal, 32)
+                .padding(.bottom, 24)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: 568, maxHeight: 660)
+        .frame(maxWidth: 600, maxHeight: 660)
+        .background {
+            card.fill(.background)
+                .shadow(color: .black.opacity(0.12), radius: 24, y: 10)
+        }
+        .overlay {
+            card.strokeBorder(.primary.opacity(0.1))
+                .allowsHitTesting(false)
+        }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { macOSBackdrop }
+    }
+
+    func macOSFooter(_ loadedState: OnboardingViewModel.LoadedState) -> some View {
+        VStack(spacing: 16) {
+            Divider()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) {
+                    skippingNotice.fixedSize()
+                    Spacer(minLength: 0)
+                    primaryAction(loadedState).fixedSize()
+                }
+                bottomAction(loadedState)
+            }
+        }
+    }
+
+    var macOSBackdrop: some View {
+        ZStack {
+            RadialGradient(
+                colors: [.launchBlueGlow, .clear],
+                center: UnitPoint(x: 0.3, y: 0.7),
+                startRadius: 0,
+                endRadius: 540
+            )
+            RadialGradient(
+                colors: [.launchCyanGlow, .clear],
+                center: UnitPoint(x: 0.7, y: 0.3),
+                startRadius: 0,
+                endRadius: 500
+            )
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
     }
 #endif
 
@@ -304,6 +344,31 @@ private extension OnboardingView {
 }
 
 #if os(macOS)
+fileprivate extension OnboardingView {
+    init(previewState: OnboardingViewModel.LoadedState) {
+        self.init(onComplete: {})
+        _viewModel = State(initialValue: OnboardingViewModel(state: .loaded(previewState)))
+        _serverURL = State(initialValue: previewState.serverURL)
+    }
+}
+
+#Preview("Server setup, large window") {
+    OnboardingView(previewState: .init(currentStep: .serverConfiguration))
+        .frame(width: 1440, height: 900)
+        .allowsHitTesting(false)
+}
+
+#Preview("Confirmation, minimum window") {
+    OnboardingView(previewState: .init(
+        currentStep: .allSet,
+        serverURL: "https://server.example.com",
+        connectionStatus: .success
+    ))
+    .frame(width: 800, height: 600)
+    .preferredColorScheme(.dark)
+    .allowsHitTesting(false)
+}
+
 #Preview("Onboarding, minimum window") {
     OnboardingView {}
         .frame(width: 800, height: 600)
