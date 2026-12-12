@@ -47,8 +47,6 @@ struct TipJarView: View {
         let spacing: CGFloat
         let textSpacing: CGFloat
         let topPadding: CGFloat
-        let shadowRadius: CGFloat
-        let shadowOffset: CGFloat
     }
 
     @State private var viewModel: TipJarViewModel
@@ -215,16 +213,8 @@ private extension TipJarView {
     func headerSection() -> some View {
         let isSupporter = viewModel.supporter.plan != nil
         return VStack(spacing: headerMetrics.spacing) {
-            CurrentAppIconImage()
-                .scaledToFit()
+            AppLogoImage()
                 .frame(width: headerMetrics.logoSize, height: headerMetrics.logoSize)
-                .cornerRadius(25)
-                .shadow(
-                    color: .cyan.opacity(0.4),
-                    radius: headerMetrics.shadowRadius,
-                    x: 0,
-                    y: headerMetrics.shadowOffset
-                )
 
             VStack(spacing: headerMetrics.textSpacing) {
                 Text(isSupporter
@@ -452,9 +442,9 @@ private extension TipJarView {
 
     var headerMetrics: HeaderMetrics {
 #if os(macOS)
-        HeaderMetrics(logoSize: 96, spacing: 14, textSpacing: 10, topPadding: 4, shadowRadius: 16, shadowOffset: 6)
+        HeaderMetrics(logoSize: 112, spacing: 0, textSpacing: 10, topPadding: 4)
 #else
-        HeaderMetrics(logoSize: 125, spacing: 20, textSpacing: 15, topPadding: 8, shadowRadius: 24, shadowOffset: 8)
+        HeaderMetrics(logoSize: 144, spacing: 4, textSpacing: 15, topPadding: 8)
 #endif
     }
 

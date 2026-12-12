@@ -32,6 +32,8 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   typeface.
 - Ensure custom typography scales relative to a Dynamic Type text style and does not clip at accessibility sizes.
 - Prefer SF Symbols for generic actions, status, and concepts. Preserve custom artwork for OpenClient and provider branding.
+- Use `AppLogoImage` for static OpenClient branding across the apps, including the privacy cover and the final launch
+  still. The selected Home Screen icon appears in-app only in the Settings icon row and picker on iOS and iPadOS.
 
 ## Interaction
 
@@ -61,7 +63,7 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   of the selected app icon. Use an ice-white or midnight-blue background following system appearance. Expand a soft
   blue and cyan glow behind the logo as the antenna lights up. Fade in the Poppins SemiBold wordmark with a subtle
   rise that settles as the robot winks. With Reduce Motion, show the final still, steady glow, and wordmark immediately.
-  Keep the privacy cover static with its existing branding.
+  Keep the logo animation exclusive to launch.
 - Use the existing loading interval and a 200 ms fade into the destination. Never wait for playback to advance launch.
   Show a still and a small progress indicator if loading continues beyond the animation.
 

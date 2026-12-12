@@ -83,7 +83,7 @@ struct LaunchSplashView: View {
 
     @ViewBuilder private var logo: some View {
         if showsStill {
-            Image("LaunchWink").resizable()
+            AppLogoImage()
         } else {
             ZStack {
                 if !isReady {
