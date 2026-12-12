@@ -1,12 +1,10 @@
 ¡Hola! Esta actualización viene cargada de novedades.
 
-• Elige un modelo Realtime predeterminado en Modelos, independiente de los modelos de chat, síntesis de voz y transcripción.
-• Cada sección de audio explica para qué sirve su selección y, en Imagen y visión, Generación de imágenes aparece primero.
-• Cuando una respuesta larga ya está completa, puedes escuchar las primeras frases mientras se preparan las siguientes. No se corta ninguna palabra entre tramos.
-• Puedes ver cuándo se está preparando o reproduciendo el audio y detenerlo en ambos casos. Si eliges otro mensaje o sales del chat, se cancela la lectura anterior.
-• Si la reproducción falla o se interrumpe, el mensaje vuelve a mostrar «Escuchar». En iPhone y iPad, la lectura ya no interrumpe una grabación de micrófono en curso.
-• Los identificadores de voz personalizados ignoran los espacios al principio y al final. Si dejas el campo en blanco, conservas tu voz actual; si borras los datos de la app, se eliminan todas las voces guardadas.
-• El aviso de permiso de reconocimiento de voz ahora explica que Apple puede procesar el audio dictado en sus servidores.
+• OpenClient estrena un logo en 3D que te guiña un ojo al abrir la app. El fondo se adapta al modo claro y oscuro, y la animación respeta el ajuste «Reducir movimiento».
+• Desde la nueva pantalla de bienvenida puedes configurar tu servidor en dos pasos o dejarlo para más tarde.
+• En Mac, hemos agrupado los ajustes del servidor en una tarjeta compacta para que los botones estén siempre a la vista, incluso en ventanas pequeñas.
+• Si quieres apoyar el desarrollo de OpenClient, puedes dejar una propina puntual o elegir una suscripción mensual o anual. Si ya tienes una suscripción, ahora puedes ver tu plan y gestionarlo desde Ajustes.
+• Al actualizar, OpenClient busca automáticamente tus suscripciones anteriores. También puedes restaurar tus compras desde la pantalla de suscripciones.
 • También hemos corregido errores y pulido pequeños detalles para que la app sea más fiable en el día a día.
 
 Gracias por seguir apoyándonos y por ayudarnos a crear juntos el mejor cliente posible para modelos de lenguaje.

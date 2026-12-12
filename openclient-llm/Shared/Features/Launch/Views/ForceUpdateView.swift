@@ -23,12 +23,9 @@ struct ForceUpdateView: View {
                 .fill(.ultraThinMaterial)
                 .ignoresSafeArea()
 
-            VStack(spacing: 24) {
-                CurrentAppIconImage()
-                    .scaledToFit()
-                    .frame(width: 125, height: 125)
-                    .shadow(color: .cyan.opacity(0.4), radius: 24, x: 0, y: 8)
-                    .cornerRadius(25)
+            VStack(spacing: 8) {
+                AppLogoImage()
+                    .frame(maxWidth: 144, maxHeight: 144)
 
                 VStack(spacing: 8) {
                     Text(String(localized: "Update required"))
@@ -53,6 +50,7 @@ struct ForceUpdateView: View {
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .buttonBorderShape(.capsule)
+                .padding(.top, 16)
             }
             .frame(maxWidth: 420)
             .padding(32)

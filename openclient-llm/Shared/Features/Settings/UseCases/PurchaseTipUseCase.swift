@@ -8,12 +8,14 @@
 
 import Foundation
 
+@MainActor
 protocol PurchaseTipUseCaseProtocol: Sendable {
     func fetchProducts() async throws -> [TipProduct]
     func purchase(productId: String) async throws -> TipPurchaseResult
-    func restorePurchases() async throws
+    func restorePurchases() async throws -> SupporterStatus
 }
 
+@MainActor
 struct PurchaseTipUseCase: PurchaseTipUseCaseProtocol {
     // MARK: - Properties
 
@@ -35,7 +37,7 @@ struct PurchaseTipUseCase: PurchaseTipUseCaseProtocol {
         try await tipJarManager.purchase(productId: productId)
     }
 
-    func restorePurchases() async throws {
+    func restorePurchases() async throws -> SupporterStatus {
         try await tipJarManager.restorePurchases()
     }
 }

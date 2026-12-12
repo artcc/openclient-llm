@@ -166,6 +166,7 @@ jobs:
               plistlib.dump(options, file)
 
           signing_config = f'''\
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) MACOS_DMG
           PROFILE_SPECIFIER_com_artcc_openclient_llm = {os.environ["MACOS_APP_PROFILE_NAME"]}
           PROFILE_SPECIFIER_com_artcc_openclient_llm_macos_widgets = {os.environ["MACOS_WIDGETS_PROFILE_NAME"]}
           PROVISIONING_PROFILE_SPECIFIER = $(PROFILE_SPECIFIER_$(PRODUCT_BUNDLE_IDENTIFIER:identifier))

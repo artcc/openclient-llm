@@ -7,7 +7,8 @@
   <title>Privacybeleid — OpenClient</title>
   <meta name="description"
     content="Privacybeleid van OpenClient, een native Apple-client voor Ollama, LiteLLM en elke OpenAI-compatibele server.">
-  <link rel="icon" type="image/png" href="../assets/icon_radius.png">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
   <link rel="stylesheet" href="../css/style.css">
   <style>
@@ -26,9 +27,9 @@
   <div class="container legal">
     <div class="legal-content">
       <h2>Samenvatting</h2>
-      <p>OpenClient stuurt geen analyses, telemetrie of crashrapporten naar de ontwikkelaar. De app werkt hoofdzakelijk
-        op uw apparaat. Gegevens verlaten het alleen voor ingestelde en achterliggende providers, Apple Speech waar van
-        toepassing, gebruik van Votice, iCloud of vrijwillige aankopen die Apple via StoreKit verwerkt.</p>
+      <p>OpenClient werkt voornamelijk op uw apparaat. Afhankelijk van de configuratie kan de app contact maken
+        met uw server en de bijbehorende aanbieders, Apple Speech, iCloud, Votice en RevenueCat. Als RevenueCat
+        is ingesteld, maakt de app bij het opstarten verbinding met deze dienst, ook als u niets koopt.</p>
 
       <h2>Diensten van de ontwikkelaar</h2>
       <p>OpenClient gebruikt geen backend van de ontwikkelaar voor gesprekken, analyses, telemetrie, gebruiksregistratie
@@ -83,15 +84,37 @@
         De ontwikkelaar ontvangt deze inhoud niet op een andere manier.</p>
 
       <h2>Afhankelijkheden van derden en analyses</h2>
-      <p>De app bevat <strong>VoticeSDK</strong> en <strong>ConfettiSwiftUI</strong> als runtime-afhankelijkheden. De app
-        integreert geen advertentienetwerken, trackingframeworks of analyse-SDK's. <strong>SwiftLint</strong> wordt als
-        codeanalysehulpmiddel tijdens het bouwen gebruikt en maakt geen deel uit van de uitgebrachte app.</p>
+      <p>OpenClient bevat VoticeSDK, ConfettiSwiftUI en RevenueCat. De ontwikkelaar kan de aankoopgeschiedenis
+        en aankoopstatistieken in RevenueCat bekijken. OpenClient analyseert uw gesprekken niet voor
+        statistische doeleinden en volgt u niet voor reclame. SwiftLint wordt alleen gebruikt bij het bouwen van
+        de app.</p>
       <p>VoticeSDK biedt het optionele feedbackbord. Feedback kan anoniem worden ingediend, zonder account of verplichte
         naam. Bij instellen, openen of gebruiken kunnen een willekeurige blijvende apparaat-ID en technische gegevens
         zoals platform, taal en appversie/build worden verzonden om suggesties, opmerkingen en stemmen te beheren en
         duplicaten te voorkomen. De ID bevat niet rechtstreeks naam, e-mail, API-inloggegevens of gesprekken. Optionele
         tekst, afbeeldingen en bijnaam worden alleen verzonden als u ze verstrekt. Feedback en opmerkingen kunnen voor
         andere gebruikers zichtbaar zijn.</p>
+
+      <h2>Aankopen en abonnementen via RevenueCat</h2>
+      <p>Apple verwerkt betalingen in de App Store. OpenClient en RevenueCat ontvangen geen betaalkaartgegevens.
+        RevenueCat, Inc. verwerkt namens de ontwikkelaar een door de SDK gegenereerde pseudonieme
+        identificatiecode en technische gegevens zoals IP-adres, platform, versie en regio-instellingen. Bij
+        aankopen, herstel of synchronisatie van eerdere aankopen na een update kan RevenueCat ook
+        aankoopbewijzen, transactie- en productcodes, prijzen, valuta, datums en de abonnementsstatus
+        verwerken.</p>
+      <p>OpenClient schakelt de automatische verzameling van apparaat-ID’s in RevenueCat uit. De app stuurt uw
+        naam, e-mailadres, gesprekken, bijlagen, profiel, geheugen, API-sleutels en serverinstellingen niet naar
+        RevenueCat.</p>
+      <p>Waar de AVG van toepassing is, vormt de uitvoering van de overeenkomst de grondslag voor het
+        controleren van aankopen en het beheren en herstellen van abonnementen. Controles bij het opstarten en
+        aankoopstatistieken berusten op het gerechtvaardigde belang van de ontwikkelaar om ondersteuning
+        mogelijk te maken, fraude te voorkomen en bijdragen te analyseren. Wettelijk vereiste gegevens worden
+        bewaard om aan wettelijke verplichtingen te voldoen.</p>
+      <p>Gegevens worden bewaard zolang dat nodig is om aankopen te beheren en te herstellen, geschillen op te
+        lossen en wettelijke bewaartermijnen na te leven. Als u de app verwijdert, blijven deze gegevens
+        bestaan. RevenueCat verwerkt gegevens in de Verenigde Staten. De <a href="https://www.revenuecat.com/dpa/">verwerkersovereenkomst</a> voorziet
+        waar nodig in de standaardcontractbepalingen van de EU. Zie ook het <a href="https://www.revenuecat.com/privacy/">privacybeleid van
+        RevenueCat</a>.</p>
 
       <h2>Open source en controleerbaar</h2>
       <p>OpenClient is volledig open source onder de GNU Affero General Public License v3.0. U kunt elke regel code in
@@ -108,11 +131,15 @@
         herzieningsdatum.</p>
 
       <h2>Contact</h2>
-      <p>Als u vragen heeft over dit beleid, kunt u een issue openen in de <a
-          href="https://github.com/ArtCC/openclient-llm/issues">GitHub-repository</a>.</p>
+      <p>Arturo Carretero Calvo is de verwerkingsverantwoordelijke. U kunt waar van toepassing verzoeken om
+        inzage, correctie, verwijdering, beperking van de verwerking of overdracht van uw gegevens en bezwaar
+        maken tegen de verwerking. U kunt een klacht indienen bij de bevoegde privacytoezichthouder.</p>
+      <p>Voor privévragen of om uw rechten uit te oefenen, mailt u naar <a href="mailto:contacto@arturocarreterocalvo.com">contacto@arturocarreterocalvo.com</a>. Voor algemene vragen kunt u
+        <a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a> gebruiken. Plaats daar geen aankoopbewijzen, identificatiecodes of
+        persoonsgegevens.</p>
     </div>
 
-    <p class="legal-updated">Laatst bijgewerkt: 15 juli 2026</p>
+    <p class="legal-updated">Laatst bijgewerkt: 12 december 2026</p>
   </div>
 </body>
 

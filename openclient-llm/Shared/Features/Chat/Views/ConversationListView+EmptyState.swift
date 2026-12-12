@@ -18,7 +18,7 @@ extension ConversationListView {
             if viewModel.folderIssue == .loading {
                 ContentUnavailableView("Folders Unavailable", systemImage: "folder.badge.questionmark")
             } else {
-                ProgressView("Loading folders…")
+                ProgressView("Loading folders...")
             }
         } else if !loaded.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             ContentUnavailableView.search(text: loaded.searchQuery)
@@ -87,7 +87,7 @@ private struct MoveChatsHereButton: View {
     @State private var isPresented = false
 
     var body: some View {
-        Button("Move Chats Here…", systemImage: "folder") { isPresented = true }
+        Button("Move Chats Here...", systemImage: "folder") { isPresented = true }
             .disabled(loaded.conversations.isEmpty || viewModel.isSavingFolderChange)
             .sheet(isPresented: $isPresented) {
                 MoveChatsHereSheet(

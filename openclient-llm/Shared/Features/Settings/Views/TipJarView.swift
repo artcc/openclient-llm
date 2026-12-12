@@ -47,16 +47,19 @@ struct TipJarView: View {
         let spacing: CGFloat
         let textSpacing: CGFloat
         let topPadding: CGFloat
-        let shadowRadius: CGFloat
-        let shadowOffset: CGFloat
     }
 
-    @State private var viewModel = TipJarViewModel()
+    @State private var viewModel: TipJarViewModel
     @State private var confettiTrigger: Int = 0
     @State private var selectedSupportSection: SupportSection = .subscriptions
     @State private var presentedLegalPage: LegalPage?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(supporter: SupporterViewModel) {
+        _viewModel = State(initialValue: TipJarViewModel(supporter: supporter))
+    }
 
     // MARK: - View
 
@@ -71,8 +74,6 @@ struct TipJarView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .loaded(let loadedState):
                     loadedView(loadedState)
-                case .error(let message):
-                    errorView(message)
                 }
             }
             .navigationTitle(String(localized: "Support OpenClient"))
@@ -84,11 +85,17 @@ struct TipJarView: View {
                     Button(String(localized: "Close")) {
                         dismiss()
                     }
+                    .disabled(isProcessing)
                 }
             }
         }
+        .interactiveDismissDisabled(isProcessing)
         .task {
             viewModel.send(.viewAppeared)
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            await viewModel.supporter.refresh(forceRefresh: true)
         }
         .confettiCannon(
             trigger: $confettiTrigger,
@@ -113,25 +120,22 @@ struct TipJarView: View {
 // MARK: - Private
 
 private extension TipJarView {
+    var isProcessing: Bool {
+        guard case .loaded(let loadedState) = viewModel.state else { return false }
+        return loadedState.isProcessing
+    }
+
     var showThankYou: Bool {
         guard case .loaded(let loadedState) = viewModel.state else { return false }
         return loadedState.showThankYou
     }
 
     func loadedView(_ loadedState: TipJarViewModel.LoadedState) -> some View {
-        let isProcessing = loadedState.isPurchasing || loadedState.isRestoring
-        return ScrollView {
+        ScrollView {
             VStack(spacing: 25) {
                 Spacer()
                 headerSection()
-                supportSectionPicker()
-                switch selectedSupportSection {
-                case .subscriptions:
-                    subscriptionsSection(loadedState)
-                    subscriptionLinks(loadedState)
-                case .oneTime:
-                    tipsSection(loadedState)
-                }
+                supportOptions(loadedState)
                 Spacer()
             }
             .padding()
@@ -165,26 +169,64 @@ private extension TipJarView {
         }
     }
 
+    @ViewBuilder
+    func supportOptions(_ state: TipJarViewModel.LoadedState) -> some View {
+        switch viewModel.supporter.state {
+        case .active(let plan):
+            SupporterCard(plan: plan, isDestination: false)
+                .frame(maxWidth: 420)
+            subscriptionLinks(state)
+            if state.hasTips {
+                Divider()
+                tipsSection(state)
+            }
+        case .checking, .unavailable:
+            if viewModel.supporter.state == .checking {
+                ProgressView()
+                    .accessibilityLabel(String(localized: "Loading support options..."))
+            } else {
+                Text("Could not verify your subscription.").foregroundStyle(.secondary)
+            }
+            subscriptionLinks(state)
+            if state.hasTips { tipsSection(state) }
+        case .inactive:
+            if state.hasSubscriptions && state.hasTips {
+                supportSectionPicker()
+            }
+            if state.hasTips && (!state.hasSubscriptions || selectedSupportSection == .oneTime) {
+                tipsSection(state)
+                if !state.hasSubscriptions {
+                    subscriptionLinks(state)
+                }
+            } else {
+                subscriptionsSection(state)
+                subscriptionLinks(state)
+            }
+        }
+        if state.products.isEmpty {
+            Text("Could not load tip options. Please try again later.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+    }
+
     func headerSection() -> some View {
-        VStack(spacing: headerMetrics.spacing) {
-            CurrentAppIconImage()
-                .scaledToFit()
+        let isSupporter = viewModel.supporter.plan != nil
+        return VStack(spacing: headerMetrics.spacing) {
+            AppLogoImage()
                 .frame(width: headerMetrics.logoSize, height: headerMetrics.logoSize)
-                .cornerRadius(25)
-                .shadow(
-                    color: .cyan.opacity(0.4),
-                    radius: headerMetrics.shadowRadius,
-                    x: 0,
-                    y: headerMetrics.shadowOffset
-                )
 
             VStack(spacing: headerMetrics.textSpacing) {
-                Text(String(localized: "OpenClient is free and open source"))
+                Text(isSupporter
+                    ? String(localized: "Thank you for your support!")
+                    : String(localized: "OpenClient is free and open source"))
                     .font(.title2)
                     .fontWeight(.semibold)
                     .multilineTextAlignment(.center)
 
-                Text(String(localized: "Your support keeps development and updates going!"))
+                Text(isSupporter
+                    ? String(localized: "Your support means a lot and helps keep the app free and open source.")
+                    : String(localized: "Your support keeps development and updates going!"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -208,7 +250,6 @@ private extension TipJarView {
     @ViewBuilder
     func subscriptionsSection(_ loadedState: TipJarViewModel.LoadedState) -> some View {
         let products = subscriptionProducts(from: loadedState.products)
-        let isProcessing = loadedState.isPurchasing || loadedState.isRestoring
         if !products.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -273,6 +314,7 @@ private extension TipJarView {
             }
             .padding(18)
             .frame(maxWidth: .infinity)
+            .contentShape(.rect(cornerRadius: 20))
             .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 20))
             .overlay {
                 RoundedRectangle(cornerRadius: 20)
@@ -285,11 +327,12 @@ private extension TipJarView {
     }
 
     func tipsSection(_ loadedState: TipJarViewModel.LoadedState) -> some View {
-        let products = oneTimeProducts(from: loadedState.products)
-        let isProcessing = loadedState.isPurchasing || loadedState.isRestoring
+        let products = loadedState.products.filter { $0.kind == .oneTimeTip }
         return VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(String(localized: "One-time support"))
+                Text(viewModel.supporter.plan == nil
+                    ? String(localized: "One-time support")
+                    : String(localized: "Another coffee? Every bit helps."))
                     .font(.headline)
 
                 Text(String(localized: "Buy me a coffee · One-time purchase · Doesn't unlock any features"))
@@ -334,40 +377,39 @@ private extension TipJarView {
             .padding(.vertical, isFeatured ? 24 : 16)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity)
+            .contentShape(.rect(cornerRadius: 20))
             .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 20))
         }
         .buttonStyle(.plain)
         .disabled(isDisabled)
     }
 
-    @ViewBuilder
     func subscriptionLinks(_ loadedState: TipJarViewModel.LoadedState) -> some View {
-        if !subscriptionProducts(from: loadedState.products).isEmpty {
-            VStack(spacing: 10) {
-                if let manageSubscriptions = Constants.URLs.manageSubscriptions {
-                    Link(String(localized: "Manage Subscriptions"), destination: manageSubscriptions)
-                }
+        VStack(spacing: 10) {
+            if let manageSubscriptions = Constants.URLs.manageSubscriptions {
+                Link(String(localized: "Manage Subscriptions"), destination: manageSubscriptions)
+            }
 
-                Button(String(localized: "Restore Purchases")) {
-                    viewModel.send(.restorePurchasesTapped)
-                }
-                .disabled(loadedState.isPurchasing || loadedState.isRestoring)
+            Button(String(localized: "Restore Purchases")) {
+                viewModel.send(.restorePurchasesTapped)
+            }
+            if loadedState.restoreFailed { Text("Synchronization failed").foregroundStyle(.secondary) }
 
-                HStack(spacing: 16) {
-                    if LegalPage.termsOfUse.url != nil {
-                        legalButton(.termsOfUse)
-                    }
-                    if LegalPage.privacyPolicy.url != nil {
-                        legalButton(.privacyPolicy)
-                    }
+            HStack(spacing: 16) {
+                if LegalPage.termsOfUse.url != nil {
+                    legalButton(.termsOfUse)
+                }
+                if LegalPage.privacyPolicy.url != nil {
+                    legalButton(.privacyPolicy)
                 }
             }
-#if os(macOS)
-            .buttonStyle(.plain)
-            .foregroundStyle(subscriptionHighlightColor)
-#endif
-            .font(.footnote)
         }
+        .disabled(loadedState.isProcessing)
+#if os(macOS)
+        .buttonStyle(.plain)
+        .foregroundStyle(subscriptionHighlightColor)
+#endif
+        .font(.footnote)
     }
 
     func legalButton(_ page: LegalPage) -> some View {
@@ -378,21 +420,6 @@ private extension TipJarView {
                 .foregroundStyle(subscriptionHighlightColor)
         }
         .buttonStyle(.plain)
-    }
-
-    func errorView(_ message: String) -> some View {
-        VStack(spacing: 16) {
-            Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 40))
-                .foregroundStyle(.secondary)
-
-            Text(message)
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     func purchasingOverlay() -> some View {
@@ -413,39 +440,15 @@ private extension TipJarView {
         }
     }
 
-    func oneTimeProducts(from products: [TipProduct]) -> [TipProduct] {
-        products.filter { $0.kind == .oneTimeTip }
-    }
-
     var headerMetrics: HeaderMetrics {
 #if os(macOS)
-        HeaderMetrics(
-            logoSize: 96,
-            spacing: 14,
-            textSpacing: 10,
-            topPadding: 4,
-            shadowRadius: 16,
-            shadowOffset: 6
-        )
+        HeaderMetrics(logoSize: 112, spacing: 0, textSpacing: 10, topPadding: 4)
 #else
-        HeaderMetrics(
-            logoSize: 125,
-            spacing: 20,
-            textSpacing: 15,
-            topPadding: 8,
-            shadowRadius: 24,
-            shadowOffset: 8
-        )
+        HeaderMetrics(logoSize: 144, spacing: 4, textSpacing: 15, topPadding: 8)
 #endif
     }
 
-    var subscriptionHighlightColor: Color {
-#if os(macOS)
-        Color("AccentColor")
-#else
-        Color.accentColor
-#endif
-    }
+    var subscriptionHighlightColor: Color { .appAccent }
 
     func subscriptionProducts(from products: [TipProduct]) -> [TipProduct] {
         [.annualSubscription, .monthlySubscription].compactMap { kind in
@@ -467,22 +470,14 @@ private extension TipJarView {
     func thankYouBinding(_ loadedState: TipJarViewModel.LoadedState) -> Binding<Bool> {
         Binding(
             get: { loadedState.showThankYou },
-            set: { newValue in
-                if !newValue {
-                    viewModel.send(.thankYouDismissed)
-                }
-            }
+            set: { if !$0 { viewModel.send(.thankYouDismissed) } }
         )
     }
 
     func restoreConfirmationBinding(_ loadedState: TipJarViewModel.LoadedState) -> Binding<Bool> {
         Binding(
             get: { loadedState.showRestoreConfirmation },
-            set: { newValue in
-                if !newValue {
-                    viewModel.send(.restoreConfirmationDismissed)
-                }
-            }
+            set: { if !$0 { viewModel.send(.restoreConfirmationDismissed) } }
         )
     }
 }
@@ -490,5 +485,5 @@ private extension TipJarView {
 // MARK: - Preview
 
 #Preview {
-    TipJarView()
+    TipJarView(supporter: SupporterViewModel())
 }

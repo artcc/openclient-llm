@@ -53,6 +53,20 @@ final class RemoteWhatsNewTests: XCTestCase {
         XCTAssertNil(news.url)
     }
 
+    func test_resolvedWhatsNew_tipJarUnavailable_keepsNewsWithoutTipAction() throws {
+        let config = try decodeConfig(whatsNew: newsBlock(action: "tip"))
+
+        let news = try XCTUnwrap(config.resolvedWhatsNew(
+            installedVersion: "2.0", platform: .ios, localeIdentifier: "en", isTipJarAvailable: false
+        ))
+
+        XCTAssertNil(news.action)
+        XCTAssertNil(news.actionTitle)
+        XCTAssertEqual(config.resolvedWhatsNew(
+            installedVersion: "2.0", platform: .ios, localeIdentifier: "en", isTipJarAvailable: true
+        )?.action, .tip)
+    }
+
     func test_resolvedWhatsNew_unknownAction_keepsHighlightsWithoutCTA() throws {
         let config = try decodeConfig(whatsNew: newsBlock(action: "future_action"))
 

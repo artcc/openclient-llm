@@ -1,5 +1,5 @@
 {
-  "originHash" : "b8035d80d008039971046fd2236d65a3e17c69026b1ef20b6787dcbe0a85060e",
+  "originHash" : "69d213a9ecb3fa6da676d71ec5c89fae19900e515b46f5b8088e4f0887e7e17e",
   "pins" : [
     {
       "identity" : "confettiswiftui",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "9ae5bc2ce2149980884d4612321c3a266d6bf82c",
         "version" : "3.0.0"
+      }
+    },
+    {
+      "identity" : "purchases-ios-spm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/RevenueCat/purchases-ios-spm.git",
+      "state" : {
+        "revision" : "8e4e3828e261c1def7ba148412c1269d4ba14a0a",
+        "version" : "5.109.0"
       }
     },
     {

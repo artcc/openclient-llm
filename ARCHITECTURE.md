@@ -70,7 +70,7 @@ openclient-llm/                    # iOS target
 │   │   ├── Extensions/
 │   │   │   ├── Foundation/
 │   │   │   └── SwiftUI/
-│   │   ├── Managers/              # ShareManager, SpotlightManager, ShortcutManager…
+│   │   ├── Managers/              # ShareManager, SpotlightManager, ShortcutManager...
 │   │   ├── Models/                # App-side share payload and other core models
 │   │   ├── Networking/
 │   │   │   └── Models/
@@ -138,8 +138,9 @@ openclient-llm-test/               # Unit tests
 ```
 
 The Xcode project contains six native targets: `openclient-llm`, `openclient-llm-macOS`,
-`openclient-llm-test`, `ShareExtension`, `WidgetsExtension-iOS`, and `WidgetsExtension-macOS`. It resolves three Swift
-packages: SwiftLintPlugins, VoticeSDK, and ConfettiSwiftUI.
+`openclient-llm-test`, `ShareExtension`, `WidgetsExtension-iOS`, and `WidgetsExtension-macOS`. App Store builds
+configure RevenueCat at launch when an Apple public SDK key is present. The shared `TipJarManager` loads the current
+offering and delegates purchases and restoration to RevenueCat, which owns transaction processing.
 
 ## Layer Responsibilities
 
@@ -157,6 +158,8 @@ packages: SwiftLintPlugins, VoticeSDK, and ConfettiSwiftUI.
 - **`Shared/`** — Business logic, models, networking, ViewModels, UseCases, Repositories, Managers, and most views. Referenced by both app targets.
 - **`openclient-llm/`** (outside Shared) — iOS/iPadOS-specific views, app entry point, iOS resources.
 - **`openclient-llm-macOS/`** — macOS-specific views, app entry point, macOS resources. No shared logic duplicated here.
+- **`MACOS_DMG`** — The GitHub workflow builds the same macOS target for direct distribution. It uses
+  `app_update.macos_dmg` for updates and skips banners, What's New, App Store reviews, and RevenueCat.
 - **`ShareExtension/`** — iOS/iPadOS Share Extension. It owns compatible write-side payload/store types; the main app owns the read side. They exchange JSON and attachments through `group.com.artcc.openclient-llm`; the extension does not link `Shared/`.
 - **`WidgetsShared/`** — Seven widgets and a New Chat control compiled into the native iOS/iPadOS and macOS widget
   extensions. The widget UI does not link the shared feature layer; both extensions read snapshots from the App Group and
@@ -176,7 +179,7 @@ tests that access app-isolated types declare `@MainActor` explicitly.
 ## Share Extension Data Flow
 
 ```
-Other App (Telegram, Safari…)
+Other App (Telegram, Safari...)
     └── Share Sheet → ShareViewController (extension)
                           ├── Writes ShareExtensionItem JSON → App Group container
                           ├── Writes attachment binaries   → App Group container/SharePending/
@@ -189,13 +192,13 @@ HomeView.onChange(hasPendingShare)
     └── HomeViewModel.send(.shareItemReceived)
             ├── ShareExtensionStore.load()   → reads JSON
             ├── pendingShareItem = item
-            └── pendingConversation = Conversation(modelId: …)
+            └── pendingConversation = Conversation(modelId: ...)
 
 HomeView.onChange(pendingConversation)
     └── ChatView(shareItem: item)
             └── .task → processShareItemIfNeeded()
                     ├── viewModel.send(.inputChanged(text/url))
-                    ├── viewModel.send(.attachmentAdded(…)) per binary
+                    ├── viewModel.send(.attachmentAdded(...)) per binary
                     └── ShareExtensionStore.clear()
 ```
 

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
+## [1.7.70-build-151] - 2026-12-12
+
+### Changed
+
+- The Tip Jar now uses RevenueCat for one-time tips, monthly and annual support subscriptions, and purchase restoration in App Store builds for iOS, iPadOS, and macOS.
+- Settings thanks monthly and annual supporters and the Tip Jar shows their active plan instead of offering another subscription.
+- Existing installations automatically check for previous support subscriptions after upgrading.
+- Builds without a RevenueCat public SDK key hide the Tip Jar in Settings, banners, and What’s New.
+- The macOS DMG now uses its own update link and skips invalid links, banners, What’s New cards, and App Store review requests.
+- OpenClient now launches with an animated logo and a soft glow that adapts to light and dark mode, with a static version for Reduce Motion.
+- The new 3D logo now appears throughout OpenClient, while Settings on iPhone and iPad still previews your chosen Home Screen icon.
+- The launch animation leads into a redesigned welcome screen where you can set up your server in two steps or leave it for later.
+- Server setup on macOS now groups the form and actions in a compact card over the welcome screen’s soft glow.
+
 ## [1.7.65-build-149] - 2026-12-09
 
 ### Added

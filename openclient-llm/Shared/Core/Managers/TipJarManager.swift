@@ -6,18 +6,43 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
-import StoreKit
+import Foundation
+import RevenueCat
 
+@MainActor
 protocol TipJarManagerProtocol: Sendable {
     func fetchProducts() async throws -> [TipProduct]
     func purchase(productId: String) async throws -> TipPurchaseResult
-    func restorePurchases() async throws
+    func restorePurchases() async throws -> SupporterStatus
 }
 
 enum TipPurchaseResult: Sendable, Equatable {
-    case success
+    case success(SupporterStatus)
     case cancelled
     case pending
+}
+
+struct SupporterStatus: Sendable, Equatable {
+    enum Plan: Sendable, Equatable {
+        case monthly
+        case annual
+        case unspecified
+    }
+
+    let requestDate: Date
+    let activeProductID: String?
+    let expirationDate: Date?
+    var isOffline = false
+    var migrationPending = false
+
+    func plan(at date: Date) -> Plan? {
+        guard let activeProductID, expirationDate.map({ $0 > date }) ?? true else { return nil }
+        switch activeProductID {
+        case "com.artcc.openclient.support.monthly": return .monthly
+        case "com.artcc.openclient.support.annual": return .annual
+        default: return .unspecified
+        }
+    }
 }
 
 struct TipProduct: Identifiable, Sendable, Equatable {
@@ -34,80 +59,100 @@ struct TipProduct: Identifiable, Sendable, Equatable {
     let kind: Kind
 }
 
-// Safety: Stateless struct — all StoreKit calls use async/await.
-struct TipJarManager: TipJarManagerProtocol, @unchecked Sendable {
+@MainActor
+final class TipJarManager: TipJarManagerProtocol {
     // MARK: - Properties
 
-    private enum ProductID {
-        static let small = "com.artcc.openclient.tip.small"
-        static let medium = "com.artcc.openclient.tip.medium"
-        static let large = "com.artcc.openclient.tip.large"
-        static let monthlySupport = "com.artcc.openclient.support.monthly"
-        static let annualSupport = "com.artcc.openclient.support.annual"
+    enum TipJarError: Error {
+        case notConfigured
+        case noProducts
+        case unavailableProduct
+        case operationInProgress
+    }
 
-        static var all: [String] { [small, medium, large, monthlySupport, annualSupport] }
-
-        static func kind(for productID: String) -> TipProduct.Kind? {
-            switch productID {
-            case small, medium, large:
-                .oneTimeTip
-            case monthlySupport:
-                .monthlySubscription
-            case annualSupport:
-                .annualSubscription
-            default:
-                nil
-            }
+    // Separate Settings windows share a single RevenueCat client.
+    private static var isProcessing = false
+    private var packagesByProductID: [String: Package] = [:]
+    private var purchases: Purchases {
+        get throws {
+            guard RevenueCatManager.isConfigured else { throw TipJarError.notConfigured }
+            return Purchases.shared
         }
     }
 
     // MARK: - TipJarManagerProtocol
 
     func fetchProducts() async throws -> [TipProduct] {
-        LogManager.network("TipJarManager → fetchProducts")
-        let skProducts = try await Product.products(for: ProductID.all)
-        let sorted = skProducts.sorted { $0.price < $1.price }
-        LogManager.success("TipJarManager products=\(sorted.count)")
-        return sorted.compactMap {
-            guard let kind = ProductID.kind(for: $0.id) else { return nil }
-            return TipProduct(
-                id: $0.id,
-                displayName: $0.displayName,
-                displayPrice: $0.displayPrice,
-                price: $0.price,
-                kind: kind
-            )
-        }
+        // All purchase and restore controls depend on this load completing, even for an empty offering.
+        await RevenueCatManager.waitForMigration()
+        try Task.checkCancellation()
+        let offerings = try await purchases.offerings()
+        return try loadPackages(offerings.current?.availablePackages ?? [])
     }
 
     func purchase(productId: String) async throws -> TipPurchaseResult {
-        LogManager.info("TipJarManager → purchase \(productId)")
-        let skProducts = try await Product.products(for: [productId])
-        guard let skProduct = skProducts.first else {
-            LogManager.error("TipJarManager product not found: \(productId)")
-            return .cancelled
-        }
-        let result = try await skProduct.purchase()
-        switch result {
-        case .success(let verification):
-            switch verification {
-            case .verified(let transaction):
-                await transaction.finish()
-                return .success
-            case .unverified:
-                return .cancelled
+        // Use the exact package shown to the user, including its offering context.
+        guard let package = packagesByProductID[productId] else { throw TipJarError.unavailableProduct }
+        guard !Self.isProcessing else { throw TipJarError.operationInProgress }
+        Self.isProcessing = true
+        defer { Self.isProcessing = false }
+        do {
+            let result = try await purchases.purchase(package: package)
+            if result.userCancelled { return .cancelled }
+            return .success(RevenueCatManager.supporterStatus(from: result.customerInfo))
+        } catch let error as RevenueCat.ErrorCode {
+            switch error {
+            case .purchaseCancelledError: return .cancelled
+            case .paymentPendingError: return .pending
+            default: throw error
             }
-        case .userCancelled:
-            return .cancelled
-        case .pending:
-            return .pending
-        @unknown default:
-            return .cancelled
         }
     }
 
-    func restorePurchases() async throws {
-        LogManager.info("TipJarManager → restorePurchases")
-        try await AppStore.sync()
+    func restorePurchases() async throws -> SupporterStatus {
+        guard !Self.isProcessing else { throw TipJarError.operationInProgress }
+        Self.isProcessing = true
+        defer { Self.isProcessing = false }
+        let info = try await purchases.restorePurchases()
+        return RevenueCatManager.supporterStatus(from: info, restored: true)
+    }
+
+    // MARK: - Offering
+
+    func loadPackages(_ packages: [Package]) throws -> [TipProduct] {
+        packagesByProductID.removeAll()
+        var products: [TipProduct] = []
+        for package in packages {
+            let product = package.storeProduct
+            let productID = product.productIdentifier
+            guard packagesByProductID[productID] == nil, let kind = kind(for: package) else { continue }
+            packagesByProductID[productID] = package
+            products.append(TipProduct(
+                id: productID,
+                displayName: product.localizedTitle,
+                displayPrice: product.localizedPriceString,
+                price: product.price,
+                kind: kind
+            ))
+        }
+        guard !products.isEmpty else { throw TipJarError.noProducts }
+        return products.sorted { $0.price < $1.price }
+    }
+
+    private func kind(for package: Package) -> TipProduct.Kind? {
+        let product = package.storeProduct
+        switch product.productType {
+        case .consumable:
+            return ["tip_small", "tip_medium", "tip_large"].contains(package.identifier) ? .oneTimeTip : nil
+        case .autoRenewableSubscription:
+            guard let period = product.subscriptionPeriod, period.value == 1 else { return nil }
+            switch (package.identifier, period.unit) {
+            case ("$rc_monthly", .month): return .monthlySubscription
+            case ("$rc_annual", .year): return .annualSubscription
+            default: return nil
+            }
+        default:
+            return nil
+        }
     }
 }

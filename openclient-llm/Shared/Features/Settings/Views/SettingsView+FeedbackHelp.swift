@@ -17,17 +17,23 @@ extension SettingsView {
                 Button {
                     isShowingTipJar = true
                 } label: {
-                    settingsDestinationLabel("Buy Me a Coffee", systemImage: "cup.and.saucer")
+                    if let plan = viewModel.supporter.plan {
+                        SupporterCard(plan: plan, isDestination: true)
+                    } else {
+                        settingsDestinationLabel("Buy Me a Coffee", systemImage: "cup.and.saucer")
+                    }
                 }
                 .buttonStyle(.plain)
             }
 
-            Button {
-                requestAppReview()
-            } label: {
-                settingsDestinationLabel("Rate the App", systemImage: "star", isExternal: true)
+            if !Constants.App.isMacOSDMG {
+                Button {
+                    requestAppReview()
+                } label: {
+                    settingsDestinationLabel("Rate the App", systemImage: "star", isExternal: true)
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
 
             if loadedState.isFeedbackOptionVisible {
                 Button {

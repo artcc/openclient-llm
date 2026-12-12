@@ -15,6 +15,8 @@
 		8084C87F2F9CC4D300F4BDC3 /* ConfettiSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = 8084C87E2F9CC4D300F4BDC3 /* ConfettiSwiftUI */; };
 		8084C8812F9CC4DD00F4BDC3 /* ConfettiSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = 8084C8802F9CC4DD00F4BDC3 /* ConfettiSwiftUI */; };
 		8090B5C82F9365D7006E9DAE /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8090B5BE2F9365D6006E9DAE /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		809E9E1A30CD42F10085D142 /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = 809E9E1930CD42F10085D142 /* RevenueCat */; };
+		809E9E1C30CD43000085D142 /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = 809E9E1B30CD43000085D142 /* RevenueCat */; };
 		80E687802F9A24A000AC491E /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 80E6877F2F9A24A000AC491E /* WidgetKit.framework */; };
 		80E687822F9A24A000AC491E /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 80E687812F9A24A000AC491E /* SwiftUI.framework */; };
 		80E687912F9A24A200AC491E /* WidgetsExtension-iOS.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 80E6877D2F9A24A000AC491E /* WidgetsExtension-iOS.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -298,6 +300,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				809E9E1A30CD42F10085D142 /* RevenueCat in Frameworks */,
 				80FEAFD82F9D11C300ED2905 /* StoreKit.framework in Frameworks */,
 				8084C87F2F9CC4D300F4BDC3 /* ConfettiSwiftUI in Frameworks */,
 				8042FA682F7B01E800F0E933 /* VoticeSDK in Frameworks */,
@@ -308,6 +311,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				809E9E1C30CD43000085D142 /* RevenueCat in Frameworks */,
 				80FEAFDA2F9D11D300ED2905 /* StoreKit.framework in Frameworks */,
 				8084C8812F9CC4DD00F4BDC3 /* ConfettiSwiftUI in Frameworks */,
 				8042FA6B2F7B01F800F0E933 /* VoticeSDK in Frameworks */,
@@ -429,6 +433,7 @@
 			packageProductDependencies = (
 				8042FA672F7B01E800F0E933 /* VoticeSDK */,
 				8084C87E2F9CC4D300F4BDC3 /* ConfettiSwiftUI */,
+				809E9E1930CD42F10085D142 /* RevenueCat */,
 			);
 			productName = "openclient-llm";
 			productReference = 805E798B2F79AC9B0070CBB3 /* openclient-llm.app */;
@@ -457,6 +462,7 @@
 			packageProductDependencies = (
 				8042FA6A2F7B01F800F0E933 /* VoticeSDK */,
 				8084C8802F9CC4DD00F4BDC3 /* ConfettiSwiftUI */,
+				809E9E1B30CD43000085D142 /* RevenueCat */,
 			);
 			productName = "openclient-llm-macOS";
 			productReference = 8080773A2F7A66EF009BC8C4 /* OpenClient.app */;
@@ -588,6 +594,7 @@
 				808077342F7A6664009BC8C4 /* XCRemoteSwiftPackageReference "SwiftLintPlugins" */,
 				8042FA662F7B01E800F0E933 /* XCRemoteSwiftPackageReference "votice-sdk" */,
 				8084C87D2F9CC4D300F4BDC3 /* XCRemoteSwiftPackageReference "ConfettiSwiftUI" */,
+				809E9E1830CD42F10085D142 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 805E798C2F79AC9B0070CBB3 /* Products */;
@@ -792,7 +799,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
-				MARKETING_VERSION = 1.7.65;
+				MARKETING_VERSION = 1.7.70;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.artcc.openclient-llm.macos-widgets";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -839,7 +846,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
-				MARKETING_VERSION = 1.7.65;
+				MARKETING_VERSION = 1.7.70;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.artcc.openclient-llm.macos-widgets";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -1015,7 +1022,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.7.65;
+				MARKETING_VERSION = 1.7.70;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.artcc.openclient-llm";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -1064,7 +1071,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.7.65;
+				MARKETING_VERSION = 1.7.70;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.artcc.openclient-llm";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -1123,7 +1130,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
-				MARKETING_VERSION = 1.7.65;
+				MARKETING_VERSION = 1.7.70;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.artcc.openclient-llm";
 				PRODUCT_NAME = OpenClient;
 				REGISTER_APP_GROUPS = YES;
@@ -1180,7 +1187,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
-				MARKETING_VERSION = 1.7.65;
+				MARKETING_VERSION = 1.7.70;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.artcc.openclient-llm";
 				PRODUCT_NAME = OpenClient;
 				REGISTER_APP_GROUPS = YES;
@@ -1258,7 +1265,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.7.65;
+				MARKETING_VERSION = 1.7.70;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.artcc.openclient-llm.ShareExtension";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1289,7 +1296,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.7.65;
+				MARKETING_VERSION = 1.7.70;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.artcc.openclient-llm.ShareExtension";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1322,7 +1329,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.7.65;
+				MARKETING_VERSION = 1.7.70;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.artcc.openclient-llm.widgets";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1355,7 +1362,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.7.65;
+				MARKETING_VERSION = 1.7.70;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.artcc.openclient-llm.widgets";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1461,6 +1468,14 @@
 				minimumVersion = 3.0.0;
 			};
 		};
+		809E9E1830CD42F10085D142 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/RevenueCat/purchases-ios-spm.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 5.109.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1483,6 +1498,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 8084C87D2F9CC4D300F4BDC3 /* XCRemoteSwiftPackageReference "ConfettiSwiftUI" */;
 			productName = ConfettiSwiftUI;
+		};
+		809E9E1930CD42F10085D142 /* RevenueCat */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 809E9E1830CD42F10085D142 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */;
+			productName = RevenueCat;
+		};
+		809E9E1B30CD43000085D142 /* RevenueCat */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 809E9E1830CD42F10085D142 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */;
+			productName = RevenueCat;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

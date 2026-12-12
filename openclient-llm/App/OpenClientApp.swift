@@ -25,6 +25,7 @@ struct OpenClientApp: App {
 
     init() {
         AppTips.configure()
+        RevenueCatManager.configure()
     }
 
     // MARK: - View

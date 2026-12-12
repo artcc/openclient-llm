@@ -47,7 +47,7 @@ struct MobileFolderRows: View {
             }
             .padding(.leading, 10)
             if loaded?.hasLoadedFolders != true, history.folderIssue == nil {
-                ProgressView("Loading folders…")
+                ProgressView("Loading folders...")
                     .padding(.horizontal, 10)
             }
             ForEach(loaded?.folders ?? []) { folder in

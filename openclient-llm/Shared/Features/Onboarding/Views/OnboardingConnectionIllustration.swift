@@ -17,12 +17,9 @@ struct OnboardingConnectionIllustration: View {
 
             connector
 
-            VStack(spacing: 6) {
-                Image("logo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 64, height: 64)
-                    .clipShape(.rect(cornerRadius: 16))
+            VStack(spacing: 0) {
+                AppLogoImage()
+                    .frame(maxWidth: 72, maxHeight: 72)
                 Text("OpenClient")
                     .font(.caption2.weight(.medium))
             }

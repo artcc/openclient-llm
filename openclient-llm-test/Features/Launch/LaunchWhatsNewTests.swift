@@ -11,6 +11,75 @@ import XCTest
 
 @MainActor
 final class LaunchWhatsNewTests: XCTestCase {
+    func test_finishLaunch_dmgWithStoreAnnouncementsAndNoDMGEntry_skipsStoreUpdateAndAnnouncements() {
+        let settings = MockSettingsManager()
+        let sut = makeLaunch(settings: settings, isMacOSDMG: true)
+        let config = makeConfig(latestVersion: "3.0", forceUpdate: true)
+
+        sut.finishLaunch(remoteConfig: config, isOnboardingCompleted: true)
+
+        XCTAssertEqual(sut.state, .home)
+        XCTAssertNil(sut.availableUpdate)
+        XCTAssertNil(sut.remoteWhatsNew)
+        XCTAssertNil(sut.remoteBanner)
+        XCTAssertTrue(settings.seenWhatsNewIDs.isEmpty)
+    }
+
+    func test_finishLaunch_dmgWithNewerRelease_showsOnlyConfiguredUpdate() throws {
+        let update = RemoteConfig.PlatformUpdate(
+            enabled: true, forceUpdate: false, latestVersion: "2.1",
+            updateURL: try XCTUnwrap(URL(string: "https://example.org/downloads/OpenClient.dmg?channel=stable"))
+        )
+        let config = makeConfig(dmgUpdate: update)
+        let sut = makeLaunch(settings: MockSettingsManager(), isMacOSDMG: true)
+
+        sut.finishLaunch(remoteConfig: config, isOnboardingCompleted: true)
+
+        XCTAssertEqual(sut.state, .home)
+        XCTAssertEqual(sut.availableUpdate, update)
+        XCTAssertNil(sut.remoteBanner)
+        sut.send(.availableUpdateDismissed)
+        XCTAssertNil(sut.availableUpdate)
+        XCTAssertNil(sut.remoteWhatsNew)
+        XCTAssertNil(sut.remoteBanner)
+
+        let store = makeLaunch(settings: MockSettingsManager())
+        store.finishLaunch(remoteConfig: config, isOnboardingCompleted: true)
+        XCTAssertNil(store.availableUpdate)
+        XCTAssertEqual(store.remoteWhatsNew?.id, "release-2")
+    }
+
+    func test_finishLaunch_dmgRequiredUpdate_usesConfiguredVersionAndURL() throws {
+        let sut = makeLaunch(settings: MockSettingsManager(), isMacOSDMG: true)
+        let update = RemoteConfig.PlatformUpdate(
+            enabled: true, forceUpdate: true, latestVersion: "2.0.0.1",
+            updateURL: try XCTUnwrap(URL(string: "http://example.org/releases"))
+        )
+
+        sut.finishLaunch(remoteConfig: makeConfig(dmgUpdate: update), isOnboardingCompleted: true)
+
+        XCTAssertEqual(sut.state, .forceUpdate(update))
+        XCTAssertNil(sut.availableUpdate)
+        XCTAssertNil(sut.remoteWhatsNew)
+        XCTAssertNil(sut.remoteBanner)
+    }
+
+    func test_finishLaunch_invalidRequiredDMGDestination_skipsUpdateWithoutStoreFallback() throws {
+        for destination in ["downloads/OpenClient.dmg", "file:///OpenClient.dmg", "https://user@example.org"] {
+            let sut = makeLaunch(settings: MockSettingsManager(), isMacOSDMG: true)
+            let update = RemoteConfig.PlatformUpdate(
+                enabled: true, forceUpdate: true, latestVersion: "3.0",
+                updateURL: try XCTUnwrap(URL(string: destination))
+            )
+            let config = makeConfig(latestVersion: "3.0", forceUpdate: true, dmgUpdate: update)
+
+            sut.finishLaunch(remoteConfig: config, isOnboardingCompleted: true)
+
+            XCTAssertEqual(sut.state, .home, destination)
+            XCTAssertNil(sut.availableUpdate, destination)
+        }
+    }
+
     func test_finishLaunch_requiredUpdateOrMaintenance_doesNotPresentAnnouncements() {
         for maintenance in [false, true] {
             let settings = MockSettingsManager()
@@ -214,6 +283,7 @@ final class LaunchWhatsNewTests: XCTestCase {
 private extension LaunchWhatsNewTests {
     func makeLaunch(
         settings: MockSettingsManager,
+        isMacOSDMG: Bool = false,
         version: String = "2.0",
         session: LaunchAnnouncementSession = LaunchAnnouncementSession()
     ) -> LaunchViewModel {
@@ -223,6 +293,7 @@ private extension LaunchWhatsNewTests {
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: MockAttachmentMigrationUseCase(),
             remoteConfigManager: MockRemoteConfigManager(),
+            isMacOSDMG: isMacOSDMG,
             settingsManager: settings,
             announcementSession: session,
             currentVersion: version,
@@ -235,10 +306,12 @@ private extension LaunchWhatsNewTests {
         version: String = "2.0",
         latestVersion: String = "2.0",
         forceUpdate: Bool = false,
-        maintenance: Bool = false
+        maintenance: Bool = false,
+        dmgUpdate: RemoteConfig.PlatformUpdate? = nil
     ) -> RemoteConfig {
         let stub = RemoteConfig.stub(
-            isMaintenanceEnabled: maintenance, isForceUpdate: forceUpdate, latestVersion: latestVersion
+            isMaintenanceEnabled: maintenance, isForceUpdate: forceUpdate,
+            latestVersion: latestVersion, dmgUpdate: dmgUpdate
         )
         let bannerItem = RemoteConfig.Item(
             title: "Banner", subtitle: "", cta: "Close", action: .close, url: "", emoji: ""
