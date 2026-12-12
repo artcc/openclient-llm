@@ -242,7 +242,8 @@ final class LaunchViewModel {
 
         let update: RemoteConfig.PlatformUpdate
         if isMacOSDMG {
-            guard let dmg = remoteConfig.appUpdate.macosDMG else { return nil }
+            guard let dmg = remoteConfig.appUpdate.macosDMG,
+                  RemoteConfig.isValidWebURL(dmg.updateURL) else { return nil }
             update = dmg
         } else {
             update = platform == .ios ? remoteConfig.appUpdate.ios : remoteConfig.appUpdate.macos

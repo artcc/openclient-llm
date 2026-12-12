@@ -87,7 +87,8 @@ The GitHub DMG workflow defines `MACOS_DMG` when archiving the macOS app. Use `a
 Store and the optional `app_update.macos_dmg` for direct downloads. Both use `enabled`, `force_update`,
 `latest_version`, and `update_url`. Use the same version comparison as the App Store builds and the decoded
 `update_url` as supplied by Remote Config. Announce a version only once its DMG is available. If the DMG entry
-is missing or cannot be decoded, skip the prompt without falling back to the Mac App Store.
+is missing, cannot be decoded, or lacks an absolute HTTP(S) URL with a host and no credentials, skip the prompt
+without falling back to the Mac App Store.
 
 Keep schema version 1 and the existing `ios` and `macos` announcement platforms. Never add `macos_dmg` to
 `platforms`: older clients reject unknown values. DMG builds skip both announcements locally.

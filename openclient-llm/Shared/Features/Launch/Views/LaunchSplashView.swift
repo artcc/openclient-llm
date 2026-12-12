@@ -53,8 +53,12 @@ struct LaunchSplashView: View {
             guard isLaunching, !playbackFinished else { return }
             startPlayback()
             do {
+                // Fall back to the still if playback never starts or stalls before the end notification.
                 try await Task.sleep(for: .milliseconds(1500))
-                finishPlayback()
+                if isReady {
+                    try await Task.sleep(for: .milliseconds(1500))
+                }
+                if !playbackFinished { finishPlayback() }
             } catch {
                 return
             }
@@ -100,6 +104,15 @@ struct LaunchSplashView: View {
                     LaunchVideoSurface(videoLayer: videoLayer)
                         .onReceive(videoLayer.publisher(for: \.isReadyForDisplay).receive(on: RunLoop.main)) {
                             isReady = $0
+                        }
+                        .onReceive(
+                            NotificationCenter.default
+                                .publisher(for: AVPlayerItem.didPlayToEndTimeNotification)
+                                .receive(on: RunLoop.main)
+                        ) { notification in
+                            guard let item = notification.object as? AVPlayerItem,
+                                  item === videoLayer.player?.currentItem else { return }
+                            finishPlayback()
                         }
                 }
             }

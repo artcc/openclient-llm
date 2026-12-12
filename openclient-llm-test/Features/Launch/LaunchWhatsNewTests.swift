@@ -64,6 +64,22 @@ final class LaunchWhatsNewTests: XCTestCase {
         XCTAssertNil(sut.remoteBanner)
     }
 
+    func test_finishLaunch_invalidRequiredDMGDestination_skipsUpdateWithoutStoreFallback() throws {
+        for destination in ["downloads/OpenClient.dmg", "file:///OpenClient.dmg", "https://user@example.org"] {
+            let sut = makeLaunch(settings: MockSettingsManager(), isMacOSDMG: true)
+            let update = RemoteConfig.PlatformUpdate(
+                enabled: true, forceUpdate: true, latestVersion: "3.0",
+                updateURL: try XCTUnwrap(URL(string: destination))
+            )
+            let config = makeConfig(latestVersion: "3.0", forceUpdate: true, dmgUpdate: update)
+
+            sut.finishLaunch(remoteConfig: config, isOnboardingCompleted: true)
+
+            XCTAssertEqual(sut.state, .home, destination)
+            XCTAssertNil(sut.availableUpdate, destination)
+        }
+    }
+
     func test_finishLaunch_requiredUpdateOrMaintenance_doesNotPresentAnnouncements() {
         for maintenance in [false, true] {
             let settings = MockSettingsManager()

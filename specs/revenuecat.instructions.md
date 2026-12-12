@@ -46,8 +46,9 @@ applyTo: "**/{RevenueCatManager*,TipJar*,SupporterViewModel*,SettingsView+TipJar
   other active products acknowledge support without guessing a period. Cancellation of renewal alone does not
   end support. Respect expiration and applicable grace periods, including offline.
 - Apply purchase and restoration results immediately. Ignore older snapshots from the same clock and preserve
-  a still-valid plan on refresh failure. Only confirmed inactivity permits subscription offers. An unknown
-  status must not prevent restoration or one-time support.
+  a still-valid plan on refresh failure. Replaying a server snapshot from before an offline restoration must
+  not remove a valid restored plan. Keep observed snapshots ordered during refresh. Only confirmed inactivity
+  permits subscription offers. An unknown status must not prevent restoration or one-time support.
 
 ## Migration and restoration
 

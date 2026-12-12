@@ -21,7 +21,7 @@ final class SupporterViewModel {
     }
 
     private var status: SupporterStatus?
-    private var lastServerRequestDate: Date?
+    private var lastServerStatus: SupporterStatus?
     private var lastOfflineRequestDate: Date?
     private(set) var state: State = .checking
     private let fetch: @MainActor (Bool) async throws -> SupporterStatus
@@ -44,9 +44,7 @@ final class SupporterViewModel {
 
     func observe() async {
         await RevenueCatManager.observeSupporterStatus { update in
-            // A cached absence must not enable purchases before the first check completes.
-            guard state != .checking || update.plan(at: .now) != nil else { return }
-            apply(update)
+            apply(update, fromObservation: true)
         }
     }
 
@@ -62,6 +60,10 @@ final class SupporterViewModel {
                 latest = try await fetch(true)
             }
             guard !Task.isCancelled, !latest.isOffline || status == initialStatus else { return }
+            if state == .checking, !latest.isOffline, let lastServerStatus,
+               lastServerStatus.requestDate > latest.requestDate {
+                latest = lastServerStatus
+            }
             apply(latest)
         } catch {
             guard !Task.isCancelled else { return }
@@ -84,21 +86,29 @@ final class SupporterViewModel {
         await refresh(forceRefresh: true)
     }
 
-    func apply(_ update: SupporterStatus) {
+    func apply(_ update: SupporterStatus, fromObservation: Bool = false) {
         // Keep both clocks across transitions between server and on-device snapshots.
         if update.isOffline, status?.isOffline == false, status?.plan(at: .now) != nil { return }
-        let lastRequestDate = update.isOffline ? lastOfflineRequestDate : lastServerRequestDate
-        if let lastRequestDate, update.requestDate < lastRequestDate {
-            if state == .checking { state = .unavailable }
-            return
+        let lastRequestDate = update.isOffline ? lastOfflineRequestDate : lastServerStatus?.requestDate
+        if let lastRequestDate {
+            if update.requestDate < lastRequestDate {
+                if state == .checking && !fromObservation { state = .unavailable }
+                return
+            }
+            // Replaying the same snapshot must not undo a result from the other clock.
+            if update.requestDate == lastRequestDate, let status, status.isOffline != update.isOffline,
+               update.isOffline || status.plan(at: .now) != nil { return }
         }
         if update.isOffline {
             lastOfflineRequestDate = update.requestDate
         } else {
-            lastServerRequestDate = update.requestDate
+            lastServerStatus = update
         }
+        // Keep the snapshot for ordering, but don't offer a subscription based on a cached absence alone.
+        let plan = update.plan(at: .now)
+        if fromObservation, state == .checking || state == .unavailable, plan == nil { return }
         status = update
-        if let plan = update.plan(at: .now) {
+        if let plan {
             state = .active(plan)
         } else {
             let confirmedInactive = update.activeProductID == nil && !update.isOffline && !update.migrationPending

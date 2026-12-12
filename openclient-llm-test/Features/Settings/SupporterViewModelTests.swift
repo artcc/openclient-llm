@@ -89,15 +89,18 @@ final class SupporterViewModelTests: XCTestCase {
 
     func test_apply_serverResponseAfterOfflineEstimate_usesServerRegardlessOfClockSkew() {
         let sut = SupporterViewModel()
-        sut.apply(SupporterStatus(
+        let offline = SupporterStatus(
             requestDate: .distantFuture,
             activeProductID: "com.artcc.openclient.support.annual",
             expirationDate: .distantFuture,
             isOffline: true
-        ))
+        )
+        sut.apply(offline)
 
         sut.apply(SupporterStatus(requestDate: .now, activeProductID: nil, expirationDate: nil))
 
+        XCTAssertEqual(sut.state, .inactive)
+        sut.apply(offline, fromObservation: true)
         XCTAssertEqual(sut.state, .inactive)
     }
 
@@ -133,8 +136,40 @@ final class SupporterViewModelTests: XCTestCase {
         sut.apply(SupporterStatus(requestDate: .distantPast, activeProductID: nil, expirationDate: nil))
         XCTAssertEqual(sut.plan, .monthly)
 
+        sut.apply(SupporterStatus(requestDate: now, activeProductID: nil, expirationDate: nil))
+        XCTAssertEqual(sut.plan, .monthly)
+
         sut.apply(SupporterStatus(requestDate: now.addingTimeInterval(1), activeProductID: nil, expirationDate: nil))
         XCTAssertEqual(sut.state, .inactive)
+    }
+
+    func test_refresh_newerObservedInactivity_doesNotReactivateOlderPlan() async {
+        let sut = SupporterViewModel { _ in
+            SupporterStatus(
+                requestDate: .distantPast,
+                activeProductID: "com.artcc.openclient.support.monthly",
+                expirationDate: .distantFuture
+            )
+        }
+        let inactive = SupporterStatus(requestDate: .now, activeProductID: nil, expirationDate: nil)
+
+        sut.apply(inactive, fromObservation: true)
+        XCTAssertEqual(sut.state, .checking)
+        await sut.refresh()
+
+        XCTAssertEqual(sut.state, .inactive)
+    }
+
+    func test_refresh_failedCheckThenCachedAbsence_doesNotOfferSubscription() async {
+        let sut = SupporterViewModel { _ in throw URLError(.notConnectedToInternet) }
+
+        await sut.refresh(forceRefresh: true)
+        sut.apply(
+            SupporterStatus(requestDate: .distantPast, activeProductID: nil, expirationDate: nil),
+            fromObservation: true
+        )
+
+        XCTAssertEqual(sut.state, .unavailable)
     }
 
     func test_apply_emptyHistoryBeforeMigration_doesNotOfferSubscriptionUntilVerified() {
