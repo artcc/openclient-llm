@@ -3,6 +3,7 @@ Hi there! We've got some great new features for you in this update.
 • OpenClient now uses RevenueCat for voluntary support. In Settings, check that you can see one-time tips and monthly and annual subscriptions with prices in your currency.
 • The app checks for existing support subscriptions after you update. You can also use Restore Purchases from the subscriptions screen.
 • If you subscribe, check that Settings shows your plan and that you can manage your subscription or leave a one-time tip.
+• Check out the new logo animation when you open OpenClient in Light and Dark Mode. With Reduce Motion enabled, the logo stays still.
 • We’ve also fixed bugs and refined a few details to make the app more reliable in everyday use.
 
 Thanks for your continued support and for helping us build the best possible LLM client together.

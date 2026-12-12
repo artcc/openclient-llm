@@ -24,6 +24,12 @@ struct LaunchView: View {
 #else
             iOSBody
 #endif
+
+            if viewModel.state == .loading {
+                LaunchSplashView()
+                    .zIndex(1)
+                    .transition(.opacity.animation(.easeOut(duration: 0.2)))
+            }
         }
         .onContinueUserActivity(SpotlightConstants.activityType) { activity in
             guard let identifier = activity.userInfo?[SpotlightConstants.activityIdentifierKey] as? String,
@@ -59,7 +65,7 @@ struct LaunchView: View {
         Group {
             switch viewModel.state {
             case .loading:
-                AppSplashView(showsLoadingIndicator: true)
+                Color.clear
             case .onboarding:
                 OnboardingView {
                     withAnimation(.smooth) {
@@ -95,11 +101,6 @@ struct LaunchView: View {
                     .ignoresSafeArea()
             }
 #endif
-
-            if viewModel.state == .loading {
-                AppSplashView(showsLoadingIndicator: true, backgroundMaterial: .ultraThickMaterial)
-                    .transition(.opacity)
-            }
 
             if viewModel.state == .onboarding {
                 OnboardingView {

@@ -55,6 +55,16 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 - Preserve sufficient contrast, Dynamic Type reflow, text selection where expected, and platform-appropriate target sizes.
 - Do not encode meaning solely through color or animation.
 
+## Launch Presentation
+
+- During launch loading, play the silent, transparent blue OpenClient logo once on iOS, iPadOS, and macOS, regardless
+  of the selected app icon. Use an ice-white or midnight-blue background following system appearance. Expand a soft
+  blue and cyan glow behind the logo as the antenna lights up. Fade in the Poppins SemiBold wordmark with a subtle
+  rise that settles as the robot winks. With Reduce Motion, show the final still, steady glow, and wordmark immediately.
+  Keep the privacy cover static with its existing branding.
+- Use the existing loading interval and a 200 ms fade into the destination. Never wait for playback to advance launch.
+  Show a still and a small progress indicator if loading continues beyond the animation.
+
 ## Launch Announcements
 
 - In `MACOS_DMG` builds, show only update prompts from `app_update.macos_dmg`, never a banner or What's New.

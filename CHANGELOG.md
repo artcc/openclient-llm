@@ -16,6 +16,7 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guideli
 - Existing installations automatically check for previous support subscriptions after upgrading.
 - Builds without a RevenueCat public SDK key hide the Tip Jar in Settings, banners, and What’s New.
 - The macOS DMG now directs update prompts to GitHub Releases and skips banners, What’s New cards, and App Store review requests.
+- OpenClient now launches with an animated logo and a soft glow that adapts to light and dark mode, with a static version for Reduce Motion.
 
 ## [1.7.65-build-149] - 2026-12-09
 
