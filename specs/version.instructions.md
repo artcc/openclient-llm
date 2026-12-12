@@ -1,5 +1,5 @@
 ---
-description: "Use when adding anything to CHANGELOG.md, choosing a release version or build number, or synchronizing app, TestFlight, and Remote Config version references."
+description: "Use when updating CHANGELOG.md, choosing a version or build number, writing TestFlight and App Store release notes, or synchronizing app and Remote Config versions."
 applyTo: "{CHANGELOG.md,README.md,TestFlight/*.txt,config.json,config-dev.json,openclient-llm.xcodeproj/project.pbxproj}"
 ---
 
@@ -35,7 +35,7 @@ An `Unreleased` entry does not change TestFlight notes or any active app-version
 For every numbered release, locate and synchronize the chosen marketing version in:
 
 1. The new release header in `CHANGELOG.md`, together with the chosen build number.
-2. Every existing `TestFlight/*.txt` file, following the TestFlight rules below.
+2. Every existing `TestFlight/*.txt` file, following the shared release notes rules below.
 3. `MARKETING_VERSION` in every shipping app and extension target, for Debug and Release configurations.
 4. Both the badge URL and alt text of the version badge in `README.md`.
 5. The `app_update.ios`, `app_update.macos`, and `app_update.macos_dmg` `latest_version` values in existing local
@@ -54,15 +54,21 @@ historical releases and unrelated version numbers remain unchanged.
 - Do not change unrelated project, schema, backup-format, deployment-target, package, or fixture versions.
 - Keep `config.json` and `config-dev.json` ignored by Git. Never force-add them to a commit.
 
-## TestFlight Release Notes
+## Shared TestFlight and App Store Release Notes
 
-Update every existing `TestFlight/*.txt` file for each numbered build; do not ask a separate question or create locale
-files. The actual format is a localized greeting, a block of `•` bullets for the current build, and localized closing
-paragraphs, with blank lines between those parts. Preserve the greeting, closing, language, bullet character, punctuation,
-and layout; replace only the release bullet block. Do not add version headings, build headings, or release history.
+The same `TestFlight/*.txt` files are used in TestFlight and later published as the App Store’s “What’s New” text.
+Despite the `WhatToTest` filenames, write final copy for app users from the start. Omit testing instructions, beta
+references, and internal implementation details.
 
-Adapt changelog entries into concise user-facing benefits rather than copying implementation details. Keep the localized
-minor-fixes bullet when it accurately summarizes the build or complements substantive bullets.
+Update every existing locale for each numbered build without a separate prompt or new locale files. Preserve each
+file’s greeting, blank lines, `•` bullet style, punctuation, final bug-fixes and improvements bullet, thank-you
+paragraph, and Feedback reminder. Replace only the version-specific bullets before that final bullet. Do not add
+version or build headings or release history.
+
+Summarize the current version’s user-visible changes from `CHANGELOG.md`, leading with the most useful improvements.
+When preparing another build of the same version, retain changes still relevant since the last App Store release.
+Keep the same changes in the same order across locales, using natural phrasing in each language. Always end the list
+with the existing localized bug-fixes and improvements bullet, even when it is the only bullet.
 
 ## Remote Config Decisions
 

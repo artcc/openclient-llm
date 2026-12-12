@@ -64,7 +64,7 @@ scope is expressible by path. Update this table when adding or removing a spec.
 | `specs/security.instructions.md` | Handling sensitive data, input, credentials, networking, or security review. |
 | `specs/swiftui-multiplatform.instructions.md` | Building shared iOS, iPadOS, or macOS SwiftUI. |
 | `specs/testing.instructions.md` | Adding or changing tests, fixtures, or mocks. |
-| `specs/version.instructions.md` | Changing release versions, build metadata, or TestFlight notes. |
+| `specs/version.instructions.md` | Changing release versions, build metadata, or shared TestFlight and App Store release notes. |
 | `specs/web-browsing.instructions.md` | Implementing web search or browsing features. |
 
 ## Architecture At A Glance

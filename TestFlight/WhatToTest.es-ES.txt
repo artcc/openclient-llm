@@ -1,12 +1,10 @@
 ¡Hola! Esta actualización viene cargada de novedades.
 
-• OpenClient ahora gestiona las aportaciones voluntarias con RevenueCat. Comprueba en Ajustes que aparecen las propinas y las suscripciones mensuales y anuales con los precios en tu moneda.
-• Al actualizar, la app comprueba si ya tienes una suscripción de apoyo. También puedes restaurar las compras desde la pantalla de suscripciones.
-• Si tienes una suscripción, comprueba que Ajustes muestra tu plan y que puedes gestionar la suscripción o dejar una propina puntual.
-• Al abrir OpenClient, prueba la nueva animación del logo en modo claro y oscuro. Con «Reducir movimiento» activado, el logo se muestra sin animación.
-• Al abrir la app por primera vez, comprueba que la animación da paso a la bienvenida. Puedes configurar el servidor en dos pasos o dejarlo para más tarde.
-• En Mac, cambia el tamaño de la ventana durante la configuración y comprueba que los botones siguen visibles en ambos pasos.
-• El nuevo logo 3D también aparece en el resto de la app. En iPhone y iPad, comprueba que Ajustes sigue mostrando el icono que elegiste para la pantalla de inicio.
+• OpenClient estrena un logo en 3D que te guiña un ojo al abrir la app. El fondo se adapta al modo claro y oscuro, y la animación respeta el ajuste «Reducir movimiento».
+• Desde la nueva pantalla de bienvenida puedes configurar tu servidor en dos pasos o dejarlo para más tarde.
+• En Mac, hemos agrupado los ajustes del servidor en una tarjeta compacta para que los botones estén siempre a la vista, incluso en ventanas pequeñas.
+• Si quieres apoyar el desarrollo de OpenClient, puedes dejar una propina puntual o elegir una suscripción mensual o anual. Si ya tienes una suscripción, ahora puedes ver tu plan y gestionarlo desde Ajustes.
+• Al actualizar, OpenClient busca automáticamente tus suscripciones anteriores. También puedes restaurar tus compras desde la pantalla de suscripciones.
 • También hemos corregido errores y pulido pequeños detalles para que la app sea más fiable en el día a día.
 
 Gracias por seguir apoyándonos y por ayudarnos a crear juntos el mejor cliente posible para modelos de lenguaje.
