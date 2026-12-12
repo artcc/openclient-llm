@@ -16,6 +16,7 @@ nonisolated struct RemoteConfig: Codable, Equatable, Sendable {
     struct AppUpdate: Codable, Equatable, Sendable {
         let ios: PlatformUpdate
         let macos: PlatformUpdate
+        let macosDMG: PlatformUpdate?
     }
 
     struct PlatformUpdate: Codable, Equatable, Sendable {
@@ -114,6 +115,21 @@ extension RemoteConfig {
 }
 
 // MARK: - Coding Keys
+
+extension RemoteConfig.AppUpdate {
+    private enum CodingKeys: String, CodingKey {
+        case ios, macos
+        case macosDMG = "macos_dmg"
+    }
+
+    nonisolated init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        ios = try container.decode(RemoteConfig.PlatformUpdate.self, forKey: .ios)
+        macos = try container.decode(RemoteConfig.PlatformUpdate.self, forKey: .macos)
+        // A missing or malformed DMG entry must not suppress maintenance or App Store updates.
+        macosDMG = try? container.decode(RemoteConfig.PlatformUpdate.self, forKey: .macosDMG)
+    }
+}
 
 private extension RemoteConfig.PlatformUpdate {
     enum CodingKeys: String, CodingKey {

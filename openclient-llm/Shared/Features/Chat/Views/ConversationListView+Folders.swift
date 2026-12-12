@@ -77,7 +77,7 @@ extension ConversationListView {
                 .disabled(sources == [folder.id])
             }
             Divider()
-            Button("New Folder…", systemImage: "folder.badge.plus") { requestNewFolder(moving: ids) }
+            Button("New Folder...", systemImage: "folder.badge.plus") { requestNewFolder(moving: ids) }
         } label: {
             Label("Move to Folder", systemImage: "folder")
         }

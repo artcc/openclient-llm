@@ -8,11 +8,12 @@
   <img src="https://img.shields.io/badge/License-AGPL%20v3.0-blue?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-iOS%2026+%20|%20iPadOS%2026+%20|%20macOS%2026+-blue?style=flat-square" alt="Platform" />
   <img src="https://img.shields.io/badge/Swift-6+-orange?style=flat-square&logo=swift" alt="Swift" />
-  <img src="https://img.shields.io/badge/Version-1.7.65-brightgreen?style=flat-square" alt="Version 1.7.65" />
+  <img src="https://img.shields.io/badge/Version-1.7.70-brightgreen?style=flat-square" alt="Version 1.7.70" />
 </p>
 
 OpenClient connects directly to the AI server you configure, without an OpenClient-hosted proxy or subscription.
 Requests may still reach providers configured behind your server, and the optional in-app feedback screen uses Votice.
+Builds with the Tip Jar configured contact RevenueCat at launch and use an anonymous app user ID for purchases and restores.
 
 It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ollama.com), and OpenAI-compatible servers that provide the endpoints used by your selected features; point the app at your URL and use the models it exposes.
 
@@ -71,8 +72,8 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 - Search across all conversations and pin chats for quick access
 - Branch from any message to explore alternative responses; edit and regenerate
 - Media & Files gallery: browse all attached images and documents in one place
-- Share content from any app (Safari, Telegram, Photos, Files…) directly into a new conversation via the system Share sheet
-- Deep-link into the app with `openclient://chat?text=…`, `openclient://chat?url=…`, or `openclient://conversation?id=…` for third-party automation
+- Share content from any app (Safari, Telegram, Photos, Files...) directly into a new conversation via the system Share sheet
+- Deep-link into the app with `openclient://chat?text=...`, `openclient://chat?url=...`, or `openclient://conversation?id=...` for third-party automation
 - Apple Shortcuts integration: "New Chat", "Search Chats", and "Send File to Chat" actions available in the Shortcuts app and via Siri
 - Control Center toggle: add a "New Chat" button for instant one-tap access on iPhone, iPad, and Mac
 - Native iOS, iPadOS, and macOS widgets: New Chat and Search (small); Quick Actions and Continue Chat (medium); and Recent, Pinned, or Tagged Conversations (medium/large)
@@ -115,6 +116,7 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 | AppIntents | Apple Shortcuts, Siri & Control Center integration |
 | WidgetKit | Native iOS, iPadOS, and macOS widgets plus a New Chat system control |
 | Votice | In-app feedback & feature requests |
+| RevenueCat | Optional tips, support subscriptions, and purchase restoration |
 
 ## Architecture
 
@@ -136,9 +138,12 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full project tree and layer respo
    VOTICE_API_KEY =
    VOTICE_API_SECRET =
    VOTICE_APP_ID =
+   REVENUECAT_API_KEY =
    EOF
    ```
    `Secrets.xcconfig` is gitignored. Xcode Cloud creates it through `ci_scripts/ci_post_clone.sh`.
+   Leave `REVENUECAT_API_KEY` empty to disable RevenueCat and hide the Tip Jar. To enable it, use only your own
+   Apple public SDK key (`appl_...`). Values in the built app's `Info.plist` are readable.
 3. **Open** in Xcode:
    ```bash
    open openclient-llm.xcodeproj
@@ -149,7 +154,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full project tree and layer respo
    OpenClient appends API paths to this value without adding or removing `/v1`: LiteLLM uses paths such as
    `/models` and `/chat/completions`, while direct Ollama requires its `/v1` OpenAI-compatible base.
    If your server requires authentication, enter its API key in the app; OpenClient stores it in Keychain and sends it as
-   a Bearer token. This server credential is separate from the Votice values in `Secrets.xcconfig`.
+   a Bearer token. This server credential is separate from the SDK values in `Secrets.xcconfig`.
 5. **Run** with the `openclient-llm` scheme for iOS/iPadOS or `openclient-llm-macOS` for macOS, selecting the corresponding
    device, simulator, or Mac destination.
 
@@ -157,7 +162,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full project tree and layer respo
 
 - Xcode 26+
 - iOS 26+ / macOS 26+
-- A running [LiteLLM](https://docs.litellm.ai/) server — recommended backend; proxies [Ollama](https://ollama.com) and cloud providers (OpenAI, Anthropic, Google…) under a single endpoint. See [LiteLLM.md](LiteLLM.md).
+- A running [LiteLLM](https://docs.litellm.ai/) server — recommended backend; proxies [Ollama](https://ollama.com) and cloud providers (OpenAI, Anthropic, Google...) under a single endpoint. See [LiteLLM.md](LiteLLM.md).
 - **Or** a running [Ollama](https://ollama.com) instance directly (OpenAI-compatible `/v1` endpoint). See [Ollama.md](Ollama.md). Note: using Ollama through LiteLLM is preferred as it unlocks multi-provider support, virtual keys, and cost tracking.
 - **Or** another OpenAI-compatible server that implements `GET /models` and `POST /chat/completions`; endpoints for
   optional features are required only when those features are used.
@@ -168,7 +173,7 @@ OpenClient works with servers that implement the OpenAI-compatible endpoints use
 requires model listing and chat completions; LiteLLM-only enrichment and search are optional. The two common setups are:
 
 - **Ollama only** — run open-source models locally on your own hardware.
-- **LiteLLM + Ollama** — add a proxy layer to combine local models with cloud providers (OpenAI, Anthropic, Google…) under a single endpoint.
+- **LiteLLM + Ollama** — add a proxy layer to combine local models with cloud providers (OpenAI, Anthropic, Google...) under a single endpoint.
 
 The guides below cover Docker Compose configurations, reference `.env` files, and common operational commands:
 

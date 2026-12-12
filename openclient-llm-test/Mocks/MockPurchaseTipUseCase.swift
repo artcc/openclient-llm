@@ -9,20 +9,26 @@
 import Foundation
 @testable import openclient_llm
 
-// Safety: Only used within serialized @MainActor test methods.
-final class MockPurchaseTipUseCase: PurchaseTipUseCaseProtocol, @unchecked Sendable {
+@MainActor
+final class MockPurchaseTipUseCase: PurchaseTipUseCaseProtocol {
     // MARK: - Properties
 
     var productsResult: Result<[TipProduct], Error> = .success([])
-    var purchaseResult: Result<TipPurchaseResult, Error> = .success(.success)
-    var restoreResult: Result<Void, Error> = .success(())
+    var purchaseResult: Result<TipPurchaseResult, Error> = .success(.success(
+        SupporterStatus(requestDate: .now, activeProductID: nil, expirationDate: nil)
+    ))
+    var restoreResult: Result<SupporterStatus, Error> = .success(
+        SupporterStatus(requestDate: .now, activeProductID: nil, expirationDate: nil)
+    )
     var purchasedProductId: String?
+    var fetchCallCount = 0
     var restoreCallCount = 0
 
     // MARK: - PurchaseTipUseCaseProtocol
 
     func fetchProducts() async throws -> [TipProduct] {
-        try productsResult.get()
+        fetchCallCount += 1
+        return try productsResult.get()
     }
 
     func purchase(productId: String) async throws -> TipPurchaseResult {
@@ -30,8 +36,8 @@ final class MockPurchaseTipUseCase: PurchaseTipUseCaseProtocol, @unchecked Senda
         return try purchaseResult.get()
     }
 
-    func restorePurchases() async throws {
+    func restorePurchases() async throws -> SupporterStatus {
         restoreCallCount += 1
-        try restoreResult.get()
+        return try restoreResult.get()
     }
 }

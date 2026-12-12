@@ -24,48 +24,33 @@ final class TipJarViewModel {
     enum State: Equatable {
         case loading
         case loaded(LoadedState)
-        case error(String)
-
-        static func == (lhs: State, rhs: State) -> Bool {
-            switch (lhs, rhs) {
-            case (.loading, .loading):
-                return true
-            case (.loaded(let lhsState), .loaded(let rhsState)):
-                return lhsState == rhsState
-            case (.error(let lhsMsg), .error(let rhsMsg)):
-                return lhsMsg == rhsMsg
-            default:
-                return false
-            }
-        }
     }
 
     struct LoadedState: Equatable {
-        var products: [TipProduct]
-        var isPurchasing: Bool
-        var isRestoring: Bool
-        var showThankYou: Bool
-        var showRestoreConfirmation: Bool
+        let products: [TipProduct]
+        var isPurchasing = false
+        var isRestoring = false
+        var showThankYou = false
+        var showRestoreConfirmation = false
 
-        static func == (lhs: LoadedState, rhs: LoadedState) -> Bool {
-            lhs.products.map(\.id) == rhs.products.map(\.id)
-                && lhs.isPurchasing == rhs.isPurchasing
-                && lhs.isRestoring == rhs.isRestoring
-                && lhs.showThankYou == rhs.showThankYou
-                && lhs.showRestoreConfirmation == rhs.showRestoreConfirmation
-        }
+        var isProcessing: Bool { isPurchasing || isRestoring }
+        var hasTips: Bool { products.contains { $0.kind == .oneTimeTip } }
+        var hasSubscriptions: Bool { products.contains { $0.kind != .oneTimeTip } }
     }
 
     private(set) var state: State
-
+    let supporter: SupporterViewModel
+    @ObservationIgnored private(set) var operation: Task<Void, Never>?
     private let purchaseTipUseCase: PurchaseTipUseCaseProtocol
 
     // MARK: - Init
 
     init(
+        supporter: SupporterViewModel,
         purchaseTipUseCase: PurchaseTipUseCaseProtocol = PurchaseTipUseCase(),
         state: State = .loading
     ) {
+        self.supporter = supporter
         self.purchaseTipUseCase = purchaseTipUseCase
         self.state = state
     }
@@ -75,6 +60,7 @@ final class TipJarViewModel {
     func send(_ event: Event) {
         switch event {
         case .viewAppeared:
+            guard case .loading = state, operation == nil else { return }
             loadProducts()
         case .productTapped(let id):
             purchase(productId: id)
@@ -96,41 +82,43 @@ final class TipJarViewModel {
 
 private extension TipJarViewModel {
     func loadProducts() {
-        Task {
+        operation = Task {
             do {
                 let products = try await purchaseTipUseCase.fetchProducts()
-                state = .loaded(
-                    LoadedState(
-                        products: products,
-                        isPurchasing: false,
-                        isRestoring: false,
-                        showThankYou: false,
-                        showRestoreConfirmation: false
-                    )
-                )
+                state = .loaded(LoadedState(products: products))
             } catch {
-                LogManager.error("TipJarViewModel fetchProducts error: \(error)")
-                state = .error(String(localized: "Could not load tip options. Please try again later."))
+                LogManager.error("Tip Jar products could not be loaded")
+                // Management and restoration do not require a current offering.
+                state = .loaded(LoadedState(products: []))
             }
         }
     }
 
     func purchase(productId: String) {
-        guard case .loaded(var loadedState) = state else { return }
+        guard case .loaded(var loadedState) = state, !loadedState.isProcessing,
+              let product = loadedState.products.first(where: { $0.id == productId }),
+              product.kind == .oneTimeTip || supporter.state == .inactive else { return }
         loadedState.isPurchasing = true
         state = .loaded(loadedState)
 
-        Task {
+        operation = Task {
+            // A pending purchase can be approved between the tap and this task starting.
+            guard product.kind == .oneTimeTip || supporter.state == .inactive else {
+                loadedState.isPurchasing = false
+                state = .loaded(loadedState)
+                return
+            }
             do {
                 let result = try await purchaseTipUseCase.purchase(productId: productId)
                 guard case .loaded(var currentState) = state else { return }
                 currentState.isPurchasing = false
-                if result == .success {
+                if case .success(let status) = result {
+                    supporter.apply(status)
                     currentState.showThankYou = true
                 }
                 state = .loaded(currentState)
             } catch {
-                LogManager.error("TipJarViewModel purchase error: \(error)")
+                LogManager.error("Tip Jar purchase failed")
                 guard case .loaded(var currentState) = state else { return }
                 currentState.isPurchasing = false
                 state = .loaded(currentState)
@@ -139,19 +127,20 @@ private extension TipJarViewModel {
     }
 
     func restorePurchases() {
-        guard case .loaded(var loadedState) = state else { return }
+        guard case .loaded(var loadedState) = state, !loadedState.isProcessing else { return }
         loadedState.isRestoring = true
         state = .loaded(loadedState)
 
-        Task {
+        operation = Task {
             do {
-                try await purchaseTipUseCase.restorePurchases()
+                let status = try await purchaseTipUseCase.restorePurchases()
+                supporter.apply(status)
                 guard case .loaded(var currentState) = state else { return }
                 currentState.isRestoring = false
                 currentState.showRestoreConfirmation = true
                 state = .loaded(currentState)
             } catch {
-                LogManager.error("TipJarViewModel restorePurchases error: \(error)")
+                LogManager.error("Tip Jar restore failed")
                 guard case .loaded(var currentState) = state else { return }
                 currentState.isRestoring = false
                 state = .loaded(currentState)

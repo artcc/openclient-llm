@@ -50,6 +50,8 @@ final class LaunchViewModel {
     private let configureVoticeUseCase: ConfigureVoticeUseCaseProtocol
     private let attachmentMigrationUseCase: AttachmentMigrationUseCaseProtocol
     private let remoteConfigManager: RemoteConfigManagerProtocol
+    private let isMacOSDMG: Bool
+    private let isTipJarAvailable: Bool
     private let settingsManager: SettingsManagerProtocol
     private let currentVersion: String?
     private let localeIdentifier: String
@@ -64,6 +66,8 @@ final class LaunchViewModel {
         configureVoticeUseCase: ConfigureVoticeUseCaseProtocol = ConfigureVoticeUseCase(),
         attachmentMigrationUseCase: AttachmentMigrationUseCaseProtocol = AttachmentMigrationUseCase(),
         remoteConfigManager: RemoteConfigManagerProtocol = RemoteConfigManager.shared,
+        isMacOSDMG: Bool = Constants.App.isMacOSDMG,
+        isTipJarAvailable: Bool = RevenueCatManager.isConfigured,
         settingsManager: SettingsManagerProtocol = SettingsManager(),
         announcementSession: LaunchAnnouncementSession = .shared,
         currentVersion: String? = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
@@ -76,6 +80,8 @@ final class LaunchViewModel {
         self.configureVoticeUseCase = configureVoticeUseCase
         self.attachmentMigrationUseCase = attachmentMigrationUseCase
         self.remoteConfigManager = remoteConfigManager
+        self.isMacOSDMG = isMacOSDMG
+        self.isTipJarAvailable = isTipJarAvailable
         self.settingsManager = settingsManager
         self.announcementSession = announcementSession
         self.currentVersion = currentVersion
@@ -207,10 +213,11 @@ final class LaunchViewModel {
     }
 
     private func selectAnnouncement(from config: RemoteConfig?, allowsNews: Bool) {
-        guard announcementSession.presentation != .whatsNew else { return }
+        guard !isMacOSDMG, announcementSession.presentation != .whatsNew else { return }
         if allowsNews, announcementSession.canPresentNews, let currentVersion,
            let news = config?.resolvedWhatsNew(
-               installedVersion: currentVersion, platform: platform, localeIdentifier: localeIdentifier
+               installedVersion: currentVersion, platform: platform, localeIdentifier: localeIdentifier,
+               isTipJarAvailable: isTipJarAvailable
            ),
            settingsManager.freshInstallVersion != news.version,
            !settingsManager.seenWhatsNewIDs.contains(news.id) {
@@ -233,11 +240,16 @@ final class LaunchViewModel {
     func availableUpdate(from remoteConfig: RemoteConfig?) -> RemoteConfig.PlatformUpdate? {
         guard let remoteConfig, let currentVersion else { return nil }
 
-#if os(iOS)
-        let update = remoteConfig.appUpdate.ios
-#else
-        let update = remoteConfig.appUpdate.macos
-#endif
+        let update: RemoteConfig.PlatformUpdate
+        if isMacOSDMG {
+            guard let dmg = remoteConfig.appUpdate.macosDMG,
+                  dmg.latestVersion.wholeMatch(of: /[0-9]+(?:\.[0-9]+)*/) != nil,
+                  dmg.updateURL.scheme?.lowercased() == "https",
+                  RemoteConfig.isValidWebURL(dmg.updateURL) else { return nil }
+            update = dmg
+        } else {
+            update = platform == .ios ? remoteConfig.appUpdate.ios : remoteConfig.appUpdate.macos
+        }
 
         guard update.enabled else { return nil }
         guard currentVersion.compare(update.latestVersion, options: .numeric) == .orderedAscending else { return nil }
@@ -245,11 +257,13 @@ final class LaunchViewModel {
     }
 
     func availableBanner(from remoteConfig: RemoteConfig?) -> RemoteBanner? {
-        guard let banner = remoteConfig?.banner, banner.active else { return nil }
+        guard let remoteConfig, remoteConfig.banner.active else { return nil }
+        let banner = remoteConfig.banner
 
         guard banner.platforms.contains(platform) else { return nil }
         guard settingsManager.getDismissedRemoteBannerKey() != banner.dismissBannerKey else { return nil }
         guard let item = localizedBannerItem(from: banner.items) else { return nil }
+        if item.action == .tip && (!isTipJarAvailable || !remoteConfig.isTipJarEnabled) { return nil }
         return RemoteBanner(id: banner.dismissBannerKey, item: item)
     }
 

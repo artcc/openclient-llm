@@ -27,6 +27,7 @@ jobs:
       - name: Create Secrets.xcconfig
         run: |
           cat > Secrets.xcconfig << 'EOF'
+          REVENUECAT_API_KEY =
           VOTICE_API_KEY = 
           VOTICE_API_SECRET = 
           VOTICE_APP_ID = 
@@ -93,6 +94,7 @@ jobs:
       - name: Create Secrets.xcconfig
         run: |
           cat > Secrets.xcconfig << 'EOF'
+          REVENUECAT_API_KEY =
           VOTICE_API_KEY = 
           VOTICE_API_SECRET = 
           VOTICE_APP_ID = 

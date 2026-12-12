@@ -13,6 +13,16 @@ import XCTest
 
 @MainActor
 extension SettingsViewModelTests {
+    func test_send_tipJarUnavailableLocally_remoteConfigCannotEnableIt() {
+        mockRemoteConfigManager.currentConfig = .stub(isTipJarEnabled: true)
+        sut = makeSettingsViewModel(isTipJarAvailable: false)
+
+        sut.send(.viewAppeared)
+
+        guard case .loaded(let loadedState) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertFalse(loadedState.isTipJarEnabled)
+    }
+
     func test_send_viewAppeared_tipJarDisabled_setsTipJarDisabled() {
         // Given
         mockRemoteConfigManager.currentConfig = .stub(isTipJarEnabled: false)

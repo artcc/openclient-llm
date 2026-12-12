@@ -7,15 +7,12 @@
 //
 
 import AppKit
-import StoreKit
 
 // MARK: - Delegate
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Properties
-
-    private var transactionObserverTask: Task<Void, Never>?
 
     private let menuBarManager = MenuBarManager()
     private let conversationCloudObserver = ConversationCloudObserver.shared
@@ -24,15 +21,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         menuBarManager.setUp()
-
-        transactionObserverTask = Task {
-            for await result in Transaction.updates {
-                if case .verified(let transaction) = result {
-                    await transaction.finish()
-                }
-            }
-        }
-
         conversationCloudObserver.start()
     }
 

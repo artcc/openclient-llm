@@ -6,14 +6,11 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
-import StoreKit
 import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, UIApplicationDelegate {
     // MARK: - Properties
-
-    private var transactionObserverTask: Task<Void, Never>?
 
     private let conversationCloudObserver = ConversationCloudObserver.shared
 
@@ -43,14 +40,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                 icon: UIApplicationShortcutIcon(type: .search)
             )
         ]
-
-        transactionObserverTask = Task {
-            for await result in Transaction.updates {
-                if case .verified(let transaction) = result {
-                    await transaction.finish()
-                }
-            }
-        }
 
         conversationCloudObserver.start()
 

@@ -26,9 +26,9 @@
   <div class="container legal">
     <div class="legal-content">
       <h2>Sammanfattning</h2>
-      <p>OpenClient skickar inte analyser, telemetri eller kraschrapporter till utvecklaren. Appen körs huvudsakligen på
-        din enhet. Data lämnar den endast för konfigurerade och bakomliggande leverantörer, Apple Speech där det är
-        aktuellt, användning av Votice, iCloud eller frivilliga köp som Apple behandlar via StoreKit.</p>
+      <p>OpenClient körs främst på din enhet. Beroende på konfigurationen kan appen kontakta din server och dess
+        leverantörer, Apple Speech, iCloud, Votice och RevenueCat. Om RevenueCat är konfigurerat kontaktar appen
+        tjänsten vid start även om du inte köper något.</p>
 
       <h2>Utvecklartjänster</h2>
       <p>OpenClient använder ingen utvecklarbackend för konversationer, analyser, telemetri, användningsspårning eller
@@ -82,14 +82,32 @@
         förfrågan. Utvecklaren tar inte emot det på annat sätt.</p>
 
       <h2>Tredjepartsberoenden och analyser</h2>
-      <p>Appen innehåller <strong>VoticeSDK</strong> och <strong>ConfettiSwiftUI</strong> som körtidsberoenden. Den
-        integrerar inga annonsnätverk, spårningsramverk eller analys-SDK:er. <strong>SwiftLint</strong> används som ett
-        kodanalysverktyg under bygget och ingår inte i den distribuerade appen.</p>
+      <p>OpenClient innehåller VoticeSDK, ConfettiSwiftUI och RevenueCat. Utvecklaren kan se köphistorik och
+        köpstatistik i RevenueCat. OpenClient analyserar inte dina konversationer för statistik och spårar dig
+        inte i reklamsyfte. SwiftLint används bara när appen byggs.</p>
       <p>VoticeSDK tillhandahåller den valfria feedbacktavlan. Feedback kan skickas anonymt utan konto eller obligatoriskt
         namn. Vid konfigurering, öppning eller användning kan ett slumpmässigt beständigt enhets-ID och tekniska data som
         plattform, språk och appversion/build skickas för att hantera förslag, kommentarer och röster samt förhindra
         dubbletter. ID:t innehåller inte direkt namn, e-post, API-uppgifter eller konversationer. Valfri text, bilder och
         smeknamn skickas bara om du lämnar dem. Feedback och kommentarer kan visas för andra användare.</p>
+
+      <h2>Köp och prenumerationer via RevenueCat</h2>
+      <p>Apple hanterar betalningar i App Store. Varken OpenClient eller RevenueCat får dina kortuppgifter.
+        RevenueCat, Inc. behandlar ett pseudonymt ID som skapas av dess SDK och tekniska uppgifter som
+        IP-adress, plattform, version och regioninställningar för utvecklarens räkning. Vid köp, återställning
+        eller synkronisering av tidigare köp efter en uppdatering kan även kvitton, transaktions- och
+        produkt-ID:n, priser, valuta, datum och prenumerationsstatus behandlas.</p>
+      <p>OpenClient stänger av automatisk insamling av enhetsidentifierare i RevenueCat. Appen skickar inte ditt
+        namn, din e-postadress, dina konversationer, bilagor, profil, minne, API-nycklar eller
+        serverinställningar till RevenueCat.</p>
+      <p>När GDPR gäller är fullgörandet av avtalet den rättsliga grunden för att verifiera köp samt hantera och
+        återställa prenumerationer. Kontroller vid start och köpstatistik bygger på utvecklarens berättigade
+        intresse av att erbjuda sätt att ge stöd, förebygga bedrägerier och analysera bidrag. Uppgifter som
+        måste sparas enligt lag bevaras för att uppfylla rättsliga skyldigheter.</p>
+      <p>Uppgifterna sparas så länge det behövs för att hantera och återställa köp, lösa tvister och följa
+        lagstadgade lagringstider. De raderas inte när du tar bort appen. RevenueCat behandlar uppgifter i USA.
+        I företagets <a href="https://www.revenuecat.com/dpa/">personuppgiftsbiträdesavtal</a> ingår EU:s standardavtalsklausuler när de krävs. Se
+        även företagets <a href="https://www.revenuecat.com/privacy/">integritetspolicy</a>.</p>
 
       <h2>Öppen källkod och granskningsbar</h2>
       <p>OpenClient är helt öppen källkod under GNU Affero General Public License v3.0. Du kan inspektera, granska och
@@ -105,11 +123,14 @@
       <p>Om denna policy uppdateras publiceras ändringarna på den här sidan med ett uppdaterat revisionsdatum.</p>
 
       <h2>Kontakt</h2>
-      <p>Om du har frågor om denna policy kan du öppna ett ärende i <a
-          href="https://github.com/ArtCC/openclient-llm/issues">GitHub-repositoriet</a>.</p>
+      <p>Arturo Carretero Calvo är personuppgiftsansvarig. Du kan i tillämpliga fall begära tillgång, rättelse,
+        radering, begränsning av behandlingen eller dataportabilitet och invända mot behandlingen. Du kan lämna
+        klagomål till behörig dataskyddsmyndighet.</p>
+      <p>För privata frågor eller för att utöva dina rättigheter, skriv till <a href="mailto:contacto@arturocarreterocalvo.com">contacto@arturocarreterocalvo.com</a>. För allmänna frågor kan du
+        använda <a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a>. Publicera inte kvitton, identifierare eller personuppgifter där.</p>
     </div>
 
-    <p class="legal-updated">Senast uppdaterad: 15 juli 2026</p>
+    <p class="legal-updated">Senast uppdaterad: 12 december 2026</p>
   </div>
 </body>
 

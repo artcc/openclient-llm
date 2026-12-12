@@ -32,6 +32,7 @@ final class LaunchRemoteBannerTests: XCTestCase {
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: MockAttachmentMigrationUseCase(),
             remoteConfigManager: mockRemoteConfigManager,
+            isTipJarAvailable: false,
             settingsManager: mockSettingsManager,
             announcementSession: LaunchAnnouncementSession(),
             currentVersion: "1.0.0",
@@ -49,6 +50,12 @@ final class LaunchRemoteBannerTests: XCTestCase {
     }
 
     // MARK: - Tests
+
+    func test_availableBanner_tipJarUnavailable_hidesTipBanner() {
+        let banner = makeBanner(items: ["en": makeItem(title: "Support", action: .tip)])
+
+        XCTAssertNil(sut.availableBanner(from: .stub(banner: banner)))
+    }
 
     func test_send_viewAppeared_activeBanner_usesCurrentLanguage() async {
         // Given
@@ -134,12 +141,12 @@ private extension LaunchRemoteBannerTests {
         )
     }
 
-    func makeItem(title: String) -> RemoteConfig.Item {
+    func makeItem(title: String, action: RemoteConfig.Action = .close) -> RemoteConfig.Item {
         RemoteConfig.Item(
             title: title,
             subtitle: "Subtitle",
             cta: "Close",
-            action: .close,
+            action: action,
             url: "",
             emoji: ""
         )

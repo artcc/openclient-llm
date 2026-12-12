@@ -45,6 +45,8 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 ## Accessibility And Localization
 
 - Localize every user-facing source string in English according to the repository localization rules.
+- Write ellipses as three ASCII periods (`...`), never as `…` (U+2026), in app-authored UI strings, including
+  localization keys and translations in `Localizable.xcstrings`. Keep Swift literals and catalog keys identical.
 - Use localized SwiftUI literals, `String(localized:)`, or `LocalizedStringResource` according to the receiving API. Keep
   user, model, server, tag, and filename data verbatim. Permission prompts are maintained in localized
   `InfoPlist.strings`; do not edit `Localizable.xcstrings` manually.
@@ -55,6 +57,9 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 
 ## Launch Announcements
 
+- In `MACOS_DMG` builds, show only update prompts from `app_update.macos_dmg`, never a banner or What's New.
+  Global maintenance still takes priority over updates. Omit automatic App Store review requests and the
+  Settings rating action in this distribution.
 - Keep the banner in its existing Home inset with independent close and action targets. Reflow the text action below
   the copy when it cannot fit beside it; support Dynamic Type and narrow windows.
 - What's New is a nonmodal floating card over the Home history for selected installed releases, not a first-install or
@@ -73,6 +78,14 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 ## Settings Support
 
 - Show the Votice “Suggest Features” row unless `settings_section.feedback_option` is `false`.
+- Offer the Tip Jar only when RevenueCat is configured and `settings_section.tip_option` is not `false`.
+  Apply this to Settings, requested presentations, banners, and What's New actions. Keep release notes visible
+  when their tip action is unavailable.
+- Keep the coffee row for non-subscribers. For active supporters, show a thank-you row with a text badge,
+  accent styling for monthly support and a warm gold gradient with sparkles for annual support. Allow the
+  badge to wrap below the title. Subscription checks must not block the rest of Settings.
+- In the Tip Jar, replace subscription offers for active supporters with their current plan and optional
+  one-time tips. Keep subscription management and restoration available even when the catalog fails to load.
 
 ## Model Parameter Editor
 

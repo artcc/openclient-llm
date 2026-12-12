@@ -1,12 +1,8 @@
 Hi there! We've got some great new features for you in this update.
 
-• Choose a default Realtime model in Models, independently of your chat, speech, and transcription models.
-• Each audio section now explains its selection, and Image Generation appears before Vision.
-• Once a long reply is complete, you can listen to its first sentences while the next ones are prepared. Words are never split between clips.
-• You can see when audio is being prepared or played and stop it at either point. Choosing another message or leaving the chat cancels the previous reading.
-• Playback errors and interruptions now return the message to Listen. On iPhone and iPad, listening no longer interrupts an active microphone recording.
-• Custom voice IDs ignore surrounding spaces. A blank entry keeps your current voice, and resetting app data clears all saved voice choices.
-• The speech recognition permission prompt now explains that Apple may process dictated audio on its servers.
+• OpenClient now uses RevenueCat for voluntary support. In Settings, check that you can see one-time tips and monthly and annual subscriptions with prices in your currency.
+• The app checks for existing support subscriptions after you update. You can also use Restore Purchases from the subscriptions screen.
+• If you subscribe, check that Settings shows your plan and that you can manage your subscription or leave a one-time tip.
 • We’ve also fixed bugs and refined a few details to make the app more reliable in everyday use.
 
 Thanks for your continued support and for helping us build the best possible LLM client together.

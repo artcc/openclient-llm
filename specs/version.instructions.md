@@ -38,8 +38,8 @@ For every numbered release, locate and synchronize the chosen marketing version 
 2. Every existing `TestFlight/*.txt` file, following the TestFlight rules below.
 3. `MARKETING_VERSION` in every shipping app and extension target, for Debug and Release configurations.
 4. Both the badge URL and alt text of the version badge in `README.md`.
-5. The iOS and macOS `latest_version` values in existing local `config.json` and `config-dev.json` files, even when update
-   notifications are disabled.
+5. The `app_update.ios`, `app_update.macos`, and `app_update.macos_dmg` `latest_version` values in existing local
+   `config.json` and `config-dev.json` files, even when update notifications are disabled.
 
 Do not rely only on a blind repository-wide replacement. Search for the previous active version and classify each match so
 historical releases and unrelated version numbers remain unchanged.
@@ -74,6 +74,17 @@ Explicitly ask before enabling `force_update` and identify whether it applies to
 ask before any destructive banner change: disabling, replacing, removing content, or changing `dismiss_banner_key`. Keep
 all other flags and banner fields unchanged unless the user requests them. Never replace version text inside banner copy
 mechanically.
+
+### macOS distribution
+
+The GitHub DMG workflow defines `MACOS_DMG` when archiving the macOS app. Use `app_update.macos` for the Mac App
+Store and the optional `app_update.macos_dmg` for direct downloads. Both use `enabled`, `force_update`,
+`latest_version`, and `update_url`. Point the DMG at `https://github.com/ArtCC/openclient-llm/releases` and
+announce a version only once its DMG is available. Missing or malformed DMG data or a non-HTTPS destination
+disables the DMG prompt without falling back to the Mac App Store.
+
+Keep schema version 1 and the existing `ios` and `macos` announcement platforms. Never add `macos_dmg` to
+`platforms`: older clients reject unknown values. DMG builds skip both announcements locally.
 
 ### New banner questions
 

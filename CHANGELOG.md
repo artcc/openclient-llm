@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
+## [1.7.70-build-151] - 2026-12-12
+
+### Changed
+
+- The Tip Jar now uses RevenueCat for one-time tips, monthly and annual support subscriptions, and purchase restoration in App Store builds for iOS, iPadOS, and macOS.
+- Settings thanks monthly and annual supporters and the Tip Jar shows their active plan instead of offering another subscription.
+- Existing installations automatically check for previous support subscriptions after upgrading.
+- Builds without a RevenueCat public SDK key hide the Tip Jar in Settings, banners, and What’s New.
+- The macOS DMG now directs update prompts to GitHub Releases and skips banners, What’s New cards, and App Store review requests.
+
 ## [1.7.65-build-149] - 2026-12-09
 
 ### Added
@@ -616,7 +626,7 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guideli
   - `URLSchemeManager` — `@Observable @MainActor` singleton holding the pending deep-link action until `HomeViewModel` can process it
   - `URLSchemeAction` — `Equatable & Sendable` enum with `.chat(text:url:)` and `.conversation(id:)` cases
 - **Help screen** — new **Help** entry in Settings (Support section) presenting a `HelpView` sheet with three sections: Share Extension usage, URL Scheme with copiable example URLs, and Apple Shortcuts integration guide
-- **Share Extension (iOS/iPadOS)** — system Share Extension (`openclient-llm-ShareExtension`) that receives text, URLs, images, and PDFs shared from any app (Safari, Telegram, Photos, Files…); creates a new conversation with the shared content already attached and opens the app directly via the `openclient://share` URL scheme
+- **Share Extension (iOS/iPadOS)** — system Share Extension (`openclient-llm-ShareExtension`) that receives text, URLs, images, and PDFs shared from any app (Safari, Telegram, Photos, Files...); creates a new conversation with the shared content already attached and opens the app directly via the `openclient://share` URL scheme
 
 ## [1.2.0-build-31] - 2026-04-18
 
@@ -796,7 +806,7 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guideli
 - `ChatMessage.webSearchResults` field stores the search results associated with an assistant reply
 - `ChatViewModel` extended with `isWebSearchEnabled` / `isSearchingWeb` state, `.webSearchToggled` event, and graceful fallback when search fails
 - `ChatViewModel+WebSearch` extension with `toggleWebSearch()` and `buildWebSearchContext(results:)` (top-5 Markdown citations)
-- `ChatInputBarView` globe button with active tint, "Searching the web…" `ProgressView` indicator above the input bar while the request is in flight
+- `ChatInputBarView` globe button with active tint, "Searching the web..." `ProgressView` indicator above the input bar while the request is in flight
 - `MessageBubbleView` shows a collapsible `DisclosureGroup` of sources (title + snippet + date) after the assistant reply when results are present
 - Settings screen **Web Search** section: tool name field and max results stepper (1–20, default 10)
 - `SettingsManager` extended with `webSearchToolName` / `webSearchMaxResults` keys

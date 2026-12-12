@@ -84,7 +84,7 @@ final class SettingsViewModel {
         var isPrivacyScreenEnabled: Bool = true
         var synchronizationResult: AppSynchronizationResult?
         var resetErrorMessage: String?
-        var isTipJarEnabled: Bool = true
+        var isTipJarEnabled: Bool = false
         var isFeedbackOptionVisible: Bool = true
         var availableMCPTools: [MCPToolInfo] = []
         var availableMCPServers: [MCPServerInfo] = []
@@ -110,6 +110,7 @@ final class SettingsViewModel {
     }
 
     var state: State
+    let supporter = SupporterViewModel()
 
     var cloudSyncStatus: CloudSyncStatus {
         cloudSyncRuntimeStore.status
@@ -136,6 +137,7 @@ final class SettingsViewModel {
     let notificationPermissionUseCase: NotificationPermissionUseCaseProtocol
     let appIconManager: AppIconManagerProtocol
     private let remoteConfigManager: RemoteConfigManagerProtocol
+    private let isTipJarAvailable: Bool
     var synchronizationTask: Task<Void, Never>?
     var cloudEnableTask: Task<Void, Never>?
     var cloudSyncGeneration = 0
@@ -167,7 +169,8 @@ final class SettingsViewModel {
         checkNotificationPermissionUseCase: NotificationStatusCheckProtocol = CheckNotificationPermissionUseCase(),
         notificationPermissionUseCase: NotificationPermissionUseCaseProtocol = NotificationPermissionUseCase(),
         appIconManager: AppIconManagerProtocol = AppIconManager(),
-        remoteConfigManager: RemoteConfigManagerProtocol = RemoteConfigManager.shared
+        remoteConfigManager: RemoteConfigManagerProtocol = RemoteConfigManager.shared,
+        isTipJarAvailable: Bool = RevenueCatManager.isConfigured
     ) {
         self.state = state
         self.saveServerConfigurationUseCase = saveServerConfigurationUseCase
@@ -188,6 +191,7 @@ final class SettingsViewModel {
         self.notificationPermissionUseCase = notificationPermissionUseCase
         self.appIconManager = appIconManager
         self.remoteConfigManager = remoteConfigManager
+        self.isTipJarAvailable = isTipJarAvailable
         observeMCPToolSettingsChanges()
     }
 
@@ -222,7 +226,7 @@ extension SettingsViewModel {
             webSearchMaxResults: settingsManager.getWebSearchMaxResults(),
             availableSearchTools: settingsManager.getAvailableSearchTools(),
             isPrivacyScreenEnabled: settingsManager.getIsPrivacyScreenEnabled(),
-            isTipJarEnabled: remoteConfigManager.currentConfig?.isTipJarEnabled ?? true,
+            isTipJarEnabled: isTipJarAvailable && (remoteConfigManager.currentConfig?.isTipJarEnabled ?? true),
             isFeedbackOptionVisible: remoteConfigManager.currentConfig?.isFeedbackOptionVisible ?? true,
             enabledMCPToolIds: Set(settingsManager.getEnabledMCPToolIds()),
             selectedAppIcon: appIconManager.selectedIcon,
