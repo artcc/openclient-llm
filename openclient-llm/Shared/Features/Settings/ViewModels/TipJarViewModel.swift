@@ -32,6 +32,7 @@ final class TipJarViewModel {
         var isRestoring = false
         var showThankYou = false
         var showRestoreConfirmation = false
+        var restoreFailed = false
 
         var isProcessing: Bool { isPurchasing || isRestoring }
         var hasTips: Bool { products.contains { $0.kind == .oneTimeTip } }
@@ -129,6 +130,7 @@ private extension TipJarViewModel {
     func restorePurchases() {
         guard case .loaded(var loadedState) = state, !loadedState.isProcessing else { return }
         loadedState.isRestoring = true
+        loadedState.restoreFailed = false
         state = .loaded(loadedState)
 
         operation = Task {
@@ -137,12 +139,15 @@ private extension TipJarViewModel {
                 supporter.apply(status)
                 guard case .loaded(var currentState) = state else { return }
                 currentState.isRestoring = false
-                currentState.showRestoreConfirmation = true
+                // On-device entitlements can be valid even when RevenueCat could not sync the receipt.
+                currentState.showRestoreConfirmation = !status.isOffline
+                currentState.restoreFailed = status.isOffline
                 state = .loaded(currentState)
             } catch {
                 LogManager.error("Tip Jar restore failed")
                 guard case .loaded(var currentState) = state else { return }
                 currentState.isRestoring = false
+                currentState.restoreFailed = true
                 state = .loaded(currentState)
             }
         }

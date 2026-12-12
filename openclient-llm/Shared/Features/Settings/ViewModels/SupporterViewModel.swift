@@ -21,6 +21,8 @@ final class SupporterViewModel {
     }
 
     private var status: SupporterStatus?
+    private var lastServerRequestDate: Date?
+    private var lastOfflineRequestDate: Date?
     private(set) var state: State = .checking
     private let fetch: @MainActor (Bool) async throws -> SupporterStatus
 
@@ -83,11 +85,17 @@ final class SupporterViewModel {
     }
 
     func apply(_ update: SupporterStatus) {
-        // Offline dates use the device clock, not the server clock.
+        // Keep both clocks across transitions between server and on-device snapshots.
         if update.isOffline, status?.isOffline == false, status?.plan(at: .now) != nil { return }
-        if let status, status.isOffline == update.isOffline, update.requestDate < status.requestDate {
+        let lastRequestDate = update.isOffline ? lastOfflineRequestDate : lastServerRequestDate
+        if let lastRequestDate, update.requestDate < lastRequestDate {
             if state == .checking { state = .unavailable }
             return
+        }
+        if update.isOffline {
+            lastOfflineRequestDate = update.requestDate
+        } else {
+            lastServerRequestDate = update.requestDate
         }
         status = update
         if let plan = update.plan(at: .now) {

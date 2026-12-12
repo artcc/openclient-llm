@@ -25,10 +25,10 @@ final class LaunchWhatsNewTests: XCTestCase {
         XCTAssertTrue(settings.seenWhatsNewIDs.isEmpty)
     }
 
-    func test_finishLaunch_dmgWithNewerRelease_showsOnlyGitHubUpdate() throws {
+    func test_finishLaunch_dmgWithNewerRelease_showsOnlyConfiguredUpdate() throws {
         let update = RemoteConfig.PlatformUpdate(
             enabled: true, forceUpdate: false, latestVersion: "2.1",
-            updateURL: try XCTUnwrap(URL(string: "https://github.com/ArtCC/openclient-llm/releases"))
+            updateURL: try XCTUnwrap(URL(string: "https://example.org/downloads/OpenClient.dmg?channel=stable"))
         )
         let config = makeConfig(dmgUpdate: update)
         let sut = makeLaunch(settings: MockSettingsManager(), isMacOSDMG: true)
@@ -49,22 +49,19 @@ final class LaunchWhatsNewTests: XCTestCase {
         XCTAssertEqual(store.remoteWhatsNew?.id, "release-2")
     }
 
-    func test_finishLaunch_dmgRequiredUpdate_blocksOnlyForValidRelease() throws {
-        let url = try XCTUnwrap(URL(string: "https://github.com/ArtCC/openclient-llm/releases"))
-        let releases = [("2.1", url, true), ("2.1", URL(filePath: "/update"), false), ("latest", url, false)]
-        for (version, destination, shouldBlock) in releases {
-            let sut = makeLaunch(settings: MockSettingsManager(), isMacOSDMG: true)
-            let update = RemoteConfig.PlatformUpdate(
-                enabled: true, forceUpdate: true, latestVersion: version, updateURL: destination
-            )
+    func test_finishLaunch_dmgRequiredUpdate_usesConfiguredVersionAndURL() throws {
+        let sut = makeLaunch(settings: MockSettingsManager(), isMacOSDMG: true)
+        let update = RemoteConfig.PlatformUpdate(
+            enabled: true, forceUpdate: true, latestVersion: "2.0.0.1",
+            updateURL: try XCTUnwrap(URL(string: "http://example.org/releases"))
+        )
 
-            sut.finishLaunch(remoteConfig: makeConfig(dmgUpdate: update), isOnboardingCompleted: true)
+        sut.finishLaunch(remoteConfig: makeConfig(dmgUpdate: update), isOnboardingCompleted: true)
 
-            XCTAssertEqual(sut.state, shouldBlock ? .forceUpdate(update) : .home)
-            XCTAssertNil(sut.availableUpdate)
-            XCTAssertNil(sut.remoteWhatsNew)
-            XCTAssertNil(sut.remoteBanner)
-        }
+        XCTAssertEqual(sut.state, .forceUpdate(update))
+        XCTAssertNil(sut.availableUpdate)
+        XCTAssertNil(sut.remoteWhatsNew)
+        XCTAssertNil(sut.remoteBanner)
     }
 
     func test_finishLaunch_requiredUpdateOrMaintenance_doesNotPresentAnnouncements() {

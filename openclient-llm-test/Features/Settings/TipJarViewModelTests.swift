@@ -206,6 +206,34 @@ final class TipJarViewModelTests: XCTestCase {
 
     // MARK: - Tests — restorePurchasesTapped
 
+    func test_send_restoreVerifiedOnlyOnDevice_keepsPlanWithoutConfirmingSyncUntilRetry() async {
+        var status = SupporterStatus(
+            requestDate: .now, activeProductID: "com.artcc.openclient.support.monthly",
+            expirationDate: .distantFuture, isOffline: true
+        )
+        mockUseCase.restoreResult = .success(status)
+        sut.send(.viewAppeared)
+        await sut.operation?.value
+
+        sut.send(.restorePurchasesTapped)
+        await sut.operation?.value
+
+        guard case .loaded(let offline) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertEqual(sut.supporter.plan, .monthly)
+        XCTAssertFalse(offline.isProcessing)
+        XCTAssertFalse(offline.showRestoreConfirmation)
+        XCTAssertTrue(offline.restoreFailed)
+
+        status.isOffline = false
+        mockUseCase.restoreResult = .success(status)
+        sut.send(.restorePurchasesTapped)
+        await sut.operation?.value
+
+        guard case .loaded(let online) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertFalse(online.restoreFailed)
+        XCTAssertTrue(online.showRestoreConfirmation)
+    }
+
     func test_send_restorePurchasesTapped_onSuccess_showsConfirmation() async {
         // Given
         mockUseCase.productsResult = .success(makeSubscriptionProducts())
@@ -253,6 +281,7 @@ final class TipJarViewModelTests: XCTestCase {
         }
         XCTAssertFalse(loadedState.isRestoring)
         XCTAssertFalse(loadedState.showRestoreConfirmation)
+        XCTAssertTrue(loadedState.restoreFailed)
     }
 
     func test_send_restoreConfirmationDismissed_hidesConfirmation() async {

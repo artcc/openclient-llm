@@ -119,6 +119,24 @@ final class SupporterViewModelTests: XCTestCase {
         XCTAssertEqual(sut.plan, .monthly)
     }
 
+    func test_apply_staleServerResponseAfterOfflineRestore_keepsPlanUntilNewerServerResponse() {
+        let sut = SupporterViewModel()
+        let now = Date()
+        sut.apply(SupporterStatus(requestDate: now, activeProductID: nil, expirationDate: nil))
+        sut.apply(SupporterStatus(
+            requestDate: .distantFuture,
+            activeProductID: "com.artcc.openclient.support.monthly",
+            expirationDate: .distantFuture,
+            isOffline: true
+        ))
+
+        sut.apply(SupporterStatus(requestDate: .distantPast, activeProductID: nil, expirationDate: nil))
+        XCTAssertEqual(sut.plan, .monthly)
+
+        sut.apply(SupporterStatus(requestDate: now.addingTimeInterval(1), activeProductID: nil, expirationDate: nil))
+        XCTAssertEqual(sut.state, .inactive)
+    }
+
     func test_apply_emptyHistoryBeforeMigration_doesNotOfferSubscriptionUntilVerified() {
         let sut = SupporterViewModel()
         sut.apply(SupporterStatus(

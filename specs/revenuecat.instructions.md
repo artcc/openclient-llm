@@ -58,5 +58,7 @@ applyTo: "**/{RevenueCatManager*,TipJar*,SupporterViewModel*,SettingsView+TipJar
   An empty history after a failed migration is not proof of inactivity. A successful online restoration
   also completes migration.
 - Use `restorePurchases()` only for an explicit user request. Consumed tips are not restorable subscriptions.
+- An on-device-only restoration may identify an active plan, but must not confirm receipt synchronization.
+  Keep restoration available for retry after a failed sync.
 - Keep unit tests independent of live credentials, stores, and customer data. Verify real purchase flows separately
   in an authorized sandbox session.

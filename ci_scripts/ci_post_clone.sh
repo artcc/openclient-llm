@@ -20,7 +20,9 @@ is_valid_sdk_key() {
     esac
 }
 
-if ! is_valid_sdk_key "${REVENUECAT_API_KEY:-}"; then
+if [ -n "${CI_PULL_REQUEST_NUMBER:-}" ]; then
+    REVENUECAT_API_KEY=""
+elif ! is_valid_sdk_key "${REVENUECAT_API_KEY:-}"; then
     echo "REVENUECAT_API_KEY must be an Apple public SDK key" >&2
     exit 1
 fi

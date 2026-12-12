@@ -182,13 +182,13 @@ private extension TipJarView {
                 Divider()
                 tipsSection(state)
             }
-        case .checking:
-            ProgressView()
-                .accessibilityLabel(String(localized: "Loading support options..."))
-            subscriptionLinks(state)
-        case .unavailable:
-            Text("Could not verify your subscription.")
-                .foregroundStyle(.secondary)
+        case .checking, .unavailable:
+            if viewModel.supporter.state == .checking {
+                ProgressView()
+                    .accessibilityLabel(String(localized: "Loading support options..."))
+            } else {
+                Text("Could not verify your subscription.").foregroundStyle(.secondary)
+            }
             subscriptionLinks(state)
             if state.hasTips { tipsSection(state) }
         case .inactive:
@@ -403,6 +403,7 @@ private extension TipJarView {
             Button(String(localized: "Restore Purchases")) {
                 viewModel.send(.restorePurchasesTapped)
             }
+            if loadedState.restoreFailed { Text("Synchronization failed").foregroundStyle(.secondary) }
 
             HStack(spacing: 16) {
                 if LegalPage.termsOfUse.url != nil {
