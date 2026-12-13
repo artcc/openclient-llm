@@ -122,6 +122,18 @@ extension ChatViewModel {
         loadedState.isPreparingAttachment = false
         state = .loaded(loadedState)
     }
+
+    func appendSkillGeneratedFiles(
+        _ files: [SkillGeneratedFile],
+        at index: Int,
+        in state: inout LoadedState
+    ) {
+        for file in files {
+            if let attachment = skillGeneratedFileAttachment(file, state: state) {
+                state.messages[index].attachments.append(attachment)
+            }
+        }
+    }
 }
 
 // MARK: - Private

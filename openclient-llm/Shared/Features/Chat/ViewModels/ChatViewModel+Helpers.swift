@@ -462,6 +462,24 @@ extension ChatViewModel {
         )
     }
 
+    func skillGeneratedFileAttachment(
+        _ file: SkillGeneratedFile,
+        state _: LoadedState
+    ) -> ChatMessage.Attachment? {
+        guard let data = file.data, !data.isEmpty else { return nil }
+        let mimeType = file.mimeType
+            ?? (try? GeneratedImageDecoder.decode(data: data).mimeType)
+            ?? "application/octet-stream"
+        let type: ChatMessage.AttachmentType = mimeType.hasPrefix("image/") ? .image : .pdf
+        return ChatMessage.Attachment(
+            type: type,
+            fileName: file.name.isEmpty ? String(localized: "Generated File") : file.name,
+            mimeType: mimeType,
+            fileRelativePath: "",
+            transientData: data
+        )
+    }
+
     func scheduleErrorDismiss() {
         errorDismissTask?.cancel()
         errorDismissTask = Task {

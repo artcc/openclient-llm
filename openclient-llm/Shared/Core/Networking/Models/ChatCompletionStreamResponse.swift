@@ -12,6 +12,22 @@ nonisolated struct ChatCompletionStreamResponse: Decodable, Sendable {
     let id: String
     let choices: [Choice]
     let usage: Usage?
+    /// Files produced by the LiteLLM skills sandbox (`_litellm_generated_files`), when present.
+    let litellmGeneratedFiles: [SkillGeneratedFile]?
+
+    init(id: String, choices: [Choice], usage: Usage?, litellmGeneratedFiles: [SkillGeneratedFile]? = nil) {
+        self.id = id
+        self.choices = choices
+        self.usage = usage
+        self.litellmGeneratedFiles = litellmGeneratedFiles
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case choices
+        case usage
+        case litellmGeneratedFiles = "_litellmGeneratedFiles"
+    }
 
     struct Choice: Decodable, Sendable {
         let index: Int?

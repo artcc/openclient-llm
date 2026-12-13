@@ -27,6 +27,7 @@ final class SettingsViewModelTests: XCTestCase {
     var cloudSyncRuntimeStore: CloudSyncRuntimeStore!
     var mockCloudAccountAssociation: MockCloudAccountAssociation!
     var mockFetchMCPTools: MockFetchMCPToolsUseCase!
+    var mockFetchSkills: MockFetchSkillsUseCase!
     var mockRemoteConfigManager: MockRemoteConfigManager!
     var mockAppIconManager: MockAppIconManager!
 
@@ -48,6 +49,7 @@ final class SettingsViewModelTests: XCTestCase {
         cloudSyncRuntimeStore = CloudSyncRuntimeStore()
         mockCloudAccountAssociation = MockCloudAccountAssociation()
         mockFetchMCPTools = MockFetchMCPToolsUseCase()
+        mockFetchSkills = MockFetchSkillsUseCase()
         mockRemoteConfigManager = MockRemoteConfigManager()
         mockAppIconManager = MockAppIconManager()
         sut = makeSettingsViewModel(isTipJarAvailable: true)
@@ -60,6 +62,7 @@ final class SettingsViewModelTests: XCTestCase {
             checkLiteLLMHealthUseCase: mockCheckLiteLLMHealth,
             fetchSearchToolsUseCase: mockFetchSearchTools,
             fetchMCPToolsUseCase: mockFetchMCPTools,
+            fetchSkillsUseCase: mockFetchSkills,
             settingsManager: mockSettingsManager,
             cloudSyncManager: mockCloudSyncManager,
             synchronizeAppDataUseCase: mockSynchronizeAppData,
@@ -89,6 +92,7 @@ final class SettingsViewModelTests: XCTestCase {
         cloudSyncRuntimeStore = nil
         mockCloudAccountAssociation = nil
         mockFetchMCPTools = nil
+        mockFetchSkills = nil
         mockRemoteConfigManager = nil
         mockAppIconManager = nil
 

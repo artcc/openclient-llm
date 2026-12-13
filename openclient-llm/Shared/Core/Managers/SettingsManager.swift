@@ -13,7 +13,7 @@ import Foundation
 final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     // MARK: - Properties
 
-    private enum Keys {
+    enum Keys {
         static let isOnboardingCompleted = "isOnboardingCompleted"
         static let selectedModelId = "selectedModelId"
         static let isCloudSyncEnabled = "isCloudSyncEnabled"
@@ -34,6 +34,7 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         static let hasEnoughConversationsForMemoryTip = "hasEnoughConversationsForMemoryTip"
         static let builtInToolEnabledPrefix = "builtInToolEnabled."
         static let enabledMCPToolIds = "enabledMCPToolIds"
+        static let enabledSkillIds = "enabledSkillIds"
         static let mcpToolPermissionPrefix = "mcpToolPermission."
         static let mcpToolConfigurationPrefix = "mcpToolConfiguration."
         static let mcpDiscoverySequence = "mcpDiscoverySequence"

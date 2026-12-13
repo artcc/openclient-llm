@@ -30,6 +30,7 @@ protocol APIClientProtocol: Sendable {
         endpoint: String,
         fields: [String: String],
         files: [MultipartFileData],
+        queryItems: [URLQueryItem]?,
         timeoutInterval: TimeInterval
     ) async throws -> T
     func rawDataRequest(
@@ -45,6 +46,9 @@ protocol APIClientProtocol: Sendable {
     func listMCPServers() async throws -> [MCPServerInfo]
     func listMCPTools(serverId: String) async throws -> [MCPToolInfo]
     func callMCPTool(serverId: String, toolName: String, arguments: String) async throws -> String
+    func listSkills(limit: Int?, afterId: String?, beforeId: String?) async throws -> SkillsListResponse
+    func createSkill(displayTitle: String?, file: MultipartFileData) async throws -> SkillInfo
+    func deleteSkill(skillId: String) async throws -> DeleteSkillResponse
 }
 
 extension APIClientProtocol {
@@ -61,11 +65,33 @@ extension APIClientProtocol {
         fields: [String: String],
         file: MultipartFileData
     ) async throws -> T {
-        try await multipartRequest(endpoint: endpoint, fields: fields, files: [file], timeoutInterval: 125)
+        try await multipartRequest(
+            endpoint: endpoint,
+            fields: fields,
+            files: [file],
+            queryItems: nil,
+            timeoutInterval: 125
+        )
+    }
+
+    func multipartRequest<T: Decodable & Sendable>(
+        endpoint: String,
+        fields: [String: String],
+        files: [MultipartFileData],
+        timeoutInterval: TimeInterval
+    ) async throws -> T {
+        try await multipartRequest(
+            endpoint: endpoint,
+            fields: fields,
+            files: files,
+            queryItems: nil,
+            timeoutInterval: timeoutInterval
+        )
     }
 }
 
 enum HTTPMethod: String, Sendable {
     case get = "GET"
     case post = "POST"
+    case delete = "DELETE"
 }

@@ -38,6 +38,9 @@ final class MockAPIClient: APIClientProtocol, @unchecked Sendable {
     var rawDataError: Error?
     var downloadResult: (data: Data, mimeType: String)?
     var downloadError: Error?
+    var lastSkillDisplayTitle: String?
+    var lastDeletedSkillId: String?
+    var lastListSkillsLimit: Int?
 
     // MARK: - Public
 
@@ -87,6 +90,7 @@ final class MockAPIClient: APIClientProtocol, @unchecked Sendable {
         endpoint: String,
         fields: [String: String],
         files: [MultipartFileData],
+        queryItems: [URLQueryItem]?,
         timeoutInterval: TimeInterval
     ) async throws -> T {
         lastMultipartEndpoint = endpoint
@@ -170,6 +174,39 @@ final class MockAPIClient: APIClientProtocol, @unchecked Sendable {
             throw error
         }
         guard let result = requestResult as? String else {
+            throw APIError.decodingError
+        }
+        return result
+    }
+
+    func listSkills(limit: Int?, afterId: String?, beforeId: String?) async throws -> SkillsListResponse {
+        lastListSkillsLimit = limit
+        if let error = requestError {
+            throw error
+        }
+        guard let result = requestResult as? SkillsListResponse else {
+            throw APIError.decodingError
+        }
+        return result
+    }
+
+    func createSkill(displayTitle: String?, file: MultipartFileData) async throws -> SkillInfo {
+        lastSkillDisplayTitle = displayTitle
+        if let error = multipartError ?? requestError {
+            throw error
+        }
+        guard let result = multipartResult as? SkillInfo else {
+            throw APIError.decodingError
+        }
+        return result
+    }
+
+    func deleteSkill(skillId: String) async throws -> DeleteSkillResponse {
+        lastDeletedSkillId = skillId
+        if let error = requestError {
+            throw error
+        }
+        guard let result = requestResult as? DeleteSkillResponse else {
             throw APIError.decodingError
         }
         return result

@@ -147,13 +147,11 @@ extension ChatViewModel {
         case .promptUsage(let promptTokens):
             refreshContextUsage(in: &state, calibratedPromptTokens: promptTokens)
         case .image(let imageData):
-            if let attachment = generatedImageAttachment(data: imageData, state: state) {
-                state.messages[index].attachments.append(attachment)
-            }
+            appendGeneratedImageAttachment(imageData, mimeType: nil, at: index, in: &state)
         case .generatedImage(let image):
-            if let attachment = generatedImageAttachment(data: image.data, mimeType: image.mimeType, state: state) {
-                state.messages[index].attachments.append(attachment)
-            }
+            appendGeneratedImageAttachment(image.data, mimeType: image.mimeType, at: index, in: &state)
+        case .skillGeneratedFiles(let files):
+            appendSkillGeneratedFiles(files, at: index, in: &state)
         default:
             break
         }
@@ -163,6 +161,17 @@ extension ChatViewModel {
 // MARK: - Private
 
 private extension ChatViewModel {
+    func appendGeneratedImageAttachment(
+        _ data: Data,
+        mimeType: String?,
+        at index: Int,
+        in state: inout LoadedState
+    ) {
+        if let attachment = generatedImageAttachment(data: data, mimeType: mimeType, state: state) {
+            state.messages[index].attachments.append(attachment)
+        }
+    }
+
     func handleAgentStreamFailure(_ error: Error, assistantMessageId: UUID, modelId: String) async {
         guard !Task.isCancelled, isActiveStream(assistantMessageId) else { return }
         flushStreamingTextUpdates(for: assistantMessageId)
@@ -210,7 +219,7 @@ private extension ChatViewModel {
             state = .loaded(currentState)
         }
         switch event {
-        case .transcriptAppended, .generatedImage, .image:
+        case .transcriptAppended, .generatedImage, .image, .skillGeneratedFiles:
             await persistConversation()
         default:
             break

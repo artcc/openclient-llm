@@ -60,6 +60,7 @@ final class MLXChatRepositoryTests: XCTestCase {
             case .reasoning(let token): reasoning.append(token)
             case .usage(let value): usage.append(value)
             case .image: XCTFail("Unexpected image")
+            case .generatedFiles: XCTFail("Unexpected generated files")
             }
         }
 

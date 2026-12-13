@@ -76,6 +76,8 @@ extension ChatViewModel {
             }
         case .image(let imageData):
             appendGeneratedImage(imageData, to: &state, assistantMessageId: assistantMessageId)
+        case .generatedFiles(let files):
+            appendSkillGeneratedFiles(files, to: &state, assistantMessageId: assistantMessageId)
         }
     }
 
@@ -183,6 +185,19 @@ private extension ChatViewModel {
         guard let index = state.messages.firstIndex(where: { $0.id == assistantMessageId }),
               let attachment = generatedImageAttachment(data: data, state: state) else { return }
         state.messages[index].attachments.append(attachment)
+    }
+
+    func appendSkillGeneratedFiles(
+        _ files: [SkillGeneratedFile],
+        to state: inout LoadedState,
+        assistantMessageId: UUID
+    ) {
+        guard let index = state.messages.firstIndex(where: { $0.id == assistantMessageId }) else { return }
+        for file in files {
+            if let attachment = skillGeneratedFileAttachment(file, state: state) {
+                state.messages[index].attachments.append(attachment)
+            }
+        }
     }
 
 }

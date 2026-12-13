@@ -156,11 +156,21 @@ description: "Use when changing OpenAI-compatible or LiteLLM networking, model d
   Search behavior belongs to `web-browsing.instructions.md`.
 - `GET /v1/mcp/server` discovers MCP servers, `GET /mcp-rest/tools/list?server_id=...` discovers their tools, and
   `POST /mcp-rest/tools/call` executes a tool with server ID, original tool name, and parsed object arguments.
+- Skills use the Anthropic-compatible endpoints with `custom_llm_provider=litellm_proxy` and `?beta=true`:
+  `GET /v1/skills` lists skills (cursor pagination via `after_id`/`before_id`), `POST /v1/skills` uploads a skill as
+  multipart form-data (`display_title` plus a `files[]` .zip whose single top-level folder contains SKILL.md), and
+  `DELETE /v1/skills/{skill_id}` removes one. The LiteLLM-hosted registry requires a database-backed server.
+- Enabled skills ride on `POST /chat/completions` as `container: {"skills": [{"skill_id": "..."}]}`. LiteLLM converts
+  each entry into a tool, injects its SKILL.md into the system prompt, and executes sandboxed code server-side, so the
+  client registers no skill tools of its own. Files the sandbox produces arrive as top-level
+  `_litellm_generated_files: [{name, mime_type, content_base64}]` on the completion (non-streaming) or on stream
+  chunks; attach them to the assistant message like generated images.
 - After successful tool discovery, absent or empty server `allowed_tools` metadata adds no client-side restriction:
   LiteLLM can redact it to `[]` for route-restricted virtual keys, while the tools endpoint enforces server permissions.
   Nonempty lists still filter discovered tools. An empty successful tool response removes previous tools. For failed-server
   retention, preserve the conservative policy: an explicit empty list does not retain previous tools or enabled IDs.
-- Missing search or MCP endpoints disable only those optional features. They must not prevent model listing or chat.
+- Missing search, MCP, or Skills endpoints disable only those optional features. They must not prevent model listing
+  or chat.
 - Connection testing uses `GET /models`. LiteLLM detection separately uses `GET /health/readiness` and requires a successful
   JSON response containing `litellm_version`.
 - Audio transcription uses `POST /v1/audio/transcriptions`; speech synthesis uses `POST /v1/audio/speech`.

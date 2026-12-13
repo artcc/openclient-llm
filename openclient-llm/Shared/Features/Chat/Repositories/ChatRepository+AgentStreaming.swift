@@ -29,7 +29,8 @@ extension ChatRepository {
             streamOptions: ChatStreamOptions(includeUsage: true),
             modalities: responseModalities,
             tools: tools,
-            toolChoice: tools != nil ? "auto" : nil
+            toolChoice: tools != nil ? "auto" : nil,
+            container: skillContainer
         )
         let dataStream = apiClient.streamRequest(endpoint: "chat/completions", body: request)
         return AsyncThrowingStream { continuation in

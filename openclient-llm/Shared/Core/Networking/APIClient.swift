@@ -152,6 +152,7 @@ struct APIClient: APIClientProtocol, Sendable {
         endpoint: String,
         fields: [String: String],
         files: [MultipartFileData],
+        queryItems: [URLQueryItem]?,
         timeoutInterval: TimeInterval
     ) async throws -> T {
         LogManager.network("→ MULTIPART POST /\(endpoint) files=\(files.count)")
@@ -159,6 +160,7 @@ struct APIClient: APIClientProtocol, Sendable {
             endpoint: endpoint,
             method: .post,
             body: nil,
+            queryItems: queryItems,
             timeoutInterval: timeoutInterval
         )
         let boundary = UUID().uuidString
@@ -309,9 +311,9 @@ struct APIClient: APIClientProtocol, Sendable {
     }
 }
 
-// MARK: - Private
+// MARK: - Request building
 
-private extension APIClient {
+extension APIClient {
     func buildRequest(
         endpoint: String,
         method: HTTPMethod,

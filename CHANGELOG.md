@@ -27,6 +27,11 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guideli
 
 ## [1.7.70-build-151] - 2026-12-12
 
+### Added
+
+- The Settings screen now includes a Skills section for loading, uploading, enabling, and deleting skills from a LiteLLM server.
+- Enabled skills accompany chat completions, and files produced by the LiteLLM sandbox appear as attachments on assistant messages.
+
 ### Changed
 
 - The Tip Jar now uses RevenueCat for one-time tips, monthly and annual support subscriptions, and purchase restoration in App Store builds for iOS, iPadOS, and macOS.

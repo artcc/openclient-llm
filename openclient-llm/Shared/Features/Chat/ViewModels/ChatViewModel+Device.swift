@@ -274,7 +274,8 @@ extension ChatViewModel {
             deviceTurn?.hasProvisionalText = false
         case .usage, .promptUsage:
             break
-        case .completed, .toolCallStarted, .toolCallCompleted, .transcriptAppended, .image, .generatedImage:
+        case .completed, .toolCallStarted, .toolCallCompleted, .transcriptAppended,
+             .image, .generatedImage, .skillGeneratedFiles:
             deviceTurn = nil
         }
     }

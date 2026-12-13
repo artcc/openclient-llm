@@ -28,7 +28,9 @@ extension SettingsViewModel {
             state = .loaded(loadedState)
         case .webSearchToolNameChanged, .webSearchMaxResultsChanged, .fetchSearchToolsTapped,
              .fetchMCPToolsTapped, .mcpToolToggled, .mcpToolsToggled,
-             .mcpToolPermissionChanged, .mcpToolsPermissionChanged:
+             .mcpToolPermissionChanged, .mcpToolsPermissionChanged,
+             .fetchSkillsTapped, .skillToggled, .skillsToggled,
+             .skillUploadRequested, .skillDeleteRequested:
             handleServerDiscoveryEvent(event)
         default:
             handleCoreEvent(event)
@@ -85,6 +87,7 @@ extension SettingsViewModel {
     private func handleServerDiscoveryEvent(_ event: Event) {
         handleWebSearchEvent(event)
         handleMCPEvent(event)
+        handleSkillsEvent(event)
     }
 
     private func handleMCPEvent(_ event: Event) {
@@ -99,6 +102,23 @@ extension SettingsViewModel {
             updateMCPToolPermission(toolId: toolId, permission: permission)
         case .mcpToolsPermissionChanged(let toolIds, let permission):
             updateMCPToolPermissions(toolIds: toolIds, permission: permission)
+        default:
+            break
+        }
+    }
+
+    private func handleSkillsEvent(_ event: Event) {
+        switch event {
+        case .fetchSkillsTapped:
+            fetchSkills()
+        case .skillToggled(let skillId, let enabled):
+            toggleSkill(skillId: skillId, enabled: enabled)
+        case .skillsToggled(let skillIds, let enabled):
+            toggleSkills(skillIds: skillIds, enabled: enabled)
+        case .skillUploadRequested(let data, let fileName):
+            uploadSkill(data: data, fileName: fileName)
+        case .skillDeleteRequested(let skillId):
+            deleteSkill(skillId: skillId)
         default:
             break
         }

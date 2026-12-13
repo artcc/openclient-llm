@@ -30,6 +30,7 @@ struct SettingsView: View {
     @State var isShowingTipJar = false
     @State private var showResetAlert = false
     @State var mcpServerSheet: MCPServerInfo?
+    @State var isShowingSkillFileImporter = false
     @State var presentedWebURL: WebDestination?
     @State private var canShowMemoryTip = false
     @State private var shouldRequestReviewAfterSync = false
@@ -301,6 +302,7 @@ private extension SettingsView {
                 toolsSection
                 webSearchSection(loadedState)
                 mcpSection(loadedState)
+                skillsSection(loadedState)
                 supportSection(loadedState)
                 legalSection()
                 dangerSection()

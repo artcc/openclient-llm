@@ -21,6 +21,7 @@ enum AgentEvent: Sendable {
     case promptUsage(Int?)
     case image(Data)
     case generatedImage(GeneratedImage)
+    case skillGeneratedFiles([SkillGeneratedFile])
     case completed
 }
 
@@ -181,6 +182,7 @@ private extension AgentStreamUseCase {
             let round = try await request(context: context, messages: guided, tools: tools)
             let response = round.response
             aggregateUsage = emitUsage(response.usage, aggregate: aggregateUsage, continuation: context.continuation)
+            yieldSkillGeneratedFiles(response.litellmGeneratedFiles, continuation: context.continuation)
             guard let choice = response.choices.first else { throw AgentStreamError.invalidResponse }
             let toolCalls = choice.message.toolCalls ?? []
             if round.streamed, !toolCalls.isEmpty || !hasPresentableFinalContent(choice) {
@@ -202,12 +204,8 @@ private extension AgentStreamUseCase {
                         advertised: tools, nextIsFinal: iteration + 1 == Self.maxIterations, loop: context
                     )
                 )
-            } else if try await handleFinalChoice(
-                choice,
-                continuation: context.continuation,
-                delay: chunkDelay,
-                hasStreamedText: round.streamed
-            ) {
+            } else if try await handleFinalChoice(choice, continuation: context.continuation,
+                                                  delay: chunkDelay, hasStreamedText: round.streamed) {
                 guard !forceFinalResponse else { throw AgentStreamError.invalidResponse }
                 forceFinalResponse = true
             } else {
@@ -446,6 +444,14 @@ private extension AgentStreamUseCase {
         continuation.yield(.usage(updated))
         continuation.yield(.promptUsage(usage.promptTokens.flatMap { $0 > 0 ? $0 : nil }))
         return updated
+    }
+
+    func yieldSkillGeneratedFiles(
+        _ files: [SkillGeneratedFile]?,
+        continuation: AsyncThrowingStream<AgentEvent, Error>.Continuation
+    ) {
+        guard let files, !files.isEmpty else { return }
+        continuation.yield(.skillGeneratedFiles(files))
     }
 
     func rebudgetedMessages(

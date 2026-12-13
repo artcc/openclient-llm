@@ -31,6 +31,7 @@ nonisolated struct ChatCompletionRequest: Encodable, Sendable {
     let modalities: [String]?
     let tools: [ToolDefinition]?
     let toolChoice: String?
+    let container: SkillContainer?
 
     enum CodingKeys: String, CodingKey {
         case model
@@ -43,6 +44,7 @@ nonisolated struct ChatCompletionRequest: Encodable, Sendable {
         case modalities
         case tools
         case toolChoice = "tool_choice"
+        case container
     }
 
     func encode(to encoder: Encoder) throws {
@@ -57,6 +59,7 @@ nonisolated struct ChatCompletionRequest: Encodable, Sendable {
         try container.encodeIfPresent(modalities, forKey: .modalities)
         try container.encodeIfPresent(tools, forKey: .tools)
         try container.encodeIfPresent(toolChoice, forKey: .toolChoice)
+        try container.encodeIfPresent(self.container, forKey: .container)
     }
 }
 

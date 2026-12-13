@@ -201,6 +201,59 @@ Internal DNS (e.g. Pi-hole):
 
 - `litellm.yourdomain.com` → `192.168.x.x`
 
+## Skills
+
+Skills are folders containing a `SKILL.md` that LiteLLM stores in its database and injects into chats. The
+LiteLLM-hosted registry requires a database-backed server, which the reference stack above already provides
+(`DATABASE_URL` + the `litellm-db` service). Skill IDs are prefixed `litellm_skill_`.
+
+OpenClient manages skills from Settings → Skills: load the registry, upload a skill as a `.zip` (the archive must
+contain a single top-level folder with `SKILL.md` at its root), enable or disable individual skills, and delete them.
+Enabled skills ride along on every chat completion as a `container` payload:
+
+```bash
+curl http://localhost:4000/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer sk-your-master-key" \
+  -d '{
+    "model": "gpt-5.6-sol",
+    "messages": [{"role": "user", "content": "Summarize the attached PDF"}],
+    "container": {"skills": [{"skill_id": "litellm_skill_abc123"}]}
+  }'
+```
+
+LiteLLM converts each enabled skill into a tool, injects its `SKILL.md` into the system prompt, and executes any
+sandboxed code server-side. Files the sandbox produces come back as `_litellm_generated_files` on the completion and
+are attached to the message in OpenClient like generated images.
+
+Direct API access (what OpenClient calls under the hood):
+
+```bash
+# List skills
+curl "http://localhost:4000/v1/skills?beta=true&limit=100&custom_llm_provider=litellm_proxy" \
+  -H "Authorization: Bearer sk-your-master-key"
+
+# Upload a skill (zip with one top-level folder containing SKILL.md)
+curl -X POST "http://localhost:4000/v1/skills?beta=true" \
+  -H "Authorization: Bearer sk-your-master-key" \
+  -F "display_title=PDF Summarizer" \
+  -F "custom_llm_provider=litellm_proxy" \
+  -F "files[]=@pdf-summarizer.zip"
+
+# Delete a skill
+curl -X DELETE "http://localhost:4000/v1/skills/litellm_skill_abc123?beta=true" \
+  -H "Authorization: Bearer sk-your-master-key"
+```
+
+Optional server settings:
+
+- `litellm_settings.skill_search_embedding_model` enables semantic ranking of the registry via
+  `GET /v1/skills?custom_llm_provider=litellm_proxy&query=...&top_k=...`.
+- `litellm.public_skills_index: true` additionally exposes the unauthenticated discovery endpoints
+  (`/.well-known/agent-skills/index.json`, `/.well-known/skills/index.json`) and per-skill archive downloads.
+- Sandboxed code execution (the `litellm_code_execution` tool LiteLLM adds when skills are present) runs through a
+  Docker, Podman, or Kubernetes backend on the LiteLLM host.
+
 ## Notes
 
 - `LITELLM_MASTER_KEY` must start with `sk-`. Generate one with:

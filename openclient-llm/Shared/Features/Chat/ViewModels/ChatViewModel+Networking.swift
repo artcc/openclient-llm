@@ -29,6 +29,7 @@ extension ChatViewModel {
             apiClient: makeChatAPIClient(chatID: chatID, streamTimeoutInterval: generatesImages ? 600 : 60),
             attachmentRepository: attachmentRepository,
             responseModalities: generatesImages ? ["image", "text"] : nil,
+            enabledSkillIds: settingsManager.getEnabledSkillIds(),
             requestTimeoutInterval: generatesImages ? 600 : 60
         )
     }

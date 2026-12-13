@@ -106,7 +106,10 @@ extension SettingsViewModel {
         loadedState.serverPersistenceError = nil
         state = .loaded(loadedState)
         refreshLiteLLMHint(serverURL: loadedState.serverURL, customHeaders: loadedState.customHeaders)
-        if configurationChanged { fetchMCPTools(replacingCurrent: true) }
+        if configurationChanged {
+            fetchMCPTools(replacingCurrent: true)
+            fetchSkills(replacingCurrent: true)
+        }
     }
 
     func cancelServerChecks() {
