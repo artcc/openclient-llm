@@ -212,9 +212,144 @@ final class RemoteConfigManagerTests: XCTestCase {
     }
 }
 
+// MARK: - Device model offers
+
+extension RemoteConfigManagerTests {
+    func test_loadConfig_capabilityUpdate_cachedByRevisionAndRejectsOversizedValues() async throws {
+        var model = offer("Qwen/Synthetic-MLX-4bit")
+        _ = try await catalogManager(offers: [model]).loadConfig()
+        model.capabilities = ["text", "thinking", "functionCalling"]
+        _ = try await catalogManager(offers: [model]).loadConfig()
+        XCTAssertEqual(try catalogManager(offers: nil).deviceModelOffers, [model])
+
+        var invalid = model
+        invalid.capabilities = [String(repeating: "a", count: 65)]
+        let manager = try catalogManager(offers: [invalid])
+        _ = try await manager.loadConfig()
+        XCTAssertEqual(manager.deviceModelOffers, [model])
+    }
+
+    func test_loadConfig_reorderedAndRenamedOffers_publishesOnlyChangesAndPersistsWithdrawal() async throws {
+        let small = offer("Qwen/Qwen3-0.6B-MLX-4bit")
+        let medium = offer("mlx-community/Qwen3.5-2B-4bit")
+        let renamed = offer(small.repoID, name: "Compact")
+        let original = try catalogManager(offers: [small, medium])
+        _ = try await original.loadConfig()
+
+        let updated = try catalogManager(offers: [medium, renamed])
+        XCTAssertEqual(updated.deviceModelOffers, [small, medium])
+        let recorder = OfferRecorder()
+        let observer = NotificationCenter.default.addObserver(
+            forName: .deviceModelOffersDidChange, object: updated, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { recorder.snapshots.append(updated.deviceModelOffers) }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        _ = try await updated.loadConfig()
+        _ = try await updated.loadConfig()
+
+        XCTAssertEqual(recorder.snapshots, [[medium, renamed]])
+        let withdrawal = try catalogManager(offers: [])
+        XCTAssertEqual(withdrawal.deviceModelOffers, [medium, renamed])
+        _ = try await withdrawal.loadConfig()
+        XCTAssertEqual(withdrawal.deviceModelOffers, [])
+        XCTAssertEqual(try catalogManager(offers: nil).currentConfig?.deviceModelOffers, [])
+    }
+
+    func test_loadConfig_invalidCatalog_keepsLastGoodOffersAndAppliesForcedUpdateOffline() async throws {
+        let original = offer("Qwen/Qwen3-1.7B-MLX-4bit")
+        let other = offer("Qwen/Qwen3-4B-MLX-4bit")
+        let conflict = offer(other.repoID, name: "Duplicate")
+        let invalid = DeviceModelOffer(name: "Unpinned", repoID: original.repoID, revision: "main")
+        _ = try await catalogManager(offers: [original]).loadConfig()
+
+        let catalogs: [[DeviceModelOffer]?] = [
+            nil, [other, conflict], [other, invalid], [offer("personal/Qwen3-4B-MLX-4bit")]
+        ]
+        for offers in catalogs {
+            let manager = try catalogManager(offers: offers, forceUpdate: true)
+            let config = try await manager.loadConfig()
+            XCTAssertTrue(config.appUpdate.ios.forceUpdate)
+            XCTAssertEqual(manager.deviceModelOffers, [original])
+        }
+
+        let offline = RemoteConfigManager(
+            endpoint: endpoint, dataLoader: { _ in throw URLError(.notConnectedToInternet) },
+            defaults: defaults, refreshInterval: .zero
+        )
+        XCTAssertEqual(offline.deviceModelOffers, [original])
+        let cached = try await offline.loadConfig()
+        XCTAssertTrue(cached.appUpdate.ios.forceUpdate)
+        XCTAssertEqual(cached.deviceModelOffers, [original])
+    }
+
+    func test_decode_malformedCatalog_doesNotSuppressOtherSectionsOrWithdrawOffers() throws {
+        for catalog in ["null", "{}", "[false]", #"[{"repo_id":"Qwen/Qwen3-4B-MLX-4bit"}]"#] {
+            let json = configJSON(version: "2.0", settingsSection: "", catalog: catalog, forceUpdate: true)
+            let config = try JSONDecoder().decode(RemoteConfig.self, from: Data(json.utf8))
+            XCTAssertNil(config.deviceModelOffers)
+            XCTAssertTrue(config.appUpdate.ios.forceUpdate)
+            XCTAssertEqual(config.banner.items["en"]?.title, "Title")
+        }
+    }
+
+    func test_loadConfig_mixedSourcesAndOverflow_filtersUnsupportedOffersAndRejectsOversizedLists() async throws {
+        let supported = offer("Qwen/Qwen3-4B-MLX-4bit")
+        let unlisted = offer("mlx-community/Qwen3.5-4B-4bit")
+        let manager = try catalogManager(offers: [unlisted, supported])
+        _ = try await manager.loadConfig()
+        XCTAssertEqual(manager.deviceModelOffers, [supported])
+
+        let oversized = (1...33).map { offer("Qwen/Qwen3-\($0)B-MLX-4bit") }
+        let refresh = try catalogManager(offers: oversized)
+        _ = try await refresh.loadConfig()
+        XCTAssertEqual(refresh.deviceModelOffers, [supported])
+    }
+
+    func test_init_cachedCatalog_revalidatesOnlyTheActiveEnvironment() throws {
+#if DEBUG
+        let active = "remoteConfig.dev.cachedConfig"
+        let other = "remoteConfig.cachedConfig"
+#else
+        let active = "remoteConfig.cachedConfig"
+        let other = "remoteConfig.dev.cachedConfig"
+#endif
+        let supported = offer("Qwen/Qwen3-1.7B-MLX-4bit")
+        let unlisted = offer("mlx-community/Qwen3.5-0.8B-4bit")
+        let data = try JSONEncoder().encode([supported, unlisted])
+        let catalog = try XCTUnwrap(String(data: data, encoding: .utf8))
+        let json = configJSON(version: "2.0", settingsSection: "", catalog: catalog)
+        defaults.set(Data(json.utf8), forKey: other)
+        XCTAssertTrue(try catalogManager(offers: nil).deviceModelOffers.isEmpty)
+
+        defaults.set(Data(json.utf8), forKey: active)
+        XCTAssertEqual(try catalogManager(offers: nil).deviceModelOffers, [supported])
+    }
+}
+
 // MARK: - Private
 
 private extension RemoteConfigManagerTests {
+    @MainActor
+    final class OfferRecorder {
+        var snapshots: [[DeviceModelOffer]] = []
+    }
+
+    func offer(_ repoID: String, name: String = "Model") -> DeviceModelOffer {
+        DeviceModelOffer(name: name, repoID: repoID, revision: String(repeating: "a", count: 40))
+    }
+
+    func catalogManager(offers: [DeviceModelOffer]?, forceUpdate: Bool = false) throws -> RemoteConfigManager {
+        let catalog = try offers.map { try XCTUnwrap(String(data: try JSONEncoder().encode($0), encoding: .utf8)) }
+        return RemoteConfigManager(
+            endpoint: endpoint,
+            dataLoader: try makeLoader(version: "2.0", catalog: catalog, forceUpdate: forceUpdate),
+            defaults: defaults,
+            refreshInterval: .zero
+        )
+    }
+
     func makeManager(
         version: String,
         now: Date,
@@ -233,7 +368,9 @@ private extension RemoteConfigManagerTests {
         version: String,
         tipJarEnabled: Bool? = true,
         feedbackOption: Bool? = nil,
-        showIconPacks: [String]? = nil
+        showIconPacks: [String]? = nil,
+        catalog: String? = nil,
+        forceUpdate: Bool = false
     ) throws -> RemoteConfigDataLoader {
         let endpoint = try XCTUnwrap(endpoint)
         let response = try XCTUnwrap(
@@ -244,22 +381,33 @@ private extension RemoteConfigManagerTests {
             feedbackOption: feedbackOption,
             showIconPacks: showIconPacks
         )
-        let data = Data(configJSON(version: version, settingsSection: settingsSection).utf8)
+        let json = configJSON(
+            version: version, settingsSection: settingsSection, catalog: catalog, forceUpdate: forceUpdate
+        )
+        let data = Data(json.utf8)
         return { _ in (data, response) }
     }
 
-    func configJSON(version: String, settingsSection: String, dmgUpdate: String? = nil) -> String {
+    func configJSON(
+        version: String,
+        settingsSection: String,
+        dmgUpdate: String? = nil,
+        catalog: String? = nil,
+        forceUpdate: Bool = false
+    ) -> String {
         let dmgField = dmgUpdate.map { "\"macos_dmg\": \($0)," } ?? ""
+        let catalogField = catalog.map { "\"on_device_models\": \($0)," } ?? ""
         return """
         {
           "schema_version": 1,
+          \(catalogField)
         \(settingsSection)
           "maintenance_mode": { "enabled": false },
           "app_update": {
             \(dmgField)
             "ios": {
               "enabled": true,
-              "force_update": false,
+              "force_update": \(forceUpdate),
               "latest_version": "\(version)",
               "update_url": "https://apps.apple.com/app/id6761379499"
             },

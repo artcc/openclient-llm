@@ -12,6 +12,7 @@ struct LaunchView: View {
     // MARK: - Properties
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel = LaunchViewModel()
     @State private var pendingSpotlightConversationID: UUID?
 
@@ -44,6 +45,13 @@ struct LaunchView: View {
         }
         .task {
             viewModel.send(.viewAppeared)
+        }
+        .task(id: scenePhase) {
+            if scenePhase == .active {
+                await DeviceModelManager.shared.refresh()
+            } else if scenePhase == .background {
+                await MLXChatRepository.releaseIdleModel()
+            }
         }
         .onDisappear { viewModel.send(.viewDisappeared) }
         .alert(

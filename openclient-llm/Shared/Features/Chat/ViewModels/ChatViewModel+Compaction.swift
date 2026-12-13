@@ -24,14 +24,14 @@ extension ChatViewModel {
         systemPrompt: String,
         tools: [ToolDefinition]
     ) async throws -> ContextWindowBuilder.Context {
-        var summary = sendContext.contextSummary
-        var cursorMessageId = sendContext.contextSummaryCursorMessageId
+        let messages = try await prepareDocumentMessages(for: sendContext)
+        var summary = (text: sendContext.contextSummary, cursorMessageId: sendContext.contextSummaryCursorMessageId)
         var requestContext = try makeRequestContext(
             sendContext,
+            messages: messages,
             systemPrompt: systemPrompt,
             tools: tools,
-            summary: summary,
-            cursorMessageId: cursorMessageId
+            summary: summary
         )
         guard !isPrivateChat,
               (sendContext.contextWindowTokens ?? sendContext.selectedModel.maxInputTokens ?? 0) > 0 else {
@@ -41,19 +41,18 @@ extension ChatViewModel {
         while !requestContext.excludedMessages.isEmpty {
             let compacted = try await compactBeforeSending(
                 sendContext,
+                messages: messages,
                 systemPrompt: systemPrompt,
                 tools: tools,
-                summary: summary,
-                cursorMessageId: cursorMessageId
+                summary: summary
             )
-            summary = compacted.summary
-            cursorMessageId = compacted.cursorMessageId
+            summary = (compacted.summary, compacted.cursorMessageId)
             requestContext = try makeRequestContext(
                 sendContext,
+                messages: messages,
                 systemPrompt: systemPrompt,
                 tools: tools,
-                summary: summary,
-                cursorMessageId: cursorMessageId
+                summary: summary
             )
         }
         return requestContext
@@ -69,21 +68,50 @@ extension ChatViewModel {
 // MARK: - Private
 
 private extension ChatViewModel {
+    func prepareDocumentMessages(for context: SendMessageContext) async throws -> [ChatMessage] {
+        guard context.selectedModel.isOnDevice else { return context.messages }
+        let partition = contextPartition(
+            messages: context.messages,
+            summary: context.contextSummary,
+            cursorMessageId: context.contextSummaryCursorMessageId
+        )
+        guard partition.messages.contains(where: { $0.attachments.contains { $0.type == .pdf } }) else {
+            return context.messages
+        }
+        let prepared = try await DeviceDocumentContext.prepare(
+            messages: context.messages,
+            compactedCount: partition.compactedCount,
+            model: context.selectedModel,
+            repository: attachmentRepository
+        )
+        try Task.checkCancellation()
+        guard isActiveStream(context.assistantId), case .loaded(var current) = state,
+              current.chatID == context.chatID, current.selectedModel?.id == context.modelId,
+              current.modelConfiguration == context.conversationConfiguration,
+              current.conversation?.contextSummary == context.contextSummary,
+              current.conversation?.contextSummaryCursorMessageId == context.contextSummaryCursorMessageId,
+              hasSameRequestMessages(current.messages, as: context) else { throw CancellationError() }
+        ContextWindowBuilder.rememberDeviceDocumentBytes(prepared.documentBytes)
+        refreshContextUsage(in: &current)
+        state = .loaded(current)
+        return prepared.messages
+    }
+
     func makeRequestContext(
         _ sendContext: SendMessageContext,
+        messages: [ChatMessage],
         systemPrompt: String,
         tools: [ToolDefinition],
-        summary: String?,
-        cursorMessageId: UUID?
+        summary: (text: String?, cursorMessageId: UUID?)
     ) throws -> ContextWindowBuilder.Context {
         try buildRequestContext(
-            messages: sendContext.messages,
+            messages: messages,
             systemPrompt: systemPrompt,
             configuration: RequestContextConfiguration(
                 selectedModel: sendContext.selectedModel,
                 contextWindowTokens: sendContext.contextWindowTokens,
-                summary: summary,
-                summaryCursorMessageId: cursorMessageId,
+                summary: summary.text,
+                summaryCursorMessageId: summary.cursorMessageId,
                 tools: tools
             )
         )
@@ -91,25 +119,25 @@ private extension ChatViewModel {
 
     func compactBeforeSending(
         _ sendContext: SendMessageContext,
+        messages: [ChatMessage],
         systemPrompt: String,
         tools: [ToolDefinition],
-        summary: String?,
-        cursorMessageId: UUID?
+        summary: (text: String?, cursorMessageId: UUID?)
     ) async throws -> CompactedConversation {
         try Task.checkCancellation()
         guard isActiveStream(sendContext.assistantId) else { throw CancellationError() }
         let configuration = makeCompactionConfiguration(
-            summary: (summary, cursorMessageId),
+            summary: summary,
             model: sendContext.selectedModel,
             contextWindowTokens: sendContext.contextWindowTokens,
             systemPrompt: systemPrompt,
             tools: tools
         )
-        guard let compacted = try await makeCompactionUseCase(chatID: sendContext.chatID).execute(
-            messages: ImageAttachmentContext.messagesForModel(sendContext.messages, model: sendContext.selectedModel),
+        guard let compacted = try await makeCompactionUseCase(for: sendContext).execute(
+            messages: ImageAttachmentContext.messagesForModel(messages, model: sendContext.selectedModel),
             configuration: configuration
         ), compactionCursorAdvanced(
-            from: cursorMessageId,
+            from: summary.cursorMessageId,
             to: compacted.cursorMessageId,
             in: sendContext.messages
         ) else {
@@ -118,8 +146,8 @@ private extension ChatViewModel {
         try Task.checkCancellation()
         try await persistPreflightCompaction(
             compacted,
-            expectedSummary: summary,
-            expectedCursorMessageId: cursorMessageId,
+            expectedSummary: summary.text,
+            expectedCursorMessageId: summary.cursorMessageId,
             sendContext: sendContext
         )
         return compacted
@@ -181,11 +209,13 @@ private extension ChatViewModel {
             attemptedSummary: compacted.summary,
             attemptedCursorMessageId: compacted.cursorMessageId
         )
-        pendingPreflightCompaction = pending
         currentState.conversation?.contextSummary = compacted.summary
         currentState.conversation?.contextSummaryCursorMessageId = compacted.cursorMessageId
         refreshContextUsage(in: &currentState)
         state = .loaded(currentState)
+        // The local checkpoint rolls back both the summary and the turn if the engine rejects the prompt.
+        guard deviceTurn == nil else { return }
+        pendingPreflightCompaction = pending
         let didPersist = await persistConversation()
         if !didPersist {
             rollbackPreflightCompaction(pending)

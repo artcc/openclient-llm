@@ -28,7 +28,7 @@ struct TextToSpeechRepository: TextToSpeechRepositoryProtocol {
     func synthesize(text: String, model: String, voice: String) async throws -> Data {
         LogManager.info("synthesize model=\(model) voice=\(voice) chars=\(text.count)")
         let request = TextToSpeechRequest(
-            model: model,
+            model: LLMModel.serverWireID(for: model),
             input: text,
             voice: voice
         )

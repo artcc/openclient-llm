@@ -45,6 +45,29 @@ final class ModelsViewModelTests: XCTestCase {
         XCTAssertEqual(sut.state, .loading)
     }
 
+    func test_refreshAsync_noServer_skipsDiscoveryAndKeepsMissingDeviceDefault() async {
+        struct UnconfiguredServer: FetchModelsUseCaseProtocol {
+            let isConfigured = false
+
+            func execute() async throws -> [LLMModel] {
+                XCTFail("Server discovery must be skipped when setup was deferred")
+                return []
+            }
+        }
+        let saved = LLMModel.deviceID(repoID: "Qwen/Qwen3-1.7B-MLX-4bit")
+        mockSettingsManager.selectedModelId = saved
+        sut = ModelsViewModel(fetchModelsUseCase: UnconfiguredServer(), settingsManager: mockSettingsManager)
+
+        await sut.refreshAsync()
+        sut.send(.modelTapped(LLMModel(id: LLMModel.appleDeviceID)))
+
+        guard case .loaded(let state) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertFalse(state.isServerConfigured)
+        XCTAssertNil(state.errorMessage)
+        XCTAssertEqual(sut.selectedModelID, saved)
+        XCTAssertEqual(mockSettingsManager.selectedModelId, saved)
+    }
+
     // MARK: - Tests — capabilities
 
     func test_send_manualCapabilities_updatesSpecialistListsAndPersistsSelection() {

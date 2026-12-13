@@ -117,7 +117,8 @@ private extension BranchConversationUseCase {
                 isFavourite: message.isFavourite,
                 imageGenerationAttempted: message.imageGenerationAttempted,
                 imageOperationAttempted: message.imageOperationAttempted,
-                responseInterruption: message.responseInterruption
+                responseInterruption: message.responseInterruption,
+                generatedOnDevice: message.generatedOnDevice
             )
         }
     }

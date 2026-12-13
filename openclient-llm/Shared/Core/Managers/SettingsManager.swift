@@ -177,7 +177,9 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     }
 
     func setSelectedVisionModelId(_ value: String?) {
+        guard getSelectedVisionModelId() != value else { return }
         defaults.set(value, forKey: Keys.selectedVisionModelId)
+        NotificationCenter.default.post(name: .builtInToolSettingsDidChange, object: nil)
     }
 
     func getSelectedImageGenerationModelId() -> String? {
@@ -185,7 +187,9 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     }
 
     func setSelectedImageGenerationModelId(_ value: String?) {
+        guard getSelectedImageGenerationModelId() != value else { return }
         defaults.set(value, forKey: Keys.selectedImageGenerationModelId)
+        NotificationCenter.default.post(name: .builtInToolSettingsDidChange, object: nil)
     }
 
     func getWebSearchToolName() -> String {
@@ -193,7 +197,9 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     }
 
     func setWebSearchToolName(_ value: String) {
+        guard getWebSearchToolName() != value else { return }
         defaults.set(value, forKey: Keys.webSearchToolName)
+        NotificationCenter.default.post(name: .builtInToolSettingsDidChange, object: nil)
     }
 
     func getWebSearchMaxResults() -> Int {

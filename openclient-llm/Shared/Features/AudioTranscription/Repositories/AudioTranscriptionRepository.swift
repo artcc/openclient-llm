@@ -27,7 +27,7 @@ struct AudioTranscriptionRepository: AudioTranscriptionRepositoryProtocol {
 
     func transcribe(audioData: Data, model: String, language: String?, fileName: String) async throws -> String {
         LogManager.info("transcribe model=\(model) file=\(fileName) data=\(audioData.count) bytes")
-        var fields: [String: String] = ["model": model]
+        var fields: [String: String] = ["model": LLMModel.serverWireID(for: model)]
         if let language, !language.isEmpty {
             fields["language"] = language
         }

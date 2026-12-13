@@ -129,7 +129,7 @@ private extension ModelDetailView {
                 providerLogo
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(model.id)
+                    Text(model.displayName)
                         .font(.headline)
                         .fixedSize(horizontal: false, vertical: true)
                     if !model.providerName.isEmpty {

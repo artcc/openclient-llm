@@ -20,7 +20,7 @@ extension ChatRepository {
             return bufferedAgentCompletion(messages: messages, model: model, parameters: parameters, tools: tools)
         }
         let request = ChatCompletionRequest(
-            model: model,
+            model: LLMModel.serverWireID(for: model),
             messages: buildCompletionMessages(messages),
             stream: true,
             temperature: parameters.temperature,

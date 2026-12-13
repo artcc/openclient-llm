@@ -67,6 +67,7 @@ nonisolated struct RemoteConfig: Codable, Equatable, Sendable {
     let banner: Banner
     let settingsSection: SettingsSection?
     private(set) var whatsNew: WhatsNew?
+    private(set) var deviceModelOffers: [DeviceModelOffer]?
 
     var isTipJarEnabled: Bool {
         settingsSection?.tipOption ?? true
@@ -87,6 +88,7 @@ nonisolated struct RemoteConfig: Codable, Equatable, Sendable {
         case banner
         case settingsSection = "settings_section"
         case whatsNew = "whats_new"
+        case deviceModelOffers = "on_device_models"
     }
 }
 
@@ -109,8 +111,33 @@ extension RemoteConfig {
         appUpdate = try container.decode(AppUpdate.self, forKey: .appUpdate)
         banner = try container.decode(Banner.self, forKey: .banner)
         settingsSection = try container.decodeIfPresent(SettingsSection.self, forKey: .settingsSection)
-        // Optional release notes must never suppress maintenance or forced-update instructions.
+        // Optional sections must never suppress maintenance or forced-update instructions.
         whatsNew = try? container.decode(WhatsNew.self, forKey: .whatsNew)
+        deviceModelOffers = try? Self.decodeDeviceModelOffers(from: container)
+    }
+
+    mutating func retainMissingDeviceModelOffers(from previous: RemoteConfig?) {
+        if deviceModelOffers == nil {
+            deviceModelOffers = previous?.deviceModelOffers
+        }
+    }
+
+    private nonisolated static func decodeDeviceModelOffers(
+        from container: KeyedDecodingContainer<CodingKeys>
+    ) throws -> [DeviceModelOffer]? {
+        var list = try container.nestedUnkeyedContainer(forKey: .deviceModelOffers)
+        var ids = Set<String>()
+        var offers: [DeviceModelOffer] = []
+        while !list.isAtEnd {
+            guard ids.count < 32 else { return nil }
+            let offer = try list.decode(DeviceModelOffer.self)
+            guard offer.hasValidFormat, ids.insert(offer.repoID.lowercased()).inserted else { return nil }
+            if offer.hasTrustedSource {
+                offers.append(offer)
+            }
+        }
+        // Unsupported sources cannot hide compatible entries or act as an explicit withdrawal.
+        return offers.isEmpty && !ids.isEmpty ? nil : offers
     }
 }
 

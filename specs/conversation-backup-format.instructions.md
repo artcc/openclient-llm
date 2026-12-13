@@ -80,6 +80,8 @@ Version 1 rules:
   pair: the summary is non-empty and the cursor identifies a message in the same conversation. If another message follows
   that cursor, it is a user message.
 - Tag names remain strings in `tags`; optional `tagColors` maps those names to stable semantic color identifiers.
+- Preserve the optional message `generatedOnDevice` Boolean across import and branching. A true value prevents
+  automatic remote Markdown image loads even after a model switch. Its absence preserves legacy rendering.
 - The optional `imageOperationAttempted` string records `generation`, `editing`, or `unknown`. Missing values remain nil;
   unrecognized future strings decode as `unknown` without losing the reservation. Import and branching preserve this local
   metadata, which is not model-facing content. A legacy Boolean reservation without identifiable operation remains consumed.

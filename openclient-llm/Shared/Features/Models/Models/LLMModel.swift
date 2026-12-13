@@ -11,7 +11,8 @@ import SwiftUI
 struct LLMModel: Identifiable, Equatable, Sendable {
     // MARK: - Properties
 
-    let id: String
+    private(set) var id: String
+    private var deviceName: String?
     let ownedBy: String
     var detectedCapabilities: [Capability]
     var capabilityOverride: [Capability]?
@@ -66,6 +67,71 @@ struct LLMModel: Identifiable, Equatable, Sendable {
     }
 }
 
+// MARK: - Catalog identity
+
+extension LLMModel {
+    private nonisolated static let devicePrefix = "openclient:device:"
+    nonisolated static let appleDeviceID = devicePrefix + "apple"
+
+    nonisolated static func deviceID(repoID: String) -> String {
+        devicePrefix + "mlx:\(repoID)"
+    }
+
+    nonisolated static func isDeviceID(_ id: String) -> Bool {
+        id.hasPrefix(devicePrefix)
+    }
+
+    // Escape the entire family, including server IDs that already look like escaped IDs.
+    private nonisolated static func needsServerEscape(_ id: String) -> Bool {
+        id.drop(while: { $0 == "~" }).hasPrefix(devicePrefix)
+    }
+
+    nonisolated func asServerCatalogModel() -> Self {
+        guard !isOnDevice, Self.needsServerEscape(id) else { return self }
+        var model = self
+        model.id = "~" + id
+        return model
+    }
+
+    nonisolated static func serverWireID(for catalogID: String) -> String {
+        guard catalogID.hasPrefix("~"), needsServerEscape(catalogID) else { return catalogID }
+        return String(catalogID.dropFirst())
+    }
+
+    // A reserved ID alone (for example, in an imported conversation) never grants an execution route.
+    nonisolated var isOnDevice: Bool { deviceName != nil }
+    nonisolated var displayName: String { deviceName ?? Self.serverWireID(for: id) }
+}
+
+// MARK: - On-device inference
+
+extension LLMModel {
+    static func appleDeviceModel(contextSize: Int) -> LLMModel {
+        var model = LLMModel(
+            id: appleDeviceID, ownedBy: "Apple", capabilities: [.text, .functionCalling],
+            provider: .onDevice, providerName: "Apple", maxInputTokens: contextSize,
+            maxOutputTokens: min(1_024, contextSize / 4)
+        )
+        model.deviceName = String(localized: "Apple Intelligence")
+        return model
+    }
+
+    static func mlxDeviceModel(offer: DeviceModelOffer, contextSize: Int, supportsTools: Bool = false) -> LLMModel {
+        let declared = Set((offer.capabilities ?? []).compactMap(Capability.init(rawValue:)))
+        var capabilities: [Capability] = [.text]
+        if declared.contains(.thinking) { capabilities.append(.thinking) }
+        if supportsTools && declared.contains(.functionCalling) { capabilities.append(.functionCalling) }
+        var model = LLMModel(
+            id: deviceID(repoID: offer.repoID), ownedBy: offer.repoID,
+            capabilities: capabilities,
+            provider: .onDevice, providerName: "MLX", maxInputTokens: contextSize,
+            maxOutputTokens: min(2_048, contextSize / 4)
+        )
+        model.deviceName = offer.name
+        return model
+    }
+}
+
 // MARK: - Image and vision support
 
 extension LLMModel {
@@ -95,6 +161,7 @@ extension LLMModel {
     enum Provider: Equatable, Sendable {
         case local
         case cloud
+        case onDevice
 
         // MARK: - Properties
 
@@ -102,6 +169,7 @@ extension LLMModel {
             switch self {
             case .local: String(localized: "Local")
             case .cloud: String(localized: "Cloud")
+            case .onDevice: String(localized: "On Device")
             }
         }
 
@@ -109,6 +177,7 @@ extension LLMModel {
             switch self {
             case .local: "desktopcomputer"
             case .cloud: "cloud"
+            case .onDevice: "internaldrive"
             }
         }
 
@@ -116,6 +185,7 @@ extension LLMModel {
             switch self {
             case .local: "cpu.fill"
             case .cloud: "sparkles"
+            case .onDevice: "cpu"
             }
         }
 

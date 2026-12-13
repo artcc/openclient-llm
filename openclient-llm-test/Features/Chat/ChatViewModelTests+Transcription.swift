@@ -190,6 +190,54 @@ extension ChatViewModelTests {
         XCTAssertEqual(state.transcriptionModelId, LLMModel.appleSpeechRecognition.id)
     }
 
+    func test_startRecording_deviceChatWithAppleSpeech_requiresConfirmationWithoutConfiguredServer() async throws {
+        let recorder = MockRecordAudioUseCase()
+        sut = makeAudioViewModel(recorder: recorder)
+        let current = ChatViewModel.LoadedState(
+            selectedModel: .appleDeviceModel(contextSize: 4_096),
+            transcriptionModelId: LLMModel.appleSpeechRecognition.id
+        )
+        sut.state = .loaded(current)
+        let consent = try XCTUnwrap(sut.voiceOffer(for: .record, in: current))
+        XCTAssertEqual(consent.destination, .appleSpeech)
+
+        sut.send(.startRecordingTapped)
+        XCTAssertNil(sut.recordingStartTask)
+        sut.startRecording(consent: consent)
+        await sut.recordingStartTask?.value
+
+        XCTAssertTrue(recorder.isRecording)
+        sut.send(.cancelRecordingTapped)
+    }
+
+    func test_stopRecording_deviceChatChangesServerDuringCapture_doesNotUploadRecording() async throws {
+        let settings = MockSettingsManager()
+        settings.setServerBaseURL("https://first.test")
+        let recorder = MockRecordAudioUseCase()
+        recorder.stopRecordingResult = (Data([1]), 2)
+        let transcriber = MockTranscribeAudioUseCase()
+        sut = makeAudioViewModel(recorder: recorder, transcriber: transcriber, settings: settings)
+        let current = ChatViewModel.LoadedState(
+            inputText: "Draft", selectedModel: .appleDeviceModel(contextSize: 4_096),
+            modelCatalogScope: settings.getMCPAuthorizationScope(), transcriptionModelId: "whisper-1"
+        )
+        sut.state = .loaded(current)
+        let consent = try XCTUnwrap(sut.voiceOffer(for: .record, in: current))
+        sut.startRecording(consent: consent)
+        await sut.recordingStartTask?.value
+        XCTAssertTrue(recorder.isRecording)
+
+        settings.setServerBaseURL("https://second.test")
+        sut.send(.stopRecordingTapped)
+        await sut.transcriptionTask?.value
+
+        XCTAssertFalse(recorder.isRecording)
+        XCTAssertFalse(transcriber.executeCalled)
+        XCTAssertEqual(try audioState().inputText, "Draft")
+        XCTAssertFalse(try audioState().isTranscribing)
+        XCTAssertNotNil(try audioState().errorMessage)
+    }
+
     // MARK: - Helpers
 
     func audioState() throws -> ChatViewModel.LoadedState {
@@ -201,7 +249,8 @@ extension ChatViewModelTests {
 
     func makeAudioViewModel(
         recorder: MockRecordAudioUseCase = MockRecordAudioUseCase(),
-        transcriber: MockTranscribeAudioUseCase = MockTranscribeAudioUseCase()
+        transcriber: MockTranscribeAudioUseCase = MockTranscribeAudioUseCase(),
+        settings: MockSettingsManager = MockSettingsManager()
     ) -> ChatViewModel {
         ChatViewModel(
             isPrivateChat: true,
@@ -212,8 +261,8 @@ extension ChatViewModelTests {
             transcribeAudioUseCase: transcriber,
             getChatPreferencesUseCase: mockGetChatPreferences,
             fetchMCPToolsUseCase: mockFetchMCPTools,
-            settingsManager: MockSettingsManager(),
-            resolveAudioModelIdsUseCase: ResolveAudioModelIdsUseCase(settingsManager: MockSettingsManager()),
+            settingsManager: settings,
+            resolveAudioModelIdsUseCase: ResolveAudioModelIdsUseCase(settingsManager: settings),
             getConversationStartersUseCase: mockGetConversationStarters,
             recordAudioUseCase: recorder,
             triggerHapticFeedbackUseCase: MockTriggerHapticFeedbackUseCase()

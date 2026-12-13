@@ -11,6 +11,26 @@ import XCTest
 
 @MainActor
 extension ChatViewModelImageToolsTests {
+    func test_serverTools_deviceModel_requiresConsentAndEnabledSpecialistForImageInput() throws {
+        settings.serverBaseURL = "https://example.test"
+        let local = LLMModel.appleDeviceModel(contextSize: 4_096)
+        let sut = makeViewModel(model: local, pending: [imageAttachment()])
+        let initial = try loadedState(sut)
+        XCTAssertFalse(initial.canAttachImages)
+        XCTAssertTrue(try visualToolNames(sut).isEmpty)
+
+        sut.send(.serverToolsChanged(try XCTUnwrap(sut.serverToolOffer(for: initial))))
+        XCTAssertTrue(try loadedState(sut).canAttachImages)
+        XCTAssertEqual(try visualToolNames(sut), ["analyze_images", "list_image_attachments", "generate_image"])
+        settings.disabledBuiltInTools = [.analyzeImages]
+        XCTAssertFalse(sut.canUseDeviceImages(in: try loadedState(sut)))
+        XCTAssertEqual(try visualToolNames(sut), ["generate_image"])
+
+        sut.send(.serverToolsChanged(nil))
+        XCTAssertFalse(try loadedState(sut).canAttachImages)
+        XCTAssertTrue(try visualToolNames(sut).isEmpty)
+    }
+
     func test_agentToolDefinitions_individualBuiltInDisabled_omitsOnlyThatTool() throws {
         // Given
         let editor = LLMModel(id: "editor", capabilities: [.vision], mode: .imageGeneration)

@@ -11,6 +11,24 @@ import XCTest
 
 @MainActor
 final class ImageGenerationRepositoryTests: XCTestCase {
+    func test_generateImage_reservedServerID_sendsOriginalIDForGenerationAndEditing() async throws {
+        let api = MockAPIClient()
+        let response = ImageGenerationResponse(data: [
+            .init(url: nil, b64Json: Data([1]).base64EncodedString(), revisedPrompt: nil)
+        ])
+        api.requestResult = response
+        api.multipartResult = response
+        let sut = ImageGenerationRepository(apiClient: api)
+        let wireID = LLMModel.deviceID(repoID: "Qwen/Qwen3-1.7B-MLX-4bit")
+        let catalogID = LLMModel(id: wireID).asServerCatalogModel().id
+
+        _ = try await sut.generateImage(prompt: "Draw", model: catalogID, images: [])
+        _ = try await sut.generateImage(prompt: "Edit", model: catalogID, images: [preparedImage])
+
+        XCTAssertEqual((api.lastRequestBody as? ImageGenerationRequest)?.model, wireID)
+        XCTAssertEqual(api.lastMultipartFields?["model"], wireID)
+    }
+
     func test_generateImage_withBase64Response_returnsDecodedImage() async throws {
         // Given
         let imageData = Data([1, 2, 3])

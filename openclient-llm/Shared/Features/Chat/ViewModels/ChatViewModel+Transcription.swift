@@ -14,7 +14,8 @@ extension ChatViewModel {
     /// Minimum recording duration in seconds required to attempt transcription.
     private static let minimumRecordingDuration: TimeInterval = 0.3
 
-    func startRecording() {
+    func startRecording(consent: VoiceConsent? = nil) {
+        guard !isPreparingAppHandoff, allowsVoice(.record, consent: consent) else { return }
         commitComposerEdit()
         guard case .loaded(var loadedState) = state,
               !loadedState.isStartingRecording, !loadedState.isRecording,
@@ -22,16 +23,19 @@ extension ChatViewModel {
               !loadedState.isPreparingAttachment,
               loadedState.selectedModel != nil, loadedState.transcriptionModelId != nil else { return }
         loadedState.isStartingRecording = true
+        loadedState.recordingConsent = consent
         loadedState.errorMessage = nil
         state = .loaded(loadedState)
         let generation = audioGeneration
         let useCase = recordAudioUseCase
         recordingStartTask = Task { [weak self] in
             do {
+                try Task.checkCancellation()
+                guard self?.allowsVoice(.record, consent: consent) == true else { throw CancellationError() }
                 try await useCase.startRecording()
                 guard !Task.isCancelled, let self, audioGeneration == generation else { return }
                 recordingStartTask = nil
-                guard case .loaded(var currentState) = state else {
+                guard case .loaded(var currentState) = state, allowsVoice(.record, consent: consent) else {
                     cancelRecording()
                     return
                 }
@@ -57,13 +61,15 @@ extension ChatViewModel {
         guard loadedState.isRecording else { return }
         durationTrackingTask?.cancel()
         durationTrackingTask = nil
+        let consent = loadedState.recordingConsent
+        loadedState.recordingConsent = nil
         loadedState.isRecording = false
         loadedState.recordingDuration = 0
         state = .loaded(loadedState)
         do {
             let result = try recordAudioUseCase.stopRecording()
             guard let data = result.data else { throw AudioRecordingError.readFailed }
-            transcribeAudio(data: data, duration: result.duration)
+            transcribeAudio(data: data, duration: result.duration, consent: consent)
         } catch {
             recordAudioUseCase.cancelRecording()
             showAudioError(error)
@@ -81,6 +87,7 @@ extension ChatViewModel {
         durationTrackingTask = nil
         recordAudioUseCase.cancelRecording()
         guard case .loaded(var loadedState) = state else { return }
+        loadedState.recordingConsent = nil
         loadedState.isStartingRecording = false
         loadedState.isRecording = false
         loadedState.recordingDuration = 0
@@ -88,9 +95,13 @@ extension ChatViewModel {
         state = .loaded(loadedState)
     }
 
-    func transcribeAudio(data: Data, duration: TimeInterval) {
+    private func transcribeAudio(data: Data, duration: TimeInterval, consent: VoiceConsent?) {
         guard case .loaded(var loadedState) = state, !loadedState.isTranscribing else { return }
         guard duration >= Self.minimumRecordingDuration, !data.isEmpty else { return }
+        guard allowsVoice(.record, consent: consent) else {
+            showAudioErrorMessage(String(localized: "Voice settings changed. Please record again."))
+            return
+        }
         guard let modelId = loadedState.transcriptionModelId else {
             showAudioErrorMessage(String(localized: "No speech-to-text model is available."))
             return
@@ -100,29 +111,17 @@ extension ChatViewModel {
         let generation = audioGeneration
         let inputText = loadedState.inputText
         let inputRevision = loadedState.inputRevision
-        let useCase = transcribeAudioUseCase ?? TranscribeAudioUseCase(repository: AudioTranscriptionRepository(
-            apiClient: makeChatAPIClient(chatID: loadedState.chatID)
-        ))
+        let useCase = transcriptionUseCase(modelID: modelId, chatID: loadedState.chatID)
         transcriptionTask = Task { [weak self] in
             do {
+                try Task.checkCancellation()
+                guard self?.allowsVoice(.record, consent: consent) == true else { throw CancellationError() }
                 let text = try await useCase.execute(
                     audioData: data, model: modelId, language: nil, fileName: "recording.m4a"
                 )
-                guard !Task.isCancelled, let self, audioGeneration == generation,
-                      case .loaded(var currentState) = state else { return }
-                transcriptionTask = nil
-                currentState.isTranscribing = false
-                guard editingText == nil, currentState.inputText == inputText,
-                      currentState.inputRevision == inputRevision else {
-                    state = .loaded(currentState)
-                    showAudioErrorMessage(String(
-                        localized: "The draft changed during transcription. Please record again."
-                    ))
-                    return
-                }
-                state = .loaded(currentState)
-                updateInput(text)
-                triggerHapticFeedbackUseCase.lightImpact()
+                guard !Task.isCancelled, let self, audioGeneration == generation else { return }
+                guard allowsVoice(.record, consent: consent) else { throw CancellationError() }
+                finishTranscription(text, inputText: inputText, inputRevision: inputRevision)
             } catch {
                 guard !Task.isCancelled, let self, audioGeneration == generation,
                       case .loaded(var currentState) = state else { return }
@@ -162,6 +161,27 @@ extension ChatViewModel {
 // MARK: - Private
 
 private extension ChatViewModel {
+    func finishTranscription(_ text: String, inputText: String, inputRevision: Int) {
+        guard case .loaded(var current) = state else { return }
+        transcriptionTask = nil
+        current.isTranscribing = false
+        state = .loaded(current)
+        guard editingText == nil, current.inputText == inputText, current.inputRevision == inputRevision else {
+            showAudioErrorMessage(String(localized: "The draft changed during transcription. Please record again."))
+            return
+        }
+        updateInput(text)
+        triggerHapticFeedbackUseCase.lightImpact()
+    }
+
+    func transcriptionUseCase(modelID: String, chatID: UUID) -> any TranscribeAudioUseCaseProtocol {
+        if let transcribeAudioUseCase { return transcribeAudioUseCase }
+        if modelID == LLMModel.appleSpeechRecognition.id { return TranscribeAudioUseCase() }
+        return TranscribeAudioUseCase(repository: AudioTranscriptionRepository(
+            apiClient: makeChatAPIClient(chatID: chatID)
+        ))
+    }
+
     func startDurationTracking() {
         durationTrackingTask?.cancel()
         durationTrackingTask = Task { [weak self] in

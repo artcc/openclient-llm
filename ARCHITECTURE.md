@@ -10,10 +10,10 @@ View → ViewModel → UseCase → Repository → APIClient / LocalStorage
 
 ## Project Structure
 
-```
-openclient-llm/                    # iOS target
+```text
+openclient-llm/                    # iOS/iPadOS app and shared app code
 ├── App/
-├── Shared/                        # Shared code (iOS + macOS)
+├── Shared/                        # Both app targets
 │   ├── Features/
 │   │   ├── AudioTranscription/
 │   │   │   ├── Models/
@@ -35,6 +35,7 @@ openclient-llm/                    # iOS target
 │   │   │   ├── Repositories/
 │   │   │   └── UseCases/
 │   │   ├── Launch/
+│   │   │   ├── Models/
 │   │   │   ├── UseCases/
 │   │   │   ├── ViewModels/
 │   │   │   └── Views/
@@ -70,14 +71,14 @@ openclient-llm/                    # iOS target
 │   │   ├── Extensions/
 │   │   │   ├── Foundation/
 │   │   │   └── SwiftUI/
-│   │   ├── Managers/              # ShareManager, SpotlightManager, ShortcutManager...
-│   │   ├── Models/                # App-side share payload and other core models
+│   │   ├── Managers/              # Settings, sync, device models, routing and SDKs
+│   │   ├── Models/                # Remote Config, app-side share payload and other core models
 │   │   ├── Networking/
 │   │   │   └── Models/
 │   │   ├── Tips/
 │   │   ├── Utils/
 │   │   └── Views/
-│   └── Resources/
+│   └── Resources/                 # Shared assets, localization and app privacy manifest
 └── Resources/
 
 openclient-llm-macOS/              # macOS target
@@ -85,34 +86,17 @@ openclient-llm-macOS/              # macOS target
 ├── Views/
 └── Resources/
 
-ShareExtension/                    # iOS Share Extension target
+ShareExtension/                    # iOS/iPadOS Share Extension
 ├── App/
-│   ├── ShareViewController.swift  # Entry point (SLComposeServiceViewController)
-│   └── Models/
-│       ├── ShareExtensionItem.swift
-│       └── ShareExtensionStore.swift
+│   └── Models/                    # Extension-side transfer payload and store
 └── Resources/
 
 WidgetsShared/                     # Shared by both WidgetKit extension targets
 ├── App/
-│   ├── WidgetsBundle.swift        # @main entry point
-│   ├── Controls/
-│   │   ├── WidgetsControl.swift   # NewChatControlWidget
-│   │   └── NewChatControlIntent.swift
-│   ├── Intents/
-│   │   └── TaggedConversationsWidgetIntent.swift
-│   ├── Models/
-│   │   ├── AppGroupStore.swift    # Reads/writes App Group shared container
-│   │   ├── WidgetControlStore.swift
-│   │   └── WidgetConversation.swift
-│   └── Widgets/
-│       ├── NewChatWidget.swift
-│       ├── SearchWidget.swift
-│       ├── QuickActionsWidget.swift
-│       ├── ConversationsOverviewWidget.swift
-│       ├── LatestConversationWidget.swift
-│       ├── PinnedConversationsWidget.swift
-│       └── TaggedConversationsWidget.swift
+│   ├── Controls/                  # New Chat control and intent
+│   ├── Intents/                   # Tagged conversations configuration
+│   ├── Models/                    # App Group stores and snapshots shared with both apps
+│   └── Widgets/                   # Providers and views
 └── Resources/
 
 WidgetsExtension-iOS/              # Native iOS/iPadOS WidgetKit extension
@@ -121,18 +105,25 @@ WidgetsExtension-iOS/              # Native iOS/iPadOS WidgetKit extension
 WidgetsExtension-macOS/            # Native macOS WidgetKit extension
 └── Resources/                     # Info.plist and App Group entitlements
 
-openclient-llm-test/               # Unit tests
+openclient-llm-test/               # iOS-hosted unit tests
 ├── Core/
-│   └── Managers/
+│   ├── Managers/
+│   ├── Models/
+│   ├── Networking/
+│   ├── Tips/
+│   └── Utils/
 ├── Features/
-│   ├── AudioTranscription/
 │   ├── Chat/
+│   │   └── Tools/
 │   ├── Home/
+│   ├── ImageGeneration/
 │   ├── Launch/
 │   ├── Models/
 │   ├── Onboarding/
 │   ├── PromptTemplates/
-│   └── Settings/
+│   ├── Settings/
+│   └── TextToSpeech/
+│       └── Models/
 ├── Mocks/                         # Reusable protocol-backed test doubles
 └── Support/                       # Shared test harnesses and infrastructure
 ```
@@ -149,22 +140,31 @@ offering and delegates purchases and restoration to RevenueCat, which owns trans
 | **View** | SwiftUI views. Observes ViewModel state, sends events. No business logic. |
 | **ViewModel** | `@Observable @MainActor`. Receives events through `send(_:)`; coordinates UseCases and selected Managers. Most expose a State enum; Home exposes focused observable routing properties. |
 | **UseCase** | Single business operation. Calls Repositories and Managers. |
-| **Repository** | Data access abstraction (network, cache, local storage). Protocol-based for testability. |
+| **Repository** | Adapts server APIs, on-device inference engines and local storage to feature protocols. |
 | **Manager** | Transversal storage, device, sync, routing, and SDK coordination used where needed across layers. |
-| **APIClient** | Networking via `URLSession` + `async/await`; appends repository endpoint paths to the saved base URL. |
+| **APIClient** | Sends requests and streams responses from the configured LiteLLM/OpenAI-compatible server using `URLSession`. |
+
+`SettingsManager` exposes preferences from `UserDefaults` and delegates server configuration, credentials and the
+MCP authorization scope to `KeychainManager`. Remote Config and model downloads use separate network clients that
+do not inherit the configured server's credentials, custom headers or chat ID.
 
 ## Platform Strategy
 
 - **`Shared/`** — Business logic, models, networking, ViewModels, UseCases, Repositories, Managers, and most views. Referenced by both app targets.
-- **`openclient-llm/`** (outside Shared) — iOS/iPadOS-specific views, app entry point, iOS resources.
+- **On-device inference** — Only the two apps run Foundation Models and MLX. The macOS menu bar chat can use a ready
+  on-device model without a configured server. On iOS and iPadOS, entering the background interrupts MLX generation
+  because a standard background task cannot keep using Metal.
+- **`openclient-llm/`** (outside Shared) — iOS/iPadOS app entry point, app and scene delegates, and platform resources.
 - **`openclient-llm-macOS/`** — macOS-specific views, app entry point, macOS resources. No shared logic duplicated here.
 - **`MACOS_DMG`** — The GitHub workflow builds the same macOS target for direct distribution. It uses
   `app_update.macos_dmg` for updates and skips banners, What's New, App Store reviews, and RevenueCat.
-- **`ShareExtension/`** — iOS/iPadOS Share Extension. It owns compatible write-side payload/store types; the main app owns the read side. They exchange JSON and attachments through `group.com.artcc.openclient-llm`; the extension does not link `Shared/`.
+- **`ShareExtension/`** — The extension and app maintain compatible `ShareExtensionItem` and `ShareExtensionStore`
+  types independently. They exchange JSON and attachments through `group.com.artcc.openclient-llm`; the extension
+  does not link `Shared/`.
 - **`WidgetsShared/`** — Seven widgets and a New Chat control compiled into the native iOS/iPadOS and macOS widget
   extensions. The widget UI does not link the shared feature layer; both extensions read snapshots from the App Group and
   navigate through `openclient://` deep links. `AppGroupStore`, `WidgetConversation`, and `WidgetControlStore` also compile
-  into both apps.
+  into both apps. The widget extensions also use the apps' shared string catalog.
 - **`WidgetsExtension-iOS/` / `WidgetsExtension-macOS/`** — Platform-owned plists and entitlements. Only the iOS extension
   enables complete Data Protection so sensitive widgets are hidden while the device is locked.
 - **`#if os(iOS)` / `#if os(macOS)`** — Used inside shared views for platform-specific UI variations.
@@ -176,13 +176,65 @@ offering and delegates purchases and restoration to RevenueCat, which owns trans
 The iOS and macOS app targets set `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`. The test and extension targets do not;
 tests that access app-isolated types declare `@MainActor` explicitly.
 
+## Model Discovery and Installation
+
+- **Server models** — `FetchModelsUseCase` loads and enriches the configured server's catalog. Both **Local**
+  (such as Ollama) and **Cloud** entries use the server transport.
+- **On Device** — `DeviceModelManager` publishes Apple Intelligence availability and verified MLX installations
+  independently of server discovery. It coordinates downloads and model use across windows.
+- **Download offers** — `RemoteConfigManager` caches `on_device_models` separately for development and production.
+  Each offer supplies a display name, repository ID, pinned revision and capabilities. Removing an offer does not
+  uninstall a model. `DeviceModelManager` applies capability changes to matching installations across open windows.
+
+When the user requests download details, `DeviceModelStore` fetches metadata from Hugging Face at the pinned
+revision and checks provenance, configuration and MLX support. Weight transfer requires a separate confirmation.
+The store verifies file sizes and digests before atomically publishing an installation in the backup-excluded
+`Application Support/DeviceModels` directory. Apple manages its own system model.
+
+## Chat Execution
+
+`ChatViewModel` resolves the conversation's saved model before the new-chat default and captures it for each turn.
+Server IDs that collide with the reserved `openclient:device:` namespace are escaped in the catalog and restored
+on the wire. An unavailable on-device model leaves the history accessible and generation disabled until the model
+becomes available or the user selects another one. Switching an on-device chat to a server model requires confirmation.
+
+```text
+ChatViewModel → StreamMessageUseCase / AgentStreamUseCase / CompactConversationUseCase
+                    └── ChatRepositoryProtocol
+                         ├── ChatRepository      → APIClient → configured server
+                         ├── AppleChatRepository → Foundation Models
+                         └── MLXChatRepository   → MLXChatRuntime → verified local files
+```
+
+The same engine handles the response and any context summaries. `MLXChatRuntime` keeps one resident model and runs
+one generation at a time across windows. Cancellation waits for the generation worker before releasing the reservation.
+During local preparation, the chat keeps a checkpoint so a rejected prompt can restore the draft or prior response.
+
+Models with `.functionCalling` use `AgentStreamUseCase` and `ToolRegistry`; dedicated image models use the separate
+image generation flow. Foundation Models uses guided generation to choose an answer or a tool call. MLX requires
+both `functionCalling` in the cached offer for the installed revision and a compatible verified template. The same
+registry controls offline date, time and memory tools. Server tools require explicit consent scoped to the open chat,
+model and server authorization scope. Speech actions require separate confirmation.
+
+## Conversation Storage and Sync
+
+`ConversationListViewModel` displays local history before requesting synchronization. `ConversationRepository`
+shares a `ConversationStorage` actor for local JSON and a `ConversationSyncCoordinator` that coalesces sync requests.
+`AttachmentRepository` stores attachment files separately, and `ChatDraftStore` saves unsent text for existing chats.
+Private Chat keeps its transcript and draft in memory.
+
+When enabled, `CloudSyncManager` uses private iCloud Documents for conversations, drafts, attachments, folders,
+profile, memories and custom prompt templates. On-device inference uses the same sync preference as server chat.
+Conversation backups and sync carry the model ID, never downloaded weights, runtime caches or tool consent.
+Opening restored history does not trigger a model download.
+
 ## Share Extension Data Flow
 
-```
+```text
 Other App (Telegram, Safari...)
     └── Share Sheet → ShareViewController (extension)
-                          ├── Writes ShareExtensionItem JSON → App Group container
                           ├── Writes attachment binaries   → App Group container/SharePending/
+                          ├── Writes ShareExtensionItem JSON → App Group container/share_pending.json
                           └── Opens openclient://share
 
 openclient://share → SceneDelegate.handle(url:)
@@ -199,24 +251,29 @@ HomeView.onChange(pendingConversation)
             └── .task → processShareItemIfNeeded()
                     ├── viewModel.send(.inputChanged(text/url))
                     ├── viewModel.send(.attachmentAdded(...)) per binary
-                    └── ShareExtensionStore.clear()
+                    ├── ShareExtensionStore.clear()
+                    └── HomeViewModel.send(.shareItemConsumed)
 ```
+
+On iOS and iPadOS, `SendFileToChatIntent` writes the same App Group payload and sets `hasPendingShare` directly.
+Both paths populate the composer without sending a message.
 
 ## Widget Data Flow
 
 ```text
 ConversationRepository
-    ├── Builds lightweight recent, pinned, and tagged snapshots
+    ├── Builds recent and pinned conversation snapshots plus a list of tag names
     ├── AppGroupStore → group.com.artcc.openclient-llm
     └── WidgetCenter.reloadTimelines(ofKind:)
 
 WidgetsExtension-iOS / WidgetsExtension-macOS
     ├── Read WidgetConversation snapshots from AppGroupStore
+    ├── Filter the recent snapshot by the selected tag for Tagged Conversations
     ├── Render the shared WidgetsShared views and providers
     └── Open openclient://new-chat, search, or conversation deep links
 
-NewChatControlWidget
+NewChatControlWidget → NewChatControlIntent
     └── WidgetControlStore.requestNewChat()
-            └── App lifecycle activation consumes the request
+            └── SceneDelegate (iOS/iPadOS) or AppDelegate (macOS) consumes the request on activation
                     └── ShortcutManager.pendingAction = .newChat
 ```

@@ -198,7 +198,7 @@ final class ConversationListViewModel {
 
             var models: [LLMModel] = []
             do {
-                models = try await fetchModelsUseCase.execute()
+                models = fetchModelsUseCase.isConfigured ? try await fetchModelsUseCase.execute() : []
             } catch {
                 // Continue with empty models — user can still view conversations
             }
@@ -306,7 +306,8 @@ private extension ConversationListViewModel {
         guard case .loaded(let loadedState) = state else { return }
 
         let savedModelId = settingsManager.getSelectedModelId()
-        let modelId = loadedState.availableModels.first(where: { $0.id == savedModelId })?.id
+        let modelId = savedModelId.flatMap { LLMModel.isDeviceID($0) ? $0 : nil }
+            ?? loadedState.availableModels.first(where: { $0.id == savedModelId })?.id
             ?? loadedState.availableModels.first?.id
             ?? savedModelId
             ?? ""

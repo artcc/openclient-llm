@@ -11,6 +11,31 @@ import XCTest
 
 @MainActor
 final class ChatRepositoryConfigurationTests: XCTestCase {
+    func test_completions_escapedCatalogIDs_sendOriginalServerIDExactlyOnce() async throws {
+        let api = MockAPIClient()
+        api.requestResult = try MockChatRepository().agentCompletionResult.get()
+        api.streamChunks = [try AgentStreamingFixture.chunk(content: "Hello", finish: "stop")]
+        let sut = ChatRepository(apiClient: api, attachmentRepository: MockAttachmentRepository())
+        let messages = [ChatMessage(role: .user, content: "Hello")]
+
+        for wireID in [LLMModel.appleDeviceID, "~" + LLMModel.appleDeviceID] {
+            let catalogID = LLMModel(id: wireID).asServerCatalogModel().id
+            _ = try await sut.sendMessage(messages: messages, model: catalogID, parameters: .default)
+            XCTAssertEqual(try encodedPayload(api.lastRequestBody)["model"] as? String, wireID)
+
+            for try await _ in sut.streamMessage(messages: messages, model: catalogID, parameters: .default) {}
+            XCTAssertEqual(try encodedPayload(api.lastStreamBody)["model"] as? String, wireID)
+
+            _ = try await sut.agentCompletion(messages: messages, model: catalogID, parameters: .default, tools: nil)
+            XCTAssertEqual(try encodedPayload(api.lastRequestBody)["model"] as? String, wireID)
+
+            for try await _ in sut.streamAgentCompletion(
+                messages: messages, model: catalogID, parameters: .default, tools: nil
+            ) {}
+            XCTAssertEqual(try encodedPayload(api.lastStreamBody)["model"] as? String, wireID)
+        }
+    }
+
     func test_streamMessage_defaultConfiguration_omitsModalities() async throws {
         // Given
         let apiClient = MockAPIClient()

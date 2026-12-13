@@ -18,6 +18,7 @@ final class MenuBarManager: NSObject {
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
     private var serverConfigurationObserver: NSObjectProtocol?
+    private var deviceModelObserver: NSObjectProtocol?
     private var isAuthorizationPending = false
     private let settingsManager: SettingsManagerProtocol
     private var openMainWindow: (@MainActor () -> Void)?
@@ -42,6 +43,13 @@ final class MenuBarManager: NSObject {
                 self?.updateAvailability()
             }
         }
+        deviceModelObserver = NotificationCenter.default.addObserver(
+            forName: .deviceModelsDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateAvailability() }
+        }
         updateAvailability()
     }
 
@@ -52,7 +60,7 @@ final class MenuBarManager: NSObject {
     // MARK: - Private
 
     private func updateAvailability() {
-        if settingsManager.hasValidServerConfiguration() {
+        if !DeviceModelManager.shared.readyModels.isEmpty || settingsManager.hasValidServerConfiguration() {
             setUpStatusItem()
         } else {
             tearDownStatusItem()

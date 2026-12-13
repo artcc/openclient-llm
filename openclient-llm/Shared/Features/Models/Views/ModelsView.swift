@@ -6,6 +6,7 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
 import SwiftUI
 #if os(iOS)
 import UIKit
@@ -36,17 +37,7 @@ struct ModelsView: View {
 
 private extension ModelsView {
     var content: some View {
-        Group {
-            switch viewModel.state {
-            case .loading:
-                ProgressView()
-                    .accessibilityLabel(String(localized: "Loading models..."))
-                    .tint(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            case .loaded(let loadedState):
-                loadedView(loadedState)
-            }
-        }
+        modelsList(viewModel.state)
 #if os(iOS)
         .background {
             if UIDevice.current.userInterfaceIdiom == .pad {
@@ -67,7 +58,13 @@ private extension ModelsView {
             }
         }
         .task {
+            guard ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" else { return }
             viewModel.send(.viewAppeared)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .appDataDidReset)) { _ in
+            modelForDetail = nil
+            ttsCustomVoiceTexts.removeAll()
+            ttsCustomModeActive.removeAll()
         }
         .sheet(item: $modelForDetail) { selection in
             ModelDetailView(model: selection.model) { capabilities in
@@ -78,28 +75,10 @@ private extension ModelsView {
         }
     }
 
-    func loadedView(_ loadedState: ModelsViewModel.LoadedState) -> some View {
-        Group {
-            if let errorMessage = loadedState.errorMessage, loadedState.models.isEmpty {
-                ContentUnavailableView {
-                    Label(String(localized: "Unable to Load Models"), systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(errorMessage)
-                } actions: {
-                    Button(String(localized: "Retry")) {
-                        viewModel.send(.refreshTapped)
-                    }
-                }
-            } else {
-                modelsList(loadedState)
-            }
-        }
-    }
-
-    func modelsList(_ loadedState: ModelsViewModel.LoadedState) -> some View {
+    func modelsList(_ state: ModelsViewModel.State) -> some View {
 #if os(iOS)
         List {
-            modelSections(loadedState)
+            sections(state)
         }
         .refreshable {
             await viewModel.refreshAsync()
@@ -108,11 +87,42 @@ private extension ModelsView {
         .frame(maxWidth: .infinity)
 #else
         Form {
-            modelSections(loadedState)
+            sections(state)
         }
         .formStyle(.grouped)
         .frame(maxWidth: .infinity)
 #endif
+    }
+
+    @ViewBuilder
+    func sections(_ state: ModelsViewModel.State) -> some View {
+        DeviceModelsSection(viewModel: viewModel)
+        switch state {
+        case .loading:
+            ProgressView("Loading server models...")
+        case .loaded(let loaded):
+            if loaded.isRefreshing {
+                ProgressView("Refreshing server models...")
+            } else if let error = loaded.errorMessage {
+                Section("Server") {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                    Button("Retry") { viewModel.send(.refreshTapped) }
+                }
+            } else if !loaded.isServerConfigured {
+                Section("Server") {
+                    Text("Add a server in Settings to use server models.")
+                        .foregroundStyle(.secondary)
+                }
+            } else if !loaded.models.contains(where: { !$0.isAppleNative }) {
+                Section("Server") {
+                    Text("The server returned no models.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if !loaded.models.isEmpty {
+                modelSections(loaded)
+            }
+        }
     }
 
     @ViewBuilder
@@ -226,7 +236,7 @@ private extension ModelsView {
                     HStack(spacing: 12) {
                         providerLogo(model)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(model.id)
+                            Text(model.displayName)
                                 .font(.body.weight(.medium))
                                 .foregroundStyle(.primary)
                                 .multilineTextAlignment(.leading)
@@ -354,7 +364,7 @@ private extension ModelsView {
             HStack(spacing: 12) {
                 providerLogo(model)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(model.id)
+                    Text(model.displayName)
                         .font(.body.weight(.medium))
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.leading)
@@ -473,16 +483,14 @@ private extension ModelsView {
     }
 }
 
-#Preview {
-    ModelsView()
-}
+#Preview { ModelsView() }
 
 #Preview("Realtime") {
-    ModelsView().modelsList(.init(
+    ModelsView().modelsList(.loaded(.init(
         models: [
             LLMModel(id: "voice-a", mode: .realtime, providerName: "OpenAI"),
             LLMModel(id: "voice-b", mode: .realtime, providerName: "Azure")
         ],
         selectedRealtimeModelId: "voice-b"
-    ))
+    )))
 }

@@ -1,10 +1,9 @@
 ¡Hola! Esta actualización viene cargada de novedades.
 
-• OpenClient estrena un logo en 3D que te guiña un ojo al abrir la app. El fondo se adapta al modo claro y oscuro, y la animación respeta el ajuste «Reducir movimiento».
-• Desde la nueva pantalla de bienvenida puedes configurar tu servidor en dos pasos o dejarlo para más tarde.
-• En Mac, hemos agrupado los ajustes del servidor en una tarjeta compacta para que los botones estén siempre a la vista, incluso en ventanas pequeñas.
-• Si quieres apoyar el desarrollo de OpenClient, puedes dejar una propina puntual o elegir una suscripción mensual o anual. Si ya tienes una suscripción, ahora puedes ver tu plan y gestionarlo desde Ajustes.
-• Al actualizar, OpenClient busca automáticamente tus suscripciones anteriores. También puedes restaurar tus compras desde la pantalla de suscripciones.
+• Ya puedes chatear sin conexión en un iPhone, iPad o Mac compatible con Apple Intelligence o con un modelo MLX descargado. No necesitas configurar un servidor.
+• En Modelos puedes consultar qué modelos son compatibles con tu dispositivo y cuánto ocupa cada descarga. También puedes pausar y reanudar las descargas o eliminar modelos sin perder tus chats.
+• Puedes elegir un modelo del dispositivo para una conversación existente o usarlo por defecto en los chats nuevos. OpenClient te pedirá confirmación antes de pasar de un modelo del dispositivo a uno del servidor.
+• Los modelos compatibles pueden consultar la fecha y la hora y usar la memoria sin conexión. Si tienes un servidor configurado, puedes activar o desactivar sus herramientas en cada chat.
 • También hemos corregido errores y pulido pequeños detalles para que la app sea más fiable en el día a día.
 
 Gracias por seguir apoyándonos y por ayudarnos a crear juntos el mejor cliente posible para modelos de lenguaje.

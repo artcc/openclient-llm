@@ -48,8 +48,8 @@ checks below. Never substitute a different model, precision, or source.
 
 ## Remote Download Catalog
 
-Use an optional top-level `on_device_models` array in Remote Config schema version 1. Each offer needs only a
-display name, a Hugging Face repository ID, and a pinned commit. No separately hosted per-model JSON is required.
+Use an optional top-level `on_device_models` array in Remote Config schema version 1. Declare the display name,
+Hugging Face repository ID, pinned commit and capabilities together. No separately hosted per-model JSON is required.
 
 ```json
 {
@@ -57,7 +57,8 @@ display name, a Hugging Face repository ID, and a pinned commit. No separately h
     {
       "name": "Qwen3 1.7B",
       "repo_id": "Qwen/Qwen3-1.7B-MLX-4bit",
-      "revision": "21457c6f51ed54a7c16e988c0844db973815c137"
+      "revision": "21457c6f51ed54a7c16e988c0844db973815c137",
+      "capabilities": ["text", "thinking", "functionCalling"]
     }
   ]
 }
@@ -67,7 +68,18 @@ display name, a Hugging Face repository ID, and a pinned commit. No separately h
   production catalogs independent. Bound the list and field sizes. Require a nonblank `name`, a canonical
   `owner/repository` ID, and a full 40-hex commit SHA. Reject URLs, path traversal, branches, tags, and abbreviated
   revisions. Derive model identity from the namespaced repository ID, never the name, array position, or revision.
+- `capabilities` uses `LLMModel.Capability` raw values. MLX supports `text` (baseline for older offers), `thinking`
+  and `functionCalling`. Ignore unknown or unsupported capabilities. Limit the list to 16 identifiers, each 1–64 ASCII
+  letters, digits or underscores. Do not infer native vision, image generation or web access from tool support.
+- Show declared capabilities before download. For installed models, require both `functionCalling` in the current
+  cached offer for that exact repository and commit and a compatible verified template. A withdrawal or replacement
+  cannot restore tool access from an old receipt. Apply changes across windows between turns without reinstalling.
+  Use the existing tool settings and chat consent, never a separate per-model preference.
 - The array is the complete ordered offer list. Add, rename, reorder, or remove entries without an app release.
+  Never maintain parallel model, revision, or size tables in Swift. Derive runtime limits from verified configuration,
+  file sizes and device resources. Use the packaged tokenizer template and MLX reasoning strategy without injecting
+  model-specific prompt fragments. Any future per-offer setting belongs in this remote contract, subject to local
+  validation and the same hard safety ceilings.
   A valid empty array explicitly withdraws all new downloads. Treat missing, malformed, or conflicting data as a
   failed catalog update, never as an empty list. Decode independently of maintenance, forced updates, and announcements.
 - Validate the list locally and reject duplicate repository IDs before replacing the last valid catalog atomically.
@@ -77,13 +89,15 @@ display name, a Hugging Face repository ID, and a pinned commit. No separately h
   Keep the local installation record for offline use and removal even after delisting. Pin each user-initiated
   transfer to its repository and revision; never silently resume against a replacement.
 - The app enforces trusted publisher identities, exact third-party registry membership, supported runtime profiles,
-  resource ceilings, and tool eligibility locally, including for cached offers. Remote data cannot grant capabilities,
+  resource ceilings, and tool eligibility locally, including for cached offers. Remote data cannot add engine support,
   add trusted publishers, supply executable code, or override consent. New models within those limits can be added
   remotely; changes to the limits or engine support require an app release.
 
 ## Publisher And Artifact Verification
 
 - Prefer compatible releases published by the original developer. First-party releases do not require a registry entry.
+  Keep the publisher allowlist independent of model families, sizes and revisions. For a registered conversion, require
+  a single original checkpoint from a trusted developer with the same variant name before the precision suffix.
   Accept third-party conversions or quantizations only from established organizations when the **exact** Hub repository
   ID, including publisher, variant, size, and precision, is listed in the built-in `MLXLLM.LLMRegistry` of the
   `mlx-swift-lm` revision resolved by the project. Exclude personal uploads, mirrors, community fine-tunes, merges,
@@ -108,7 +122,11 @@ display name, a Hugging Face repository ID, and a pinned commit. No separately h
   Hugging Face at the pinned commit. Verify the returned repository and revision. Never fall back to `main`.
   Cache metadata by repository and revision. On failure, offer retry without disturbing a working installation.
 - Derive architecture, quantization, and required files from the pinned metadata and locally supported runtime
-  profiles. Select only the weights, indexes, configuration, tokenizer, chat template, and notices needed offline.
+  profiles. Check the pinned configuration against the MLX text type registry before transferring weights. Validate
+  dimensions, group alignment, attention projections and cache bounds independently of repository names. Reject
+  conflicting root and nested dimensions. Recheck architecture on resume and offline recovery; keep unsupported
+  installations removable. Check for quantized tensors across the complete weight set. Select only
+  the weights, indexes, configuration, tokenizer, chat template, and notices needed offline.
   Reject unsafe paths, incomplete file sets, unsupported formats, and excessive counts or sizes. Show the total
   download size, license, and compatibility before the user confirms the transfer.
 - Verify file sizes and Hub-provided digests before installation. Require SHA-256 for weights. For regular Git files,
@@ -126,6 +144,9 @@ display name, a Hugging Face repository ID, and a pinned commit. No separately h
 - Report total app-managed storage, including partial downloads. Confirm removal, prevent removal while in use, unload
   idle weights, and remove owned files including caches. Preserve conversations. `ResetAppDataUseCase` cancels work,
   invalidates late callbacks, and clears all app-managed model data; it cannot remove Apple's system model.
+- Use `LogManager` for download, verification, installation, recovery and inference diagnostics. Correlate downloads
+  by a digest of the pinned release. Log bounded phase, asset category, counts, HTTP status and sanitized errors,
+  never paths, signed URLs, credentials, response bodies, prompts or tool arguments.
 
 ## Identity And Selection
 
@@ -144,6 +165,8 @@ display name, a Hugging Face repository ID, and a pinned commit. No separately h
 - Switching an existing on-device conversation to server inference must make clear that subsequent requests can send
   prior context to the server. Selection alone never sends or retries a message. Revalidate before clearing a draft,
   removing a prior answer, or truncating history for edit-and-resend.
+  Keep provisional local edits and compaction in memory until the engine accepts the turn. On rejection restore the
+  transcript, preserve newer composer changes and make the rejected text available when reopening the editor.
 - Keep Version 1 conversation backups and iCloud payloads compatible. The model ID travels with the conversation;
   weights, download state, runtime caches, and remote-tool consent do not. Import, sync, and opening history never
   download models or execute tools. On-device inference does not disable the user's existing iCloud sync settings.
@@ -175,15 +198,15 @@ display name, a Hugging Face repository ID, and a pinned commit. No separately h
   usage, and do not invent token prices. Preserve grouped rendering, interruption markers, and manual retry behavior.
 - Serialize MLX loading and generation across windows, with one resident model and one active generation. Report busy
   state rather than cancelling another chat. Keep loading, hashing, tokenization, and inference off the main actor.
+  Reserve cache and generation memory on every turn, including when reusing resident weights.
   Release idle resources on memory pressure or model replacement. Stop underlying generation on cancellation or loss
   of execution time; discard stale results by chat, turn, and installation identity. No automatic replay.
 
 ## Tools And Network Boundaries
 
-- Text streaming is the baseline. Enable `.functionCalling` only for an engine/model/template combination verified to
-  produce structured calls and accept matching results through OpenClient's loop. Validate Qwen3.5 2B first. A model
-  name, upstream claim, or SDK's automatic tool execution is insufficient. Apple sessions use text only unless they
-  can satisfy the same round, authorization, cancellation, and checkpoint contract.
+- Text streaming is the baseline. MLX requires a compatible framed JSON or XML function template and matching SDK
+  decoder. Apple uses guided generation for one structured call or a direct answer per round, with ordinary streaming
+  when no tools are supplied. A model name or Hub tag is insufficient. Neither SDK executes tools directly.
 - Adapt `ToolDefinition` and structured events to the existing agent protocol. For MLX, signal `.toolCallsDetected`
   on first detection, suppress provisional output, and validate the completed round before execution. If the local
   format omits call IDs by design, assign a unique ID once at the adapter and preserve it through results and history.

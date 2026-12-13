@@ -160,6 +160,7 @@ private extension ChatViewModel {
             fileRelativePath: "",
             transientData: data
         )
+        guard validateDeviceImages([attachment], in: loadedState) else { return }
         loadedState.pendingAttachments.append(attachment)
         state = .loaded(loadedState)
     }

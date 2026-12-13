@@ -26,8 +26,20 @@ extension ChatViewModel {
     }
 
     func effectiveModelConfiguration(for loadedState: LoadedState) -> ChatModelConfiguration {
-        let configuration = loadedState.modelConfiguration
-        return configuration.hasCustomValues ? configuration : settingsManager.getGlobalChatModelConfiguration()
+        let overrides = loadedState.modelConfiguration
+        var configuration = overrides.hasCustomValues ? overrides : settingsManager.getGlobalChatModelConfiguration()
+        if let model = loadedState.selectedModel, model.isOnDevice, let limit = model.maxInputTokens {
+            configuration.contextWindowTokens = min(configuration.contextWindowTokens ?? limit, limit)
+        }
+        return configuration
+    }
+
+    func updateModelParameters(_ parameters: ModelParameters) {
+        guard case .loaded(let loadedState) = state else { return }
+        updateModelConfiguration(ChatModelConfiguration(
+            parameters: parameters,
+            contextWindowTokens: loadedState.contextWindowTokens
+        ))
     }
 
     func updateModelConfiguration(_ configuration: ChatModelConfiguration) {
@@ -61,7 +73,8 @@ extension ChatViewModel {
               let inputRate = model.inputCostPerToken,
               let outputRate = model.outputCostPerToken,
               inputRate > 0 || outputRate > 0 else { return nil }
-        let total = loadedState.messages.compactMap(\.tokenUsage).reduce(0.0) { cost, usage in
+        let serverMessages = loadedState.messages.lazy.filter { $0.generatedOnDevice != true }
+        let total = serverMessages.compactMap(\.tokenUsage).reduce(0.0) { cost, usage in
             cost + Double(usage.promptTokens) * inputRate + Double(usage.completionTokens) * outputRate
         }
         return total > 0 ? total : nil

@@ -14,6 +14,7 @@ struct ChatModelParametersView: View {
     let configuration: ChatModelConfiguration
     var isGlobal = false
     var estimatedCost: Double?
+    var deviceModel: LLMModel?
     let onSave: (ChatModelConfiguration) -> Void
     @Binding var isPresented: Bool
 
@@ -107,6 +108,16 @@ private extension ChatModelParametersView {
                 Text(configurationDescription)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                if let deviceModel, let context = deviceModel.maxInputTokens, let output = deviceModel.maxOutputTokens {
+                    Text("On this device: up to \(context) context tokens and \(output) output tokens.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if deviceModel.id == LLMModel.appleDeviceID {
+                        Text("Apple Intelligence limits temperature to 1.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
 
             if let estimatedCost, estimatedCost > 0 {
