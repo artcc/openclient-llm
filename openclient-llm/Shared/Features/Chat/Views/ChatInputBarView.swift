@@ -8,6 +8,9 @@
 
 import SwiftUI
 import TipKit
+#if os(macOS)
+import AppKit
+#endif
 
 struct ChatInputBarView: View {
     // MARK: - Properties
@@ -188,6 +191,13 @@ private extension ChatInputBarView {
                 .lineLimit(1...5)
 #if os(iOS)
                 .submitLabel(.send)
+#elseif os(macOS)
+                .onKeyPress(keys: [.return]) { press in
+                    guard press.modifiers == .shift else { return .ignored }
+                    let newline = #selector(NSStandardKeyBindingResponding.insertNewlineIgnoringFieldEditor(_:))
+                    NSApp.sendAction(newline, to: nil, from: nil)
+                    return .handled
+                }
 #endif
                 .onSubmit(onSend)
                 .frame(maxWidth: .infinity, minHeight: 44)

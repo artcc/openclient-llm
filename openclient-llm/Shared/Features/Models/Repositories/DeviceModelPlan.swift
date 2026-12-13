@@ -355,9 +355,11 @@ private nonisolated struct DeviceModelDimensions: Decodable {
         // The attention projection can be wider than hidden_size. Bound the FP16 key/value cache separately.
         let projection = numAttentionHeads * width
         guard projection <= 4_096, projection.isMultiple(of: groupSize) else { return nil }
+        // The FP16 storage width is fixed even on Intel Macs, where Swift's Float16 is unavailable.
+        let bytesPerFP16 = 2
         return DeviceModelContext(
             modelType: config.modelType, positions: maxPositionEmbeddings,
-            cacheBytesPerToken: 2 * MemoryLayout<Float16>.size * numHiddenLayers * numKeyValueHeads * width,
+            cacheBytesPerToken: 2 * bytesPerFP16 * numHiddenLayers * numKeyValueHeads * width,
             maxOutputTokens: output
         )
     }

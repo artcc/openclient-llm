@@ -96,6 +96,7 @@ applyTo: "{openclient-llm/Shared/Features/Chat/**/*.swift,openclient-llm/Shared/
 - Adapt its arrangement as text, attachments, tools, speech, and available width change; do not force one fixed horizontal
   layout across iPhone, iPad, and macOS.
 - Let text entry grow within the feature-defined bounds while keeping primary controls reachable.
+- On macOS, Return sends the message. Shift-Return and Option-Return insert a newline at the current selection.
 - Reflect action availability explicitly. Sending, stopping, attaching, speaking, and tool-related controls must match the
   current model selection, input, permission, capability, and streaming state.
 - Preserve draft content and pending attachments across incidental layout or focus changes.

@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
-## [1.8.0-build-152] - Unreleased
+## [1.8.0-build-153] - Unreleased
 
 ### Added
 
@@ -18,6 +18,7 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guideli
 - Compatible on-device models can use date, time and memory offline and access configured server tools with permission for each chat.
 - The new `search_mcp_tools` function lets any tool-capable model find enabled MCP tools on demand, leaving more context for the conversation.
 - Debug logs report on-device model download, verification, installation and inference failures.
+- Shift-Return now inserts a line break in the macOS chat composer, just like Option-Return.
 
 ### Security
 
