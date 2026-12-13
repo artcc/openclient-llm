@@ -10,6 +10,7 @@ import SwiftUI
 
 struct DeviceModelsSection: View {
     let viewModel: ModelsViewModel
+    let showsServerProgress: Bool
     @State private var selection: DeviceModelManager.Entry?
 
     var body: some View {
@@ -30,8 +31,6 @@ struct DeviceModelsSection: View {
             if let error = manager.inventoryError {
                 Label(error, systemImage: "exclamationmark.triangle")
                 Button("Retry") { viewModel.send(.refreshTapped) }
-            } else if manager.totalBytes == nil {
-                ProgressView("Checking on-device models...")
             }
         } header: {
 #if os(macOS)
@@ -52,6 +51,15 @@ struct DeviceModelsSection: View {
                 Text("Choose a ready model as the default for new chats. Text generation runs on this device.")
                 if let bytes = manager.totalBytes {
                     Text("Model storage including partial downloads: \(deviceModelBytes(bytes))")
+                } else if manager.inventoryError == nil {
+                    Text("Checking on-device models...")
+                }
+                if showsServerProgress {
+                    ProgressView()
+                        .progressViewStyle(.circular)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 16)
+                        .accessibilityLabel("Loading...")
                 }
             }
         }

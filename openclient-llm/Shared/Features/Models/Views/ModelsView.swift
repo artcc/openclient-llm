@@ -16,6 +16,7 @@ struct ModelsView: View {
     // MARK: - Properties
 
     @State private var viewModel = ModelsViewModel()
+    @State private var isPullRefreshing = false
     @State private var ttsCustomVoiceTexts: [String: String] = [:]
     @State private var ttsCustomModeActive: Set<String> = []
     @State private var modelForDetail: ModelDetailSelection?
@@ -24,9 +25,7 @@ struct ModelsView: View {
 
     var body: some View {
 #if os(iOS)
-        NavigationStack {
-            content
-        }
+        NavigationStack { content }
 #else
         content
 #endif
@@ -49,12 +48,11 @@ private extension ModelsView {
         .navigationTitle(String(localized: "Models"))
         .toolbar {
             ToolbarItem(placement: .automatic) {
-                Button {
+                let showsProgress = viewModel.state != .loading && viewModel.isLoadingModels && !isPullRefreshing
+                ToolbarRefreshButton(isRefreshing: showsProgress) {
                     viewModel.send(.refreshTapped)
-                } label: {
-                    Image(systemName: "arrow.clockwise")
                 }
-                .accessibilityLabel(String(localized: "Refresh"))
+                .disabled(viewModel.state == .loading || isPullRefreshing)
             }
         }
         .task {
@@ -77,51 +75,40 @@ private extension ModelsView {
 
     func modelsList(_ state: ModelsViewModel.State) -> some View {
 #if os(iOS)
-        List {
-            sections(state)
-        }
-        .refreshable {
-            await viewModel.refreshAsync()
-        }
-        .frame(maxWidth: 900)
-        .frame(maxWidth: .infinity)
+        List { sections(state) }
+            .refreshable {
+                isPullRefreshing = true
+                defer { isPullRefreshing = false }
+                await viewModel.refreshAsync()
+            }
+            .frame(maxWidth: 900)
+            .frame(maxWidth: .infinity)
 #else
-        Form {
-            sections(state)
-        }
-        .formStyle(.grouped)
-        .frame(maxWidth: .infinity)
+        Form { sections(state) }
+            .formStyle(.grouped)
+            .frame(maxWidth: .infinity)
 #endif
     }
 
     @ViewBuilder
     func sections(_ state: ModelsViewModel.State) -> some View {
-        DeviceModelsSection(viewModel: viewModel)
-        switch state {
-        case .loading:
-            ProgressView("Loading server models...")
-        case .loaded(let loaded):
-            if loaded.isRefreshing {
-                ProgressView("Refreshing server models...")
-            } else if let error = loaded.errorMessage {
+        DeviceModelsSection(viewModel: viewModel, showsServerProgress: state == .loading && !isPullRefreshing)
+        if case .loaded(let loaded) = state {
+            if let error = loaded.errorMessage {
                 Section("Server") {
                     Label(error, systemImage: "exclamationmark.triangle")
                     Button("Retry") { viewModel.send(.refreshTapped) }
                 }
             } else if !loaded.isServerConfigured {
                 Section("Server") {
-                    Text("Add a server in Settings to use server models.")
-                        .foregroundStyle(.secondary)
+                    Text("Add a server in Settings to use server models.").foregroundStyle(.secondary)
                 }
-            } else if !loaded.models.contains(where: { !$0.isAppleNative }) {
+            } else if !loaded.isRefreshing && !loaded.models.contains(where: { !$0.isAppleNative }) {
                 Section("Server") {
-                    Text("The server returned no models.")
-                        .foregroundStyle(.secondary)
+                    Text("The server returned no models.").foregroundStyle(.secondary)
                 }
             }
-            if !loaded.models.isEmpty {
-                modelSections(loaded)
-            }
+            if !loaded.models.isEmpty { modelSections(loaded) }
         }
     }
 

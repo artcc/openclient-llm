@@ -79,6 +79,7 @@ final class ConversationListViewModel {
     }
 
     private(set) var state: State
+    private(set) var isRefreshingManually = false
     let folderRepository: any ConversationFolderRepositoryProtocol
     var requestedScope: ConversationFolderScope = .all
     var folderLoadID = UUID()
@@ -154,7 +155,12 @@ final class ConversationListViewModel {
         case .newPrivateConversationTapped:
             onPrivateChatSelected?()
         case .refreshTapped:
-            refresh()
+            guard !isRefreshingManually else { return }
+            isRefreshingManually = true
+            Task {
+                defer { isRefreshingManually = false }
+                await refreshAsync()
+            }
         case .conversation(let event):
             handleConversationEvent(event)
         case .filter(let event):
@@ -164,13 +170,9 @@ final class ConversationListViewModel {
         }
     }
 
-    func refresh() {
-        Task { await synchronizeAndReloadConversations() }
-    }
+    func refresh() { Task { await refreshAsync() } }
 
-    func refreshAsync() async {
-        await synchronizeAndReloadConversations()
-    }
+    func refreshAsync() async { await synchronizeAndReloadConversations() }
 
     func loadData() {
         guard !hasStartedInitialLoad else { return }
@@ -494,5 +496,4 @@ private extension ConversationListViewModel {
             state = .loaded(currentState)
         }
     }
-
 }

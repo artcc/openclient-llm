@@ -79,6 +79,11 @@ final class ModelsViewModel {
     private(set) var state: State
     let deviceModels: DeviceModelManager
 
+    var isLoadingModels: Bool {
+        guard case .loaded(let loaded) = state else { return true }
+        return loaded.isRefreshing || deviceTask != nil
+    }
+
     var selectedModelID: String? {
         guard case .loaded(let loaded) = state else { return loadingSelection }
         return loaded.selectedModelId
@@ -88,7 +93,7 @@ final class ModelsViewModel {
     private let settingsManager: SettingsManagerProtocol
     private var loadingSelection: String?
     @ObservationIgnored private var serverTask: Task<Void, Never>?
-    @ObservationIgnored private var deviceTask: Task<Void, Never>?
+    private var deviceTask: Task<Void, Never>?
     @ObservationIgnored private var configurationChanges: AnyCancellable?
     private var hasStartedInitialLoad = false
 
@@ -145,7 +150,7 @@ final class ModelsViewModel {
     }
 
     func refreshAsync() async {
-        send(.refreshTapped)
+        if serverTask == nil { send(.refreshTapped) }
         let server = serverTask
         await deviceTask?.value
         await server?.value
@@ -169,9 +174,11 @@ private extension ModelsViewModel {
 
     func refreshDeviceModels() {
         deviceTask?.cancel()
-        deviceTask = Task { [deviceModels] in
+        deviceTask = Task { [weak self, deviceModels] in
             guard !Task.isCancelled else { return }
             await deviceModels.refresh()
+            guard !Task.isCancelled else { return }
+            self?.deviceTask = nil
         }
     }
 
@@ -192,6 +199,8 @@ private extension ModelsViewModel {
         serverTask = Task { [weak self] in
             guard !Task.isCancelled else { return }
             await self?.performRefresh()
+            guard !Task.isCancelled else { return }
+            self?.serverTask = nil
         }
     }
 

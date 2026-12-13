@@ -224,25 +224,46 @@ final class ModelsViewModelTests: XCTestCase {
 
     // MARK: - Tests — refreshTapped
 
-    func test_send_refreshTapped_reloadsModels() async throws {
+    func test_send_refreshTapped_keepsCurrentModelsVisibleUntilReloadCompletes() async {
         // Given
         mockFetchModels.result = .success([LLMModel(id: "gpt-4")])
         sut.send(.viewAppeared)
-        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(sut.isLoadingModels)
+        await sut.refreshAsync()
+        XCTAssertFalse(sut.isLoadingModels)
+        guard case .loaded(let initial) = sut.state else { return XCTFail("Expected initial catalog") }
 
         let updatedModels = [LLMModel(id: "gpt-4"), LLMModel(id: "claude-3")]
         mockFetchModels.result = .success(updatedModels)
 
         // When
         sut.send(.refreshTapped)
-        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(sut.isLoadingModels)
+        guard case .loaded(let refreshing) = sut.state else { return XCTFail("Expected visible catalog") }
+        XCTAssertEqual(refreshing.models, initial.models)
+        await sut.refreshAsync()
 
         // Then
-        guard case .loaded(let loadedState) = sut.state else {
-            XCTFail("Expected loaded state")
-            return
-        }
-        XCTAssertEqual(loadedState.models.count, 3) // 2 updated models + Apple STT sentinel
+        XCTAssertFalse(sut.isLoadingModels)
+        guard case .loaded(let loaded) = sut.state else { return XCTFail("Expected updated catalog") }
+        XCTAssertEqual(loaded.models.filter { !$0.isAppleNative }, updatedModels)
+    }
+
+    func test_refreshAsync_serverFailure_stopsLoadingAndPreservesCurrentModels() async {
+        let models = [LLMModel(id: "chat")]
+        sut = ModelsViewModel(
+            state: .loaded(.init(models: models)),
+            fetchModelsUseCase: mockFetchModels,
+            settingsManager: mockSettingsManager
+        )
+        mockFetchModels.result = .failure(APIError.serverUnreachable)
+
+        await sut.refreshAsync()
+
+        XCTAssertFalse(sut.isLoadingModels)
+        guard case .loaded(let loaded) = sut.state else { return XCTFail("Expected previous catalog") }
+        XCTAssertEqual(loaded.models, models)
+        XCTAssertNotNil(loaded.errorMessage)
     }
 
     // MARK: - Tests — modelTapped
