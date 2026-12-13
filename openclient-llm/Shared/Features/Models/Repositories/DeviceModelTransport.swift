@@ -60,7 +60,7 @@ nonisolated struct DeviceModelRequest: Sendable {
             guard original.count == 6 else { return false }
             let cache = ["/", "api", "resolve-cache", "models", original[1], original[2], original[4], original[5]]
             return destination.pathComponents == cache || destination.pathComponents == original
-        case "cas-bridge.xethub.hf.co", "cdn-lfs.huggingface.co", "cdn-lfs.hf.co",
+        case "us.aws.cdn.hf.co", "cas-bridge.xethub.hf.co", "cdn-lfs.huggingface.co", "cdn-lfs.hf.co",
              "cdn-lfs-us-1.hf.co", "cdn-lfs-eu-1.hf.co":
             return true
         default:

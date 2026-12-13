@@ -33,6 +33,26 @@ final class DeviceModelRequestTests: XCTestCase {
         }
     }
 
+    func test_validate_huggingFaceAWSRedirect_acceptsInitialAndResumedWeightsOnlyOnTrustedHost() throws {
+        let path = "/xet-bridge-us/\(String(repeating: "a", count: 24))/\(String(repeating: "b", count: 64))"
+        let cdn = try XCTUnwrap(URL(string: "https://us.aws.cdn.hf.co\(path)?signature=example"))
+        let initial = try DeviceModelRequest(offer: offer, file: file)
+        let resumed = try DeviceModelRequest(offer: offer, file: file, offset: 16)
+
+        XCTAssertTrue(initial.allows(cdn))
+        XCTAssertNoThrow(try initial.validate(XCTUnwrap(HTTPURLResponse(
+            url: cdn, statusCode: 200, httpVersion: nil, headerFields: ["Content-Length": "100"]
+        ))))
+        XCTAssertEqual(resumed.request(to: cdn).value(forHTTPHeaderField: "Range"), "bytes=16-")
+        XCTAssertNoThrow(try resumed.validate(XCTUnwrap(HTTPURLResponse(
+            url: cdn, statusCode: 206, httpVersion: nil,
+            headerFields: ["Content-Length": "84", "Content-Range": "bytes 16-99/100"]
+        ))))
+        XCTAssertFalse(try DeviceModelRequest(offer: offer).allows(cdn))
+        XCTAssertFalse(initial.allows(try XCTUnwrap(URL(string: "https://us.aws.cdn.hf.co.example.org\(path)"))))
+        XCTAssertFalse(initial.allows(try XCTUnwrap(URL(string: "http://us.aws.cdn.hf.co\(path)"))))
+    }
+
     func test_validate_resume_requiresExactInterval() throws {
         let request = try DeviceModelRequest(offer: offer, file: file, offset: 16)
         for (code, range) in [(200, "bytes 16-99/100"), (206, "bytes 15-99/100"), (206, "bytes 16-99/101")] {
