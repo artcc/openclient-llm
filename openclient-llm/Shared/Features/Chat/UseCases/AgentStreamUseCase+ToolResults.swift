@@ -11,18 +11,29 @@ import Foundation
 extension AgentStreamUseCase {
     private static let maximumToolResultCharacters = 12_000
 
-    func toolResultCharacterLimit(
-        requestMessages: [ChatMessage],
-        contextWindowTokens: Int?,
-        tools: [ToolDefinition],
-        resultCount: Int
-    ) throws -> Int {
-        guard let contextWindowTokens, contextWindowTokens > 0 else { return Self.maximumToolResultCharacters }
+    func toolRoundBudget(
+        requestMessages: [ChatMessage], promptTokens: Int?, contextWindowTokens: Int?, tools: [ToolDefinition]
+    ) -> Int? {
+        guard let contextWindowTokens, contextWindowTokens > 0 else { return nil }
         let systemPrompt = requestMessages.first(where: { $0.role == .system })?.content ?? ""
         let messages = requestMessages.filter { $0.role != .system }
         let builder = ContextWindowBuilder()
-        let estimated = builder.estimatedInputTokens(messages: messages, systemPrompt: systemPrompt, tools: tools)
-        let remaining = builder.usableInputTokens(for: contextWindowTokens) - estimated
+        var input = builder.estimatedInputTokens(messages: messages, systemPrompt: systemPrompt)
+        if repository.checksTokenizedPrompt, let promptTokens, promptTokens > 0 {
+            // The measured prompt already included direct tools. Charge them once with the next transcript.
+            let direct = builder.estimatedInputTokens(messages: [], systemPrompt: "", tools: tools)
+            input = min(input, max(0, promptTokens - direct))
+        }
+        return builder.usableInputTokens(for: contextWindowTokens) - input
+    }
+
+    func toolResultCharacterLimit(
+        budget: Int?, transcript: [ChatMessage], tools: [ToolDefinition], resultCount: Int
+    ) throws -> Int {
+        guard let budget else { return Self.maximumToolResultCharacters }
+        let remaining = budget - ContextWindowBuilder().estimatedInputTokens(
+            messages: transcript, systemPrompt: "", tools: tools
+        )
         guard remaining >= 0 else { throw ChatContextError.latestTurnExceedsContextWindow }
         let tokensPerResult = remaining / max(1, resultCount)
         return min(tokensPerResult, Self.maximumToolResultCharacters / 3) * 3
@@ -30,7 +41,7 @@ extension AgentStreamUseCase {
 
     func selectMCPTools(
         _ results: [ToolCallResult], previous: [String], context: AgentLoopContext,
-        messages: [ChatMessage], maximum: Int
+        transcript: [ChatMessage], budget: Int?
     ) -> [String] {
         let searches = results.map(\.executionResult.mcpMatches).filter { !$0.isEmpty }
         // Interleave parallel searches so one broad query cannot consume all available slots.
@@ -39,20 +50,18 @@ extension AgentStreamUseCase {
             for matches in searches where rank < matches.count { candidates.append(matches[rank]) }
         }
         let builder = ContextWindowBuilder()
-        let prompt = messages.first(where: { $0.role == .system })?.content ?? ""
-        let input = builder.estimatedInputTokens(messages: messages.filter { $0.role != .system }, systemPrompt: prompt)
-        let budget = context.contextWindowTokens.flatMap { $0 > 0 ? builder.usableInputTokens(for: $0) - input : nil }
+        let available = budget.map { $0 - builder.estimatedInputTokens(messages: transcript, systemPrompt: "") }
         var definitions = context.toolRegistry.definitions
         var selected: [String] = []
         var seen = Set<String>()
         for name in candidates + previous where seen.insert(name).inserted {
             guard let tool = context.toolRegistry.mcpDefinition(named: name) else { continue }
-            if let budget, builder.estimatedInputTokens(
+            if let available, builder.estimatedInputTokens(
                 messages: [], systemPrompt: "", tools: definitions + [tool]
-            ) > budget { continue }
+            ) > available { continue }
             definitions.append(tool)
             selected.append(name)
-            if selected.count == maximum { break }
+            if selected.count == Self.maxToolCallsPerIteration { break }
         }
         return selected
     }

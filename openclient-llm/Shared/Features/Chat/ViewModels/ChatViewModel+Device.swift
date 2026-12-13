@@ -28,6 +28,9 @@ extension LLMModel {
 extension ChatViewModel.LoadedState {
     var isDeviceChat: Bool { selectedModel?.isOnDevice == true || unavailableDeviceID != nil }
 
+    // New Chat may already have an ID before its first accepted turn.
+    var hasTurnToPersist: Bool { !isDeviceChat || !messages.isEmpty }
+
     var canAttachImages: Bool {
         if isDeviceChat { return deviceImageInputAllowed }
         return selectedModel?.mode != .imageGeneration || selectedModel?.supportsNativeVision == true
@@ -88,6 +91,15 @@ extension ChatViewModel {
         if error != nil { scheduleErrorDismiss() }
     }
 
+    func refreshToolsAfterModelChange(in current: LoadedState) {
+        if !current.isDeviceChat {
+            refreshMCPTools()
+        } else if loadTask == nil, current.modelCatalogScope != nil || fetchModelsUseCase.isConfigured,
+                  current.modelCatalogScope != settingsManager.getMCPAuthorizationScope() {
+            reloadServerCatalogForDeviceChat()
+        }
+    }
+
     func reloadServerCatalogForDeviceChat() {
         setServerTools(nil)
         stopSpeaking()
@@ -112,7 +124,7 @@ extension ChatViewModel {
         }
         let audio = resolveAudioModelIdsUseCase.execute(from: models)
         current.ttsModelId = audio.ttsModelId
-        if !current.isRecording && !current.isTranscribing && !current.isStartingRecording {
+        if current.isDeviceChat || (!current.isRecording && !current.isTranscribing && !current.isStartingRecording) {
             current.transcriptionModelId = audio.transcriptionModelId
         }
         if !current.isDeviceChat || current.deviceToolConsent != nil { refreshContextUsage(in: &current) }
@@ -233,6 +245,18 @@ extension ChatViewModel {
         let sendingDraft: Bool
         var provisionalIDs: Set<UUID> = []
         var edit: RejectedEdit?
+        var hasProvisionalText = false
+
+        func restoreSummary(in current: inout LoadedState) {
+            if let cursor = original.conversation?.contextSummaryCursorMessageId,
+               !current.messages.contains(where: { $0.id == cursor }) {
+                current.conversation?.contextSummary = nil
+                current.conversation?.contextSummaryCursorMessageId = nil
+                return
+            }
+            current.conversation?.contextSummary = original.conversation?.contextSummary
+            current.conversation?.contextSummaryCursorMessageId = original.conversation?.contextSummaryCursorMessageId
+        }
     }
 
     struct RejectedEdit: Equatable {
@@ -240,9 +264,32 @@ extension ChatViewModel {
         let text: String
     }
 
-    func restoreRejectedDeviceTurn(in current: inout LoadedState) {
+    func updateDeviceTurn(for event: AgentEvent) {
+        guard deviceTurn != nil else { return }
+        // A tool-call marker can invalidate preceding text before the call is validated.
+        switch event {
+        case .token(let text), .reasoning(let text):
+            if !text.isEmpty { deviceTurn?.hasProvisionalText = true }
+        case .responseDiscarded:
+            deviceTurn?.hasProvisionalText = false
+        case .usage, .promptUsage:
+            break
+        case .completed, .toolCallStarted, .toolCallCompleted, .transcriptAppended, .image, .generatedImage:
+            deviceTurn = nil
+        }
+    }
+
+    func restoreRejectedDeviceTurn(in current: inout LoadedState, keepSentMessage: Bool = false) {
         guard let turn = deviceTurn, current.chatID == turn.original.chatID else { return }
         deviceTurn = nil
+        guard !turn.hasProvisionalText else { return }
+        let hasDraft = editingText != nil || !current.inputText.isEmpty || !current.pendingAttachments.isEmpty
+        if turn.sendingDraft, keepSentMessage || hasDraft {
+            // Cancellation can close the composer. Retain the sent message and its attachments together.
+            current.messages.removeAll { $0.role == .assistant && turn.provisionalIDs.contains($0.id) }
+            turn.restoreSummary(in: &current)
+            return
+        }
         let original = turn.original
         let live = Dictionary(current.messages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let originalIDs = Set(original.messages.map(\.id))
@@ -256,17 +303,14 @@ extension ChatViewModel {
             return restored
         } + concurrent
         if let edit = turn.edit { current.rejectedEdit = edit }
-        current.conversation?.contextSummary = original.conversation?.contextSummary
-        current.conversation?.contextSummaryCursorMessageId = original.conversation?.contextSummaryCursorMessageId
+        turn.restoreSummary(in: &current)
         if original.conversation == nil && concurrent.isEmpty { current.conversation = nil }
         guard turn.sendingDraft else { return }
         if original.conversation?.title.isEmpty == true && concurrent.isEmpty { current.conversation?.title = "" }
-        if current.inputText.isEmpty && editingText == nil {
-            current.inputText = original.inputText
-            current.inputRevision += 1
-            scheduleDraftSave(current.inputText, for: current)
-        }
-        current.pendingAttachments.insert(contentsOf: original.pendingAttachments, at: 0)
+        current.inputText = original.inputText
+        current.inputRevision += 1
+        current.pendingAttachments = original.pendingAttachments
+        scheduleDraftSave(current.inputText, for: current)
     }
 
     func reconcilePersistedModel(in current: inout LoadedState) {

@@ -154,6 +154,9 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   in the existing `Conversation.modelId` and selected-model preference, independent of server URL, installation path,
   and artifact revision. Resolve only known local entries. Disambiguate colliding server IDs at the catalog boundary;
   never dispatch by display name, provider string, or an untrusted prefix alone. Preserve existing server IDs on wire.
+  Keep server IDs literal in preferences, including capability and voice keys. Mark on-device preferences explicitly.
+  Persist local identity inside `modelId` as specified in `conversation-backup-format.instructions.md` so older
+  clients cannot strip the source when editing metadata.
 - Show ready entries in the existing chat selector with a readable name and on-device indicator. Allow selection as
   the default through `SettingsManager`. Downloading or discovering a model does not change the default. Refresh
   availability across open windows after install, removal, reset, or system changes without retargeting a turn.
@@ -167,6 +170,7 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   removing a prior answer, or truncating history for edit-and-resend.
   Keep provisional local edits and compaction in memory until the engine accepts the turn. On rejection restore the
   transcript, preserve newer composer changes and make the rejected text available when reopening the editor.
+  Keep an already submitted message with its attachments on cancellation or when a newer draft occupies the composer.
 - Keep Version 1 conversation backups and iCloud payloads compatible. The model ID travels with the conversation;
   weights, download state, runtime caches, and remote-tool consent do not. Import, sync, and opening history never
   download models or execute tools. On-device inference does not disable the user's existing iCloud sync settings.
@@ -188,11 +192,16 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
 - Project OpenClient's prepared messages into the engine's supported template or transcript exactly once. Preserve
   role boundaries, system instructions, summary, ordered tool calls and results, and extracted document text. Treat
   historical calls as data. Do not append a second SDK-maintained history or reuse session state across chats.
+  Represent rejected historical arguments as escaped data. Reject unreadable PDFs on the current turn; mark missing
+  document text explicitly in older turns so an unreadable attachment cannot prevent further conversation.
   Preserve Private Chat exclusions for profile, memory, compaction, drafts, and persistence.
 - Apply the existing whole-block parameter precedence. Map supported temperature, top P, and output limits; disclose
   unsupported controls without overwriting preferences. Bound the effective context by the engine and device limits.
   Use the same budget for display, compaction, and agent rounds. Check the formatted prompt, tool schemas, and output
   reserve against the runtime token budget before generation. Reject an oversized latest turn without splitting it.
+  When only one live MLX turn remains, pass it intact to the tokenizer in both plain and agent requests. A byte
+  estimate alone cannot establish that the formatted prompt exceeds the window. Use the measured MLX prompt to
+  correct overestimates when budgeting tool results and deferred schemas, then tokenize the next request again.
 - Use the system-reported window for Apple. For MLX, read `max_position_embeddings` from the verified text
   configuration, including on offline recovery of older installations. Show the declared window separately when the
   device's available KV budget and the model's cache cost per token require a smaller window. Do not invent limits
@@ -242,7 +251,8 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   chat-triggered MCP discovery and refresh, including settings notifications. Recheck consent and scope before dispatch
   and after suspension. Revocation cancels affected work and pending approvals; stale results cannot enter history.
 - Local text chat must work offline after a cold launch. Do not automatically load remote Markdown images from a
-  local response. Server speech actions are separate explicit actions, never authorized by the tool switch. Identify
+  local response or in a local chat whose history may have lost per-message origin metadata. Server speech actions
+  are separate explicit actions, never authorized by the tool switch. Identify
   remote processing before sending text or audio. Do not describe the entire app as offline when sync or server
   features are enabled.
 

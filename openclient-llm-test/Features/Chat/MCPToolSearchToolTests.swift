@@ -107,6 +107,22 @@ final class MCPToolSearchToolTests: XCTestCase {
         XCTAssertEqual(Set(parameter.mcpMatches), [target.toolName, other.toolName])
     }
 
+    func test_execute_serviceWordsInName_ranksExactMatchWithinRoundLimit() async throws {
+        let target = tool("google_drive_search", service: "Google Drive")
+        let others = (1...8).map { tool("google_drive_export_\($0)", description: "Search before exporting") }
+        let catalog = others + [target]
+        let call = search("Google Drive search")
+        let sut = MCPToolSearchTool(catalog: catalog, servers: [])
+        let repository = RecordingAgentRepository(responses: [response([call]), response()])
+
+        let ranked = try await sut.execute(arguments: call.function.arguments)
+        try await run(ToolRegistry(tools: catalog), repository: repository)
+
+        XCTAssertEqual(ranked.mcpMatches.first, target.toolName)
+        let next = try XCTUnwrap(repository.toolRequests.last ?? nil)
+        XCTAssertTrue(next.contains { $0.function.name == target.toolName })
+    }
+
     func test_execute_sameOperationAcrossServices_disambiguatesSelectedFunctions() async throws {
         let first = tool("getReport", service: "Studio")
         let second = tool("getReport", service: "Warehouse")
@@ -122,6 +138,54 @@ final class MCPToolSearchToolTests: XCTestCase {
             XCTAssertTrue(function.description.contains(item.serviceName))
             XCTAssertTrue(function.description.contains(item.rawName))
         }
+    }
+
+    func test_execute_exactAction_outranksServiceWordsWithAnIncidentalDescriptionMatch() async throws {
+        let service = "Google Cloud Storage"
+        let others = (1...8).map {
+            tool("google_cloud_storage_export_\($0)", service: service, description: "Search getReport get report")
+        }
+        let cases = [("search", "search"), ("search_objects", "search"),
+                     ("getReport", "getReport"), ("getReport", "get report")]
+        for (name, query) in cases {
+            let target = tool(name, service: service)
+            let call = search("\(service) \(query)")
+            let repository = RecordingAgentRepository(responses: [response([call]), response()])
+
+            try await run(ToolRegistry(tools: others + [target]), repository: repository)
+
+            let next = try XCTUnwrap(repository.toolRequests.last ?? nil)
+            XCTAssertTrue(next.contains { $0.function.name == target.toolName }, query)
+        }
+    }
+
+    func test_execute_requiredParameterWithoutProperties_findsTheTool() async throws {
+        let data = Data(#"{"name":"lookup","inputSchema":{"type":"object","required":["query"]}}"#.utf8)
+        let info = try JSONDecoder().decode(MCPToolInfo.self, from: data)
+        let item = MCPTool(
+            serverId: "catalog", toolName: info.prefixedName, rawName: info.name, description: "Retrieve entries",
+            parameters: MCPTool.toolParameters(from: info), repository: MCPRepository(apiClient: MockAPIClient()),
+            inputSchema: info.inputSchema
+        )
+        let result = try await MCPToolSearchTool(catalog: [item], servers: []).execute(arguments: #"{"query":"query"}"#)
+        XCTAssertEqual(result.mcpMatches, [item.toolName])
+    }
+
+    func test_execute_nestedArrayParameter_findsTheTool() async throws {
+        let data = Data(#"""
+        {"name":"lookup","inputSchema":{"type":"object","properties":{
+          "filter":{"type":"array","items":{"type":"object","properties":{"postalCode":{"type":"string"}}}}
+        }}}
+        """#.utf8)
+        let info = try JSONDecoder().decode(MCPToolInfo.self, from: data)
+        let item = MCPTool(
+            serverId: "catalog", toolName: info.prefixedName, rawName: info.name, description: "Retrieve entries",
+            parameters: MCPTool.toolParameters(from: info), repository: MCPRepository(apiClient: MockAPIClient()),
+            inputSchema: info.inputSchema
+        )
+        let search = MCPToolSearchTool(catalog: [item], servers: [])
+        let result = try await search.execute(arguments: #"{"query":"postal code"}"#)
+        XCTAssertEqual(result.mcpMatches, [item.toolName])
     }
 
     func test_execute_lastToolRound_doesNotClaimToLoadToolsForForcedFinal() async throws {

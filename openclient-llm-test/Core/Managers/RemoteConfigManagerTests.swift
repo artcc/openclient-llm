@@ -215,6 +215,38 @@ final class RemoteConfigManagerTests: XCTestCase {
 // MARK: - Device model offers
 
 extension RemoteConfigManagerTests {
+    func test_loadConfig_lateResponse_doesNotRestoreWithdrawnModels() async throws {
+        let model = offer("Qwen/Synthetic-MLX-4bit")
+        let catalog = try XCTUnwrap(String(data: JSONEncoder().encode([model]), encoding: .utf8))
+        let old = try makeLoader(version: "1.0", catalog: catalog)
+        let withdrawal = try makeLoader(version: "2.0", catalog: "[]")
+        let started = expectation(description: "First request started")
+        let gate = AsyncStream<Void>.makeStream()
+        defer { gate.continuation.finish() }
+        let manager = RemoteConfigManager(endpoint: endpoint, dataLoader: { request in
+            if RequestOrder.isFirst {
+                started.fulfill()
+                for await _ in gate.stream {}
+                return try await old(request)
+            }
+            return try await withdrawal(request)
+        }, defaults: defaults, refreshInterval: .zero)
+
+        let first = Task { try await RequestOrder.$isFirst.withValue(true) { try await manager.loadConfig() } }
+        await fulfillment(of: [started], timeout: 2)
+        _ = try await manager.loadConfig()
+        gate.continuation.finish()
+        let result = try await first.value
+
+        XCTAssertEqual(result.deviceModelOffers, [])
+        XCTAssertEqual(manager.currentConfig?.deviceModelOffers, [])
+        XCTAssertEqual(try catalogManager(offers: nil).currentConfig?.deviceModelOffers, [])
+    }
+
+    private enum RequestOrder {
+        @TaskLocal static var isFirst = false
+    }
+
     func test_loadConfig_capabilityUpdate_cachedByRevisionAndRejectsOversizedValues() async throws {
         var model = offer("Qwen/Synthetic-MLX-4bit")
         _ = try await catalogManager(offers: [model]).loadConfig()

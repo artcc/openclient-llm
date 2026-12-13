@@ -20,6 +20,10 @@ nonisolated struct DeviceModelDisk: Sendable {
         var partial: DeviceModelPlan?
     }
 
+    private struct InstalledRecord: Decodable, Sendable {
+        let installed: Receipt
+    }
+
     struct Stamp: Equatable, Sendable {
         let size: Int64
         let modified: Date
@@ -62,25 +66,56 @@ nonisolated struct DeviceModelDisk: Sendable {
     }
 
     func state(in folder: URL) throws -> State {
+        guard let data = try stateData(in: folder) else { return State() }
+        return try decodeState(data, in: folder)
+    }
+
+    func stateForDiscard(_ offer: DeviceModelOffer, protectingInstallation: Bool) throws -> State? {
+        let folder = repository(offer)
+        do {
+            guard let data = try stateData(in: folder) else { return nil }
+            return try decodeState(data, in: folder)
+        } catch DeviceModelStoreError.invalidMetadata {
+            guard offer.isTrusted, !protectingInstallation else { throw DeviceModelStoreError.invalidMetadata }
+        }
+
+        try publish(State(), in: folder)
+        try reconcile(State(), in: folder)
+        LogManager.warning("Discarded invalid model record release=\(DeviceModelDownloadLog.release(offer))")
+        return nil
+    }
+
+    private func stateData(in folder: URL) throws -> Data? {
         try checkDirectory(root)
         try checkDirectory(folder)
         let url = folder.appending(component: stateName)
-        guard manager.fileExists(atPath: url.path) else { return State() }
+        guard manager.fileExists(atPath: url.path) else { return nil }
         guard try stamp(url).size <= 128_000 else { throw DeviceModelStoreError.invalidMetadata }
-        let data = try Data(contentsOf: url)
-        guard let state = try? JSONDecoder().decode(State.self, from: data) else {
-            throw DeviceModelStoreError.invalidMetadata
-        }
-        for plan in [state.installed?.plan, state.partial].compactMap({ $0 }) {
+        return try Data(contentsOf: url)
+    }
+
+    private func decodeState(_ data: Data, in folder: URL) throws -> State {
+        func validate(_ plan: DeviceModelPlan) throws {
             try plan.validate(recovering: true)
             guard repository(plan.offer).lastPathComponent == folder.lastPathComponent else {
                 throw DeviceModelStoreError.invalidMetadata
             }
         }
-        if let installed = state.installed, installed.plan.offer.commit == state.partial?.offer.commit {
+        let decoder = JSONDecoder()
+        if let state = try? decoder.decode(State.self, from: data) {
+            if let installed = state.installed { try validate(installed.plan) }
+            guard let partial = state.partial else { return state }
+            if partial.offer.commit != state.installed?.plan.offer.commit, (try? validate(partial)) != nil {
+                return state
+            }
+        }
+        // A damaged partial must not hide a valid receipt, even when the offer was withdrawn.
+        guard let record = try? decoder.decode(InstalledRecord.self, from: data) else {
             throw DeviceModelStoreError.invalidMetadata
         }
-        return state
+        try validate(record.installed.plan)
+        LogManager.warning("Ignoring invalid partial download alongside an installed model")
+        return State(installed: record.installed)
     }
 
     // Both revisions live on the same volume. The single atomic pointer is the publication boundary;
@@ -154,7 +189,25 @@ nonisolated struct DeviceModelDisk: Sendable {
         return handle
     }
 
-    func totalBytes() throws -> Int64 {
+    func inventory(installed: [DeviceModelInstallation], partials: [DeviceModelPlan]) throws -> DeviceModelInventory {
+        var partialBytes: [String: Int64] = [:]
+        var directories: [String: String] = [:]
+        for plan in partials {
+            directories[directory(plan.offer).standardizedFileURL.path] = plan.offer.repoID
+        }
+        let total = try totalBytes { file, bytes in
+            guard !directories.isEmpty,
+                  let repoID = directories[file.deletingLastPathComponent().standardizedFileURL.path] else { return }
+            partialBytes[repoID, default: 0] += bytes
+        }
+        return DeviceModelInventory(
+            installed: installed.sorted { $0.plan.offer.repoID < $1.plan.offer.repoID },
+            partials: partials.sorted { $0.offer.repoID < $1.offer.repoID },
+            totalBytes: total, partialBytes: partialBytes
+        )
+    }
+
+    func totalBytes(countFile: (URL, Int64) -> Void = { _, _ in }) throws -> Int64 {
         guard manager.fileExists(atPath: root.path) else { return 0 }
         try checkDirectory(root)
         guard let items = manager.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey])
@@ -162,7 +215,11 @@ nonisolated struct DeviceModelDisk: Sendable {
         var total: Int64 = 0
         for case let url as URL in items {
             let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-            if values.isRegularFile == true { total += Int64(values.fileSize ?? 0) }
+            if values.isRegularFile == true {
+                let bytes = Int64(values.fileSize ?? 0)
+                total += bytes
+                countFile(url, bytes)
+            }
         }
         return total
     }

@@ -454,13 +454,13 @@ extension ChatViewModelTests {
         XCTAssertFalse(sut.deviceAgentPrompt("", tools: definitions).contains("save_memory"))
     }
 
-    private func textOnlyModel(contextSize: Int) -> LLMModel {
+    func textOnlyModel(contextSize: Int) -> LLMModel {
         .mlxDeviceModel(offer: .init(
             name: "Text", repoID: "Qwen/Synthetic-MLX-4bit", revision: String(repeating: "a", count: 40)
         ), contextSize: contextSize)
     }
 
-    private func makeDeviceChat(
+    func makeDeviceChat(
         _ inventory: DeviceInventory, settings: MockSettingsManager = MockSettingsManager(),
         isPrivateChat: Bool = true, compaction: MockCompactConversationUseCase? = nil,
         agent: MockAgentStreamUseCase = MockAgentStreamUseCase()
@@ -480,7 +480,7 @@ extension ChatViewModelTests {
 }
 
 @MainActor
-private final class DeviceInventory: DeviceChatModels {
+final class DeviceInventory: DeviceChatModels {
     var readyModels: [LLMModel] = []
     var busy = false
     var directoryURL: URL?

@@ -184,14 +184,14 @@ private extension ChatViewModel {
         state = .loaded(currentState)
         scheduleErrorDismiss()
         streamingBackgroundUseCase.update(.saving)
-        await persistConversation()
+        if currentState.hasTurnToPersist { await persistConversation() }
         guard !Task.isCancelled, isActiveStream(assistantMessageId) else { return }
         streamingBackgroundUseCase.end(success: false)
         completeActiveStream(assistantMessageId)
     }
 
     func processAgentStreamEvent(_ event: AgentEvent, assistantMessageId: UUID) async -> Bool {
-        deviceTurn = nil
+        updateDeviceTurn(for: event)
         if let phase = streamingBackgroundPhase(for: event) {
             streamingBackgroundUseCase.update(phase)
         }

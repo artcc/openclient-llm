@@ -51,7 +51,9 @@ struct ChatInputBarState: Equatable {
         activeToolCallIds = loadedState.activeToolCallIds
         activeToolNamesById = loadedState.activeToolNamesById
         imageToolModelNames = loadedState.imageToolModelNames.mapValues {
-            MCPDisplayText.sanitize($0, fallback: String(localized: "Image model"), maximumLength: 160)
+            MCPDisplayText.sanitize(
+                LLMModel.serverWireID(for: $0), fallback: String(localized: "Image model"), maximumLength: 160
+            )
         }
         isWebSearchEnabled = loadedState.effectiveSearch && loadedState.isBuiltInWebSearchEnabled
         isWebSearchToolConfigured = loadedState.isWebSearchToolConfigured

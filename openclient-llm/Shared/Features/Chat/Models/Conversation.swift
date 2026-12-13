@@ -84,7 +84,14 @@ nonisolated struct Conversation: Identifiable, Equatable, Sendable, Codable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
         title = try container.decode(String.self, forKey: .title)
-        modelId = try container.decode(String.self, forKey: .modelId)
+        let storedID = try container.decode(String.self, forKey: .modelId)
+        // Older sync clients preserve modelId but drop unknown fields when renaming or pinning a chat.
+        let suffix = "#\(id.uuidString)"
+        if storedID.hasSuffix(suffix) {
+            modelId = LLMModel.isDeviceID(storedID) ? String(storedID.dropLast(suffix.count)) : storedID
+        } else {
+            modelId = LLMModel.serverCatalogID(for: storedID)
+        }
         systemPrompt = try container.decodeIfPresent(String.self, forKey: .systemPrompt) ?? ""
         contextWindowTokens = try container.decodeIfPresent(Int.self, forKey: .contextWindowTokens)
         contextSummary = try container.decodeIfPresent(String.self, forKey: .contextSummary)
@@ -105,7 +112,14 @@ nonisolated struct Conversation: Identifiable, Equatable, Sendable, Codable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
         try container.encode(title, forKey: .title)
-        try container.encode(modelId, forKey: .modelId)
+        let suffix = "#\(id.uuidString)"
+        if LLMModel.isDeviceID(modelId) {
+            try container.encode(modelId + suffix, forKey: .modelId)
+        } else {
+            // Preserve the catalog escape if a server deliberately uses this chat's local identifier.
+            let storedID = modelId.hasSuffix(suffix) ? modelId : LLMModel.serverWireID(for: modelId)
+            try container.encode(storedID, forKey: .modelId)
+        }
         try container.encode(systemPrompt, forKey: .systemPrompt)
         try container.encodeIfPresent(contextWindowTokens, forKey: .contextWindowTokens)
         try container.encodeIfPresent(contextSummary, forKey: .contextSummary)

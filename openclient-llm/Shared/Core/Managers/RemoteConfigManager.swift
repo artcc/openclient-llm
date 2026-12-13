@@ -55,6 +55,8 @@ final class RemoteConfigManager: RemoteConfigManagerProtocol {
     private let defaults: UserDefaults
     private let refreshInterval: TimeInterval
     private let now: @Sendable () -> Date
+    private var fetchSequence = 0
+    private var appliedSequence = 0
     private(set) var currentConfig: RemoteConfig?
 
     var deviceModelOffers: [DeviceModelOffer] {
@@ -119,7 +121,11 @@ private extension RemoteConfigManager {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 15
 
+        fetchSequence += 1
+        let sequence = fetchSequence
         let (data, response) = try await dataLoader(request)
+        // A slower window must not restore offers or capabilities already withdrawn by a newer response.
+        if sequence < appliedSequence, let currentConfig { return currentConfig }
         guard let response = response as? HTTPURLResponse,
               (200..<300).contains(response.statusCode) else {
             throw RemoteConfigManagerError.invalidResponse
@@ -134,6 +140,7 @@ private extension RemoteConfigManager {
         config.retainMissingDeviceModelOffers(from: currentConfig)
         defaults.set(try JSONEncoder().encode(config), forKey: Keys.cachedConfig)
         defaults.set(now(), forKey: Keys.lastFetchDate)
+        appliedSequence = sequence
         currentConfig = config
         if deviceModelOffers != previousOffers {
             NotificationCenter.default.post(name: .deviceModelOffersDidChange, object: self)

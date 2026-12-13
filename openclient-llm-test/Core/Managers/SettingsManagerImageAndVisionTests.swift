@@ -37,6 +37,28 @@ final class SettingsManagerImageAndVisionTests: XCTestCase {
 
     // MARK: - Tests
 
+    func test_getSelectedModels_legacyReservedIDs_preserveServerIdentityAndVoice() {
+        let device = LLMModel.appleDeviceID
+        let server = "~" + device
+        defaults.set(device, forKey: "selectedModelId")
+        defaults.set(server, forKey: "selectedVisionModelId")
+        defaults.set(server, forKey: "selectedTTSModelId")
+        defaults.set("custom", forKey: "tts_voice_" + server)
+
+        XCTAssertEqual(sut.getSelectedModelId(), server)
+        XCTAssertEqual(sut.getSelectedVisionModelId(), "~" + server)
+        XCTAssertEqual(sut.getSelectedTTSModelId(), "~" + server)
+        XCTAssertEqual(sut.getSelectedTTSVoice(forModelId: "~" + server), "custom")
+        sut.setSelectedModelId(device)
+        sut.setSelectedVisionModelId(server)
+        let restored = SettingsManager(defaults: defaults, keychainManager: MockKeychainManager())
+        XCTAssertEqual(restored.getSelectedModelId(), device)
+        XCTAssertEqual(restored.getSelectedVisionModelId(), server)
+        XCTAssertEqual(defaults.string(forKey: "selectedVisionModelId"), device)
+        restored.setSelectedModelId(server)
+        XCTAssertEqual(sut.getSelectedModelId(), server)
+    }
+
     func test_getSelectedModels_noSavedSelections_returnsNilForBothRoles() {
         // Given
         sut.setSelectedModelId("chat")

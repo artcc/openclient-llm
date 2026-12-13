@@ -77,8 +77,16 @@ extension ChatViewModel {
 
     func cancelMCPDiscovery() {
         mcpDiscoveryTask?.cancel()
-        mcpDiscoveryTask = nil
+        finishMCPDiscovery(generation: mcpDiscoveryGeneration)
         mcpDiscoveryGeneration += 1
+    }
+
+    private func finishMCPDiscovery(generation: Int) {
+        guard generation == mcpDiscoveryGeneration else { return }
+        mcpDiscoveryTask = nil
+        guard case .loaded(var current) = state, current.isLoadingMCPTools else { return }
+        current.isLoadingMCPTools = false
+        state = .loaded(current)
     }
 
     func refreshMCPTools(replacingCurrent: Bool = false) {
@@ -110,6 +118,8 @@ extension ChatViewModel {
         let fetchUseCase = fetchMCPToolsUseCase
 
         mcpDiscoveryTask = Task { [weak self] in
+            defer { self?.finishMCPDiscovery(generation: generation) }
+            guard self?.validatedMCPDiscoveryState(generation: generation, scope: discoveryScope) != nil else { return }
             let result = await fetchUseCase.execute()
             self?.receiveMCPDiscovery(
                 result,
@@ -120,23 +130,23 @@ extension ChatViewModel {
         }
     }
 
+    private func validatedMCPDiscoveryState(generation: Int, scope: String) -> LoadedState? {
+        guard !Task.isCancelled, generation == mcpDiscoveryGeneration,
+              case .loaded(let current) = state, allowsServerTools(in: current) else { return nil }
+        guard scope == settingsManager.getMCPAuthorizationScope() else {
+            refreshMCPTools(replacingCurrent: true)
+            return nil
+        }
+        return current
+    }
+
     func receiveMCPDiscovery(
         _ result: MCPDiscoveryResult,
         generation: Int,
         scope: String,
         revision: Int
     ) {
-        defer {
-            if mcpDiscoveryGeneration == generation { mcpDiscoveryTask = nil }
-        }
-        guard !Task.isCancelled, generation == mcpDiscoveryGeneration else { return }
-        guard case .loaded(var currentState) = state, allowsServerTools(in: currentState) else { return }
-        guard scope == settingsManager.getMCPAuthorizationScope() else {
-            currentState.isLoadingMCPTools = false
-            state = .loaded(currentState)
-            refreshMCPTools(replacingCurrent: true)
-            return
-        }
+        guard var currentState = validatedMCPDiscoveryState(generation: generation, scope: scope) else { return }
         let canRetainPreviousTools = currentState.mcpDiscoveryScope == scope
         if result.errorMessage != nil && result.servers.isEmpty {
             let didPublishFailure = settingsManager.publishMCPToolDiscoveryFailure(revision: revision)

@@ -40,6 +40,30 @@ final class ChatViewModelDeviceDocumentTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(remote.estimatedInputTokens, 33_500)
     }
 
+    func test_prepareRequestContext_sharedPDFWithDifferentNames_estimatesEachHeaderSeparately() async throws {
+        let document = pdf(data: pdfData("Shared text"))
+        let renamed = ChatMessage.Attachment(
+            id: document.id, type: .pdf, fileName: "a-much-longer-report-name.pdf", mimeType: document.mimeType,
+            fileRelativePath: document.fileRelativePath, transientData: document.transientData
+        )
+        let messages = [
+            ChatMessage(role: .user, content: "Review", attachments: [document]),
+            ChatMessage(role: .assistant, content: "Reviewed"),
+            ChatMessage(role: .user, content: "Compare", attachments: [renamed])
+        ]
+        let model = LLMModel.mlxDeviceModel(offer: .init(
+            name: "Text", repoID: "Qwen/Synthetic-MLX-4bit", revision: String(repeating: "a", count: 40)
+        ), contextSize: 4_096)
+        let (sut, request) = scenario(model: model, messages: messages)
+
+        let context = try await sut.prepareRequestContext(for: request, systemPrompt: "", tools: [])
+
+        XCTAssertTrue(context.messages.first?.content.contains("[Document: \(document.fileName)]") == true)
+        XCTAssertTrue(context.messages.last?.content.contains("[Document: \(renamed.fileName)]") == true)
+        guard case .loaded(let current) = sut.state else { return XCTFail("Expected loaded chat") }
+        XCTAssertEqual(current.contextUsage?.estimatedInputTokens, context.estimatedInputTokens + 8)
+    }
+
     func test_prepareRequestContext_compaction_readsLivePDFOnceOffMainAndPersistsOriginals() async throws {
         let model = LLMModel.mlxDeviceModel(offer: .init(
             name: "Synthetic", repoID: "Qwen/Qwen3-1.7B-MLX-4bit", revision: String(repeating: "a", count: 40)
@@ -77,6 +101,18 @@ final class ChatViewModelDeviceDocumentTests: XCTestCase {
         let saved = try XCTUnwrap(save.savedConversations.first)
         XCTAssertEqual(saved.contextSummaryCursorMessageId, messages[3].id)
         XCTAssertEqual(Array(saved.messages.dropLast()), messages)
+    }
+
+    func test_prepareRequestContext_unreadableHistoricalPDF_keepsLaterTurnsUsable() async throws {
+        let first = ChatMessage(role: .user, content: "Earlier", attachments: [pdf(data: Data())])
+        let next = ChatMessage(role: .user, content: "Next")
+        let (sut, request) = scenario(model: .appleDeviceModel(contextSize: 4_096), messages: [first, next])
+
+        let context = try await sut.prepareRequestContext(for: request, systemPrompt: "", tools: [])
+
+        XCTAssertTrue(context.messages.first?.content.contains("[Document text unavailable]") == true)
+        XCTAssertEqual(context.messages.last, next)
+        XCTAssertEqual(request.messages.first, first)
     }
 
     func test_prepareRequestContext_unreadablePDF_reportsDocumentErrorBeforeBudgeting() async {

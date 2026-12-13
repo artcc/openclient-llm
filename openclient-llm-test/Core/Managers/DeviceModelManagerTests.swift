@@ -7,6 +7,7 @@
 //
 
 import CryptoKit
+import Observation
 import XCTest
 @testable import openclient_llm
 
@@ -29,19 +30,19 @@ final class DeviceModelManagerTests: XCTestCase {
             modelType: "synthetic", positions: 32_000, cacheBytesPerToken: 100_000, maxOutputTokens: 6_000
         )
         let manager = makeManager(Store(installed: [item]))
+        cacheBudget = 0
         await manager.refresh()
+        XCTAssertEqual(manager.readyModels.map(\.id), [LLMModel.appleDeviceID])
         XCTAssertEqual(manager.readyModels.first?.maxInputTokens, 4_096)
         XCTAssertNil(manager.readyModels.first?.maxOutputTokens)
-        XCTAssertEqual(manager.readyModels.last?.maxInputTokens, 32_000)
-        XCTAssertEqual(manager.readyModels.last?.maxOutputTokens, 6_000)
-
         cacheBudget = 1_500_000_000
         await manager.refresh()
         XCTAssertEqual(manager.readyModels.last?.maxInputTokens, 15_000)
         XCTAssertEqual(manager.entries.last?.declaredContext?.positions, 32_000)
-        cacheBudget = 0
+        cacheBudget = Int.max
         await manager.refresh()
-        XCTAssertEqual(manager.readyModels.map(\.id), [LLMModel.appleDeviceID])
+        XCTAssertEqual(manager.readyModels.last?.maxInputTokens, 32_000)
+        XCTAssertEqual(manager.readyModels.last?.maxOutputTokens, 6_000)
     }
 
     func test_beginUse_appleAvailabilityChanges_rechecksAndCountsConcurrentTurns() async {
@@ -150,8 +151,7 @@ final class DeviceModelManagerTests: XCTestCase {
         XCTAssertNotNil(entry.unavailableReason)
         XCTAssertNil(manager.directory(for: entry.id))
         XCTAssertFalse(manager.beginUse(entry.id))
-        let removing = try XCTUnwrap(manager.send(.remove, for: entry))
-        await removing.value
+        await manager.send(.remove, for: entry)?.value
         XCTAssertEqual(unloaded, [item.directory])
     }
 
@@ -244,7 +244,10 @@ final class DeviceModelManagerTests: XCTestCase {
         await manager.refresh()
         let entry = try XCTUnwrap(manager.entries.first { $0.offer == offer })
         let installing = try XCTUnwrap(manager.send(.install, for: entry))
-        await fulfillment(of: [started], timeout: 1)
+        let updated = expectation(description: "Storage reflects resumed download")
+        withObservationTracking { XCTAssertEqual(manager.totalBytes, 1) } onChange: { updated.fulfill() }
+        await fulfillment(of: [started, updated], timeout: 1)
+        XCTAssertEqual(manager.totalBytes, 25)
 
         let active = try XCTUnwrap(manager.entries.first { $0.offer == offer })
         manager.send(.pause, for: active)
@@ -432,7 +435,8 @@ private actor Store: DeviceModelStoring {
     func inventory() -> DeviceModelInventory {
         DeviceModelInventory(
             installed: installed, partials: partials,
-            totalBytes: installed.reduce(0) { $0 + $1.plan.totalBytes } + Int64(partials.count)
+            totalBytes: installed.reduce(0) { $0 + $1.plan.totalBytes } + Int64(partials.count),
+            partialBytes: Dictionary(uniqueKeysWithValues: partials.map { ($0.offer.repoID, 1) })
         )
     }
 
@@ -445,6 +449,7 @@ private actor Store: DeviceModelStoring {
         _ plan: DeviceModelPlan, progress: @escaping @Sendable (Int64) -> Void
     ) async throws -> DeviceModelInstallation {
         if let waitForCancellation {
+            progress(25)
             waitForCancellation.fulfill()
             for await _ in gate.stream { break }
             progress(plan.totalBytes)

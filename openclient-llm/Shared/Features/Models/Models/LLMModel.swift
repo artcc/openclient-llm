@@ -86,10 +86,14 @@ extension LLMModel {
         id.drop(while: { $0 == "~" }).hasPrefix(devicePrefix)
     }
 
+    nonisolated static func serverCatalogID(for wireID: String) -> String {
+        needsServerEscape(wireID) ? "~" + wireID : wireID
+    }
+
     nonisolated func asServerCatalogModel() -> Self {
-        guard !isOnDevice, Self.needsServerEscape(id) else { return self }
+        guard !isOnDevice else { return self }
         var model = self
-        model.id = "~" + id
+        model.id = Self.serverCatalogID(for: id)
         return model
     }
 

@@ -238,6 +238,39 @@ extension ChatViewModelTests {
         XCTAssertNotNil(try audioState().errorMessage)
     }
 
+    func test_stopRecording_catalogArrivesDuringAppleCapture_usesServerOnlyForNextOffer() async throws {
+        let settings = MockSettingsManager()
+        settings.setServerBaseURL("https://example.test")
+        let whisper = LLMModel(id: "whisper-1", mode: .audioTranscription)
+        settings.selectedSTTModelId = whisper.id
+        let recorder = MockRecordAudioUseCase()
+        recorder.stopRecordingResult = (Data([1]), 2)
+        let transcriber = MockTranscribeAudioUseCase()
+        sut = makeAudioViewModel(recorder: recorder, transcriber: transcriber, settings: settings)
+        let model = LLMModel.appleDeviceModel(contextSize: 4_096)
+        let current = sut.makeLoadedState(models: [model], pending: Conversation(modelId: model.id), localOnly: true)
+        sut.state = .loaded(current)
+        let consent = try XCTUnwrap(sut.voiceOffer(for: .record, in: current))
+        XCTAssertEqual(consent.destination, .appleSpeech)
+        sut.startRecording(consent: consent)
+        await sut.recordingStartTask?.value
+        XCTAssertTrue(recorder.isRecording)
+
+        let scope = settings.getMCPAuthorizationScope()
+        sut.finishServerCatalog([whisper], scope: scope, error: nil)
+        sut.send(.stopRecordingTapped)
+        await sut.transcriptionTask?.value
+
+        XCTAssertEqual(transcriber.receivedModel, LLMModel.appleSpeechRecognition.id)
+        let finished = try audioState()
+        XCTAssertEqual(finished.inputText, "Transcribed text")
+        let next = try XCTUnwrap(sut.voiceOffer(for: .record, in: finished))
+        XCTAssertEqual(next.audioModelID, whisper.id)
+        XCTAssertEqual(next.destination, .transcription(server: "https://example.test", scope: scope))
+        sut.startRecording(consent: consent)
+        XCTAssertNil(sut.recordingStartTask)
+    }
+
     // MARK: - Helpers
 
     func audioState() throws -> ChatViewModel.LoadedState {

@@ -16,8 +16,11 @@ struct ContextWindowBuilder: Sendable {
         return cache
     }()
     private var documentBytes: [UUID: Int] = [:]
+    private let checksTokenizedPrompt: Bool
 
-    nonisolated init() {}
+    nonisolated init(checksTokenizedPrompt: Bool = false) {
+        self.checksTokenizedPrompt = checksTokenizedPrompt
+    }
 
     @MainActor
     static func rememberDeviceDocumentBytes(_ sizes: [UUID: Int]) {
@@ -185,6 +188,11 @@ private extension ContextWindowBuilder {
         guard let maxInputTokens = model?.maxInputTokens, maxInputTokens > 0 else {
             return Selection(messages: recentWholeTurns(groups), isLatestTurnOverBudget: false)
         }
+        // With no older turn to compact, let the tokenizer decide rather than rejecting a byte estimate.
+        let isMLX = model?.isOnDevice == true && model?.id != LLMModel.appleDeviceID
+        if groups.count == 1, checksTokenizedPrompt || isMLX {
+            return Selection(messages: messages, isLatestTurnOverBudget: false)
+        }
         let fixedCost = estimate(systemPrompt) + estimate(tools)
         var remaining = max(0, usableInputTokens(for: maxInputTokens) - fixedCost)
         var reversedSelection: [[ChatMessage]] = []
@@ -221,7 +229,7 @@ private extension ContextWindowBuilder {
                 attachmentTokens += Self.estimatedImageTokens
             case .pdf:
                 if let bytes = documentBytes[attachment.id] {
-                    textBytes += bytes
+                    textBytes += DeviceDocumentContext.header(for: attachment).utf8.count + bytes
                 } else {
                     attachmentTokens += Self.estimatedServerPDFTokens
                 }

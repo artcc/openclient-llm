@@ -12,6 +12,42 @@ import XCTest
 
 @MainActor
 final class MLXChatRepositoryTests: XCTestCase {
+    func test_execute_singleTurnOverByteEstimate_reachesMLXWithTheWholePrompt() async throws {
+        let model = LLMModel.mlxDeviceModel(offer: .init(
+            name: "Synthetic", repoID: "Qwen/Synthetic-MLX-4bit", revision: String(repeating: "a", count: 40)
+        ), contextSize: 1_024, supportsTools: true)
+        let question = ChatMessage(role: .user, content: String(repeating: "hello ", count: 500))
+        let context = ContextWindowBuilder().build(messages: [question], systemPrompt: "", summary: nil, model: model)
+        XCTAssertEqual(context.messages, [question])
+        XCTAssertGreaterThan(context.estimatedInputTokens, ContextWindowBuilder().usableInputTokens(for: 1_024))
+        let repository = makeRepository([.chunk("Accepted"), info()], window: 1_024)
+        let agent = AgentStreamUseCase(repository: repository, chunkDelay: .zero)
+        var text = ""
+        for try await event in agent.execute(
+            messages: context.messages, model: model.id, parameters: .default,
+            contextWindowTokens: model.maxInputTokens, toolRegistry: ToolRegistry(tools: [])
+        ) {
+            if case .token(let token) = event { text += token }
+        }
+        XCTAssertEqual(text, "Accepted")
+    }
+
+    func test_execute_overestimatedPrompt_usesMeasuredTokensForToolRound() async throws {
+        let question = ChatMessage(role: .user, content: String(repeating: "hello ", count: 500))
+        let call = Generation.toolCall(.init(function: .init(name: "get_current_datetime", arguments: [:])))
+        let repository = makeRepository([call, info(promptTokens: 700)], window: 1_024)
+        let agent = AgentStreamUseCase(repository: repository, chunkDelay: .zero)
+        var transcript: [ChatMessage] = []
+        for try await event in agent.execute(
+            messages: [question], model: "local", parameters: .default, contextWindowTokens: 1_024,
+            toolRegistry: ToolRegistry(tools: [GetCurrentDatetimeTool()])
+        ) {
+            if case .transcriptAppended(let messages) = event { transcript = messages }
+        }
+        XCTAssertEqual(transcript.last?.toolName, "get_current_datetime")
+        XCTAssertFalse(try XCTUnwrap(transcript.last).content.isEmpty)
+    }
+
     func test_streamMessage_textAndReasoning_emitsDeltasAndRealUsageWithoutReplay() async throws {
         let repository = makeRepository([.reasoning("Think"), .chunk("Hel"), .chunk("lo"), info()])
         var text: [String] = []
@@ -137,9 +173,9 @@ final class MLXChatRepositoryTests: XCTestCase {
         )
     }
 
-    private func makeRepository(_ events: [Generation]) -> MLXChatRepository {
+    private func makeRepository(_ events: [Generation], window: Int = 4_096) -> MLXChatRepository {
         let runtime = MLXChatRuntime(clearCache: {}, load: { _ in SyntheticModel(events: events) })
-        return MLXChatRepository(directory: URL.temporaryDirectory, contextWindow: 4_096, runtime: runtime)
+        return MLXChatRepository(directory: URL.temporaryDirectory, contextWindow: window, runtime: runtime)
     }
 
     private func call(city: String, id: String? = nil) -> Generation {
@@ -147,9 +183,10 @@ final class MLXChatRepositoryTests: XCTestCase {
         return .toolCall(.init(function: .init(name: "lookup", arguments: arguments), id: id))
     }
 
-    private func info(_ reason: GenerateStopReason = .stop) -> Generation {
+    private func info(_ reason: GenerateStopReason = .stop, promptTokens: Int = 10) -> Generation {
         .info(.init(
-            promptTokenCount: 10, generationTokenCount: 3, promptTime: 0, generationTime: 0, stopReason: reason
+            promptTokenCount: promptTokens, generationTokenCount: 3,
+            promptTime: 0, generationTime: 0, stopReason: reason
         ))
     }
 
@@ -162,7 +199,14 @@ final class MLXChatRepositoryTests: XCTestCase {
             emit: @escaping @Sendable (AgentCompletionEvent) -> Void
         ) async throws -> ChatCompletionResponse {
             var round = MLXChatRound(request: request)
-            for event in events { try round.append(event, emit: emit) }
+            if request.messages.last?.role == .tool {
+                try round.append(.chunk("Done"), emit: emit)
+                try round.append(.info(.init(
+                    promptTokenCount: 800, generationTokenCount: 1, promptTime: 0, generationTime: 0, stopReason: .stop
+                )), emit: emit)
+            } else {
+                for event in events { try round.append(event, emit: emit) }
+            }
             return try round.completedResponse()
         }
     }

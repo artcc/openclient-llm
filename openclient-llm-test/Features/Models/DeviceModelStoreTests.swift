@@ -12,8 +12,8 @@ import XCTest
 
 @MainActor
 final class DeviceModelStoreTests: XCTestCase {
-    private let root = URL.temporaryDirectory.appending(component: UUID().uuidString, directoryHint: .isDirectory)
-    private let offer = DeviceModelOffer(
+    let root = URL.temporaryDirectory.appending(component: UUID().uuidString, directoryHint: .isDirectory)
+    let offer = DeviceModelOffer(
         name: "Synthetic", repoID: "Qwen/Qwen3-1.7B-MLX-4bit", revision: String(repeating: "a", count: 40)
     )
 
@@ -262,6 +262,7 @@ extension DeviceModelStoreTests {
         XCTAssertEqual(interrupted.partials, [plan])
         XCTAssertTrue(interrupted.installed.isEmpty)
         XCTAssertGreaterThan(interrupted.totalBytes, 16)
+        XCTAssertEqual(interrupted.partialBytes[offer.repoID], Int64(Fixture().configuration.count + 16))
         let complete = expectation(description: "Absolute progress includes persisted bytes")
         let installation = try await restarted.install(plan) { bytes in
             if bytes == plan.totalBytes { complete.fulfill() }
@@ -306,27 +307,16 @@ extension DeviceModelStoreTests {
         XCTAssertLessThan(discarded.totalBytes, inventory.totalBytes)
     }
 
-    func test_inventory_sameSizeTamperingOnDisk_preventsOfflineSelection() async throws {
-        defer { try? FileManager.default.removeItem(at: root) }
-        let store = DeviceModelStore(root: root, transport: SyntheticHub())
-        let plan = try await store.prepare(offer)
-        let installed = try await store.install(plan) { _ in }
-        let receipt = try await store.verifiedInstallation(at: installed.directory.standardizedFileURL)
-        XCTAssertEqual(receipt.receipt.plan, plan)
-        let file = installed.directory.appending(component: "model.safetensors")
-        var tampered = try Data(contentsOf: file)
-        tampered[tampered.count - 1] ^= 1
-        try tampered.write(to: file, options: .atomic)
-        do {
-            _ = try await store.verifiedInstallation(at: installed.directory)
-            XCTFail("Accepted modified weights after inventory")
-        } catch DeviceModelStoreError.integrity {}
-        let offline = DeviceModelStore(root: root, transport: SyntheticHub())
-        let inventory = try await offline.inventory()
-        XCTAssertTrue(inventory.installed.isEmpty)
-        XCTAssertEqual(inventory.partials, [plan])
-        try await offline.reset()
-        XCTAssertFalse(FileManager.default.fileExists(atPath: root.path))
+    func makeRecoveryStore(generation: Data? = nil) -> DeviceModelStore {
+        let transport = SyntheticHub(fixture: Fixture(generation: generation))
+        return DeviceModelStore(root: root, transport: transport, availableBytes: { _ in .max })
+    }
+
+    func makePausedStore(
+        started: XCTestExpectation, gate: AsyncStream<Void>, availableBytes: @escaping @Sendable (URL) -> Int64
+    ) -> DeviceModelStore {
+        let transport = SyntheticHub(fault: .pause(started, gate))
+        return DeviceModelStore(root: root, transport: transport, availableBytes: availableBytes)
     }
 
     func test_reset_transferInFlight_cancelsAndRejectsLatePublication() async throws {
@@ -398,7 +388,7 @@ private struct Fixture: Sendable {
 
     init(
         bits: Int = 4, nested: Bool = false, dimensions: String = Fixture.qwen3Dimensions,
-        modelType: String = "qwen3", quantizedShards: Bool? = nil
+        modelType: String = "qwen3", quantizedShards: Bool? = nil, generation: Data? = nil
     ) {
         let textDimensions = """
         "hidden_size":2048,"intermediate_size":6144,"num_hidden_layers":24,"num_attention_heads":8,
@@ -418,6 +408,7 @@ private struct Fixture: Sendable {
             "tokenizer.json": Data(#"{"model":{"type":"BPE"}}"#.utf8),
             "tokenizer_config.json": Data(#"{"chat_template":"{{ messages }}"}"#.utf8),
         ]
+        assets["generation_config.json"] = generation
         if let quantizedShards {
             let first = "model-00001-of-00002.safetensors"
             let second = "model-00002-of-00002.safetensors"
@@ -485,11 +476,14 @@ private actor SyntheticHub: DeviceModelTransport {
             throw DeviceModelStoreError.transfer
         case (.rejectRange, "model.safetensors") where request.offset > 0:
             throw DeviceModelStoreError.invalidRange
-        case (.pause(let started, let gate), "model.safetensors"):
+        case (.pause(let started, let gate), "model.safetensors")
+            where requests.count(where: { $0.url.lastPathComponent == name }) == 1:
             try output?.write(contentsOf: data.prefix(16))
+            progress(16)
             started.fulfill()
             for await _ in gate { break }
             try Task.checkCancellation()
+            data.removeFirst(16)
         default: break
         }
         guard let output else { return data }

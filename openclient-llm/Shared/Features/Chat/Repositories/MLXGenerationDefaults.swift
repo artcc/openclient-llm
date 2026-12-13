@@ -13,6 +13,7 @@ nonisolated struct MLXGenerationDefaults: Sendable {
     private struct Settings: Decodable {
         let maxNewTokens: Int?
         let maxLength: Int?
+        let maxOutputTokens: Int?
         let doSample: Bool?
     }
 
@@ -39,10 +40,10 @@ nonisolated struct MLXGenerationDefaults: Sendable {
         let root = try decoder.decode(Configuration.self, from: configuration)
         let text = try root.textConfig ?? decoder.decode(Text.self, from: configuration)
         vocabulary = text.vocabSize
-        outputLimit = text.maxOutputTokens ?? root.maxOutputTokens
         // MLX reads sampling settings from generation_config.json, but not the generation length defaults.
         // Older checkpoints can supply generation parameters directly in config.json.
         settings = try decoder.decode(Settings.self, from: generation ?? configuration)
+        outputLimit = [text.maxOutputTokens, root.maxOutputTokens, settings?.maxOutputTokens].compactMap { $0 }.min()
         if generation == nil {
             fallback = try JSONDecoder().decode(GenerationConfigFile.self, from: configuration)
         }

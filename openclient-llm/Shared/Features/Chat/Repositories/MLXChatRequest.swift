@@ -77,8 +77,8 @@ nonisolated struct MLXChatRequest: Sendable {
         if !isSummary, last.role == .user, last.attachments.contains(where: { $0.type == .image }) {
             throw MLXChatError.unsupportedImage
         }
-        if isAgent { try validateTranscript() }
-        return try messages.map { message in
+        let history = isAgent ? try validatedTranscript() : messages
+        return try history.map { message in
             try Task.checkCancellation()
             var result: MLXLMCommon.Message = [
                 "role": message.role.rawValue,
@@ -98,16 +98,18 @@ nonisolated struct MLXChatRequest: Sendable {
 
 private nonisolated extension MLXChatRequest {
     // These templates associate results by position, even when OpenClient carries explicit call IDs.
-    func validateTranscript() throws {
+    func validatedTranscript() throws -> [ChatMessage] {
+        var history = messages
         var pending: ArraySlice<ToolCall> = []
-        for message in messages {
+        for (index, message) in messages.enumerated() {
             try Task.checkCancellation()
             let calls = message.toolCalls ?? []
             if message.role == .tool {
-                guard calls.isEmpty, let expected = pending.popFirst(),
-                      message.toolCallId == expected.id, message.toolName == expected.function.name else {
+                guard calls.isEmpty, let expected = pending.popFirst(), message.toolCallId == expected.id,
+                      message.toolName == nil || message.toolName == expected.function.name else {
                     throw AgentStreamError.invalidResponse
                 }
+                if message.toolName == nil { history[index].toolName = expected.function.name }
             } else {
                 guard pending.isEmpty else { throw AgentStreamError.invalidResponse }
                 if calls.isEmpty { continue }
@@ -120,6 +122,7 @@ private nonisolated extension MLXChatRequest {
             }
         }
         guard pending.isEmpty else { throw AgentStreamError.invalidResponse }
+        return history
     }
 
     static func content(_ message: ChatMessage) throws -> String {
@@ -143,9 +146,21 @@ private nonisolated extension MLXChatRequest {
     }
 
     static func historicalCall(_ call: ToolCall) throws -> MLXLMCommon.Message {
+        let raw = call.function.arguments
+        let arguments: any Sendable
+        if raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            arguments = [String: any Sendable]()
+        } else {
+            do {
+                arguments = try object(Data(raw.utf8), escapeKeys: true)
+            } catch is DecodingError {
+                // A server transcript can include a rejected call and its validation error. Keep it as data.
+                arguments = escaped(raw)
+            }
+        }
         let function: MLXLMCommon.Message = [
             "name": escaped(call.function.name),
-            "arguments": try object(Data(call.function.arguments.utf8))
+            "arguments": arguments
         ]
         return ["type": "function", "id": escaped(call.id), "function": function]
     }
@@ -163,19 +178,30 @@ private nonisolated extension MLXChatRequest {
             .replacingOccurrences(of: "</parameter>", with: "\\u003c/parameter>")
     }
 
-    static func object(_ data: Data) throws -> [String: any Sendable] {
-        try JSONDecoder().decode([String: MCPCallValue].self, from: data).mapValues(templateValue)
+    static func object(_ data: Data, escapeKeys: Bool = false) throws -> [String: any Sendable] {
+        let fields = try JSONDecoder().decode([String: MCPCallValue].self, from: data)
+        return try templateObject(fields, escapeKeys: escapeKeys)
+    }
+
+    static func templateObject(_ fields: [String: MCPCallValue], escapeKeys: Bool) throws -> [String: any Sendable] {
+        var result: [String: any Sendable] = [:]
+        for (key, value) in fields {
+            let name = escapeKeys ? escaped(key) : key
+            guard !result.keys.contains(name) else { throw AgentStreamError.invalidResponse }
+            result[name] = try templateValue(value, escapeKeys: escapeKeys)
+        }
+        return result
     }
 
     // Jinja expects native scalars and containers, including nested MCP schemas and call arguments.
-    static func templateValue(_ value: MCPCallValue) -> any Sendable {
+    static func templateValue(_ value: MCPCallValue, escapeKeys: Bool) throws -> any Sendable {
         switch value {
         case .string(let text): escaped(text)
         case .bool(let flag): flag
         case .int(let number): number
         case .decimal(let number): NSDecimalNumber(decimal: number).doubleValue
-        case .array(let array): array.map(templateValue)
-        case .object(let dictionary): dictionary.mapValues(templateValue)
+        case .array(let array): try array.map { try templateValue($0, escapeKeys: escapeKeys) }
+        case .object(let dictionary): try templateObject(dictionary, escapeKeys: escapeKeys)
         case .null: Optional<String>.none as any Sendable
         }
     }

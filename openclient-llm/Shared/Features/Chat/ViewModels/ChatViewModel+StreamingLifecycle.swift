@@ -28,18 +28,14 @@ extension ChatViewModel {
         defer { streamingBackgroundUseCase.end(success: false) }
         guard case .loaded(var loadedState) = state else { return }
         guard loadedState.isStreaming else { return }
-        if shouldPersist || deviceTurn?.sendingDraft == false {
-            restoreRejectedDeviceTurn(in: &loadedState)
-        } else {
-            deviceTurn = nil
-        }
+        restoreRejectedDeviceTurn(in: &loadedState, keepSentMessage: true)
         loadedState.isStreaming = false
         loadedState.isSearchingWeb = false
         loadedState.activeToolCallIds = []
         loadedState.activeToolNamesById = [:]
         refreshContextUsage(in: &loadedState)
         state = .loaded(loadedState)
-        if shouldPersist {
+        if shouldPersist && loadedState.hasTurnToPersist {
             scheduleConversationPersistence()
         }
     }
@@ -73,9 +69,11 @@ extension ChatViewModel {
         activeModelConfiguration = nil
         guard case .loaded(var current) = state else { return }
         let wasGenerating = current.isStreaming
-        if deviceTurn?.sendingDraft == false {
+        if deviceTurn?.hasProvisionalText == true { deviceTurn = nil }
+        if deviceTurn?.edit != nil {
             restoreRejectedDeviceTurn(in: &current)
         } else if wasGenerating, let index = current.messages.firstIndex(where: { $0.id == assistantMessageId }) {
+            deviceTurn?.restoreSummary(in: &current)
             current.messages[index].responseInterruption = .backgroundTaskEnded
         }
         deviceTurn = nil

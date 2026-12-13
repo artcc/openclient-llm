@@ -68,6 +68,10 @@ Version 1 rules:
 - A conversation requires `id`, `title`, `modelId`, `messages`, `createdAt`, and `updatedAt`. Each message requires `id`,
   `role`, `content`, and `timestamp`. Attachment metadata requires `id`, `type`, and `fileName`. Their decoders supply the
   compatible defaults for fields added during Version 1.
+- In storage only, an on-device `modelId` appends `#` and the conversation's uppercase UUID to the namespaced
+  catalog ID. This survives older clients re-encoding the conversation. Other IDs are literal server IDs, including
+  leading tildes. If a server uses the same reserved namespace and exact conversation suffix, retain the catalog's
+  extra leading `~` in storage. Decode before remapping conversation UUIDs and re-encode with the new UUID.
 - Conversation and message UUIDs are unique across the document. Each payload references attachment metadata on its
   declared message, and a message cannot contain duplicate payload entries for the same attachment UUID.
 - Attachment bytes live in `attachments`; metadata `fileRelativePath` is retained only for Codable compatibility and is

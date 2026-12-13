@@ -123,6 +123,6 @@ extension ChatViewModel {
         loadedState.inputRevision += 1
         refreshContextUsage(in: &loadedState)
         state = .loaded(loadedState)
-        if wasDevice && !loadedState.isDeviceChat { refreshMCPTools() }
+        if wasDevice || loadedState.isDeviceChat { refreshToolsAfterModelChange(in: loadedState) }
     }
 }

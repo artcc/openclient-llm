@@ -76,6 +76,7 @@ struct MCPToolSearchTool: ChatToolProtocol {
         }
         matches.sort {
             if $0.coverage != $1.coverage { return $0.coverage > $1.coverage }
+            if $0.exactName != $1.exactName { return $0.exactName }
             if $0.nameMatches != $1.nameMatches { return $0.nameMatches > $1.nameMatches }
             return $0.name < $1.name
         }
@@ -87,6 +88,7 @@ private extension MCPToolSearchTool {
     struct Match {
         let name: String
         let coverage: Int
+        let exactName: Bool
         let nameMatches: Int
     }
 
@@ -109,19 +111,24 @@ private extension MCPToolSearchTool {
     func match(_ tool: MCPTool, keywords: Set<String>) -> Match? {
         let service = terms(tool.serviceName)
         let action = keywords.subtracting(service)
-        let name = identifierTerms(tool.rawName)
+        let original = terms(tool.rawName)
+        let split = splitIdentifierTerms(tool.rawName)
+        let name = original.union(split)
         let details = terms(tool.description)
-        let parameters = identifierTerms(tool.parameterNames.joined(separator: " "))
+        let keys = tool.parameterNames.joined(separator: " ")
+        let parameters = terms(keys).union(splitIdentifierTerms(keys))
         let matched = action.intersection(name.union(details).union(parameters))
         guard action.isEmpty || !matched.isEmpty else { return nil }
         let coverage = matched.count + keywords.intersection(service).count
-        let nameMatches = action.intersection(name).count + (action == name ? 1 : 0)
-        return Match(name: tool.toolName, coverage: coverage, nameMatches: nameMatches)
+        let exactName = keywords == original || action == original || keywords == split || action == split
+        return Match(
+            name: tool.toolName, coverage: coverage, exactName: exactName,
+            nameMatches: action.intersection(name).count
+        )
     }
 
-    func identifierTerms(_ text: String) -> Set<String> {
-        let split = text.replacingOccurrences(of: #"(\p{Ll})(\p{Lu})"#, with: "$1 $2", options: .regularExpression)
-        return terms(text).union(terms(split))
+    func splitIdentifierTerms(_ text: String) -> Set<String> {
+        terms(text.replacingOccurrences(of: #"(\p{Ll})(\p{Lu})"#, with: "$1 $2", options: .regularExpression))
     }
 
     func terms(_ text: String) -> Set<String> {

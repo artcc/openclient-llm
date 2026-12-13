@@ -9,6 +9,7 @@
 import Foundation
 
 nonisolated struct MLXChatRepository: ChatRepositoryProtocol {
+    let checksTokenizedPrompt = true
     private let directory: URL
     private let contextWindow: Int
     private let runtime: MLXChatRuntime

@@ -101,7 +101,9 @@ final class GenerateImageTool: ChatToolProtocol {
         try checkAvailability()
         guard isRequestAvailable() else { throw ExecutionError.unavailable }
         guard !image.data.isEmpty else { throw ExecutionError.requestFailed }
-        let model = MCPDisplayText.sanitize(modelId, fallback: "image model", maximumLength: 200)
+        let model = MCPDisplayText.sanitize(
+            LLMModel.serverWireID(for: modelId), fallback: "image model", maximumLength: 200
+        )
         return ToolExecutionResult(
             text: attachments.isEmpty
                 ? String(localized: "Generated one image with model \(model).")

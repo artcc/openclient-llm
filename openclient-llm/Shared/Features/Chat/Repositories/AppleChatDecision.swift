@@ -67,6 +67,9 @@ private nonisolated extension AppleChatDecision {
     static func schema(for input: MCPJSONSchema, name: String, depth: Int) throws -> DynamicGenerationSchema {
         try Task.checkCancellation()
         guard depth <= 10 else { throw AppleChatError.unsupportedTools }
+        if let choices = input.anyOf, input.type == nil {
+            return try choiceSchema(choices, name: name, depth: depth)
+        }
         switch type(of: input) {
         case "object": return try objectSchema(for: input, name: name, depth: depth)
         case "array":
@@ -81,6 +84,14 @@ private nonisolated extension AppleChatDecision {
         }
     }
 
+    static func choiceSchema(_ choices: [MCPJSONSchema], name: String, depth: Int) throws -> DynamicGenerationSchema {
+        guard !choices.isEmpty else { throw AppleChatError.unsupportedTools }
+        let alternatives = try choices.enumerated().map { index, choice in
+            try schema(for: choice, name: "\(name)Choice\(index)", depth: depth + 1)
+        }
+        return .init(name: name, anyOf: alternatives)
+    }
+
     static func stringSchema(allowed: [String]?) throws -> DynamicGenerationSchema {
         guard let allowed else { return .init(type: String.self) }
         guard !allowed.isEmpty else { throw AppleChatError.unsupportedTools }
@@ -90,8 +101,21 @@ private nonisolated extension AppleChatDecision {
     static func objectSchema(for input: MCPJSONSchema, name: String, depth: Int) throws -> DynamicGenerationSchema {
         let properties = input.properties ?? [:]
         let required = Set(input.required ?? [])
-        guard required.isSubset(of: properties.keys) else { throw AppleChatError.unsupportedTools }
         var fields: [DynamicGenerationSchema.Property] = []
+        let additional = required.subtracting(properties.keys)
+        if !additional.isEmpty {
+            // Build the shared schema once, even when it contains more required properties.
+            let value: DynamicGenerationSchema
+            switch input.additionalProperties {
+            case .allowed(false): throw AppleChatError.unsupportedTools
+            case .schema(let schema): value = try self.schema(for: schema, name: "\(name)Extra", depth: depth + 1)
+            case .allowed(true), nil: value = .init(type: String.self)
+            }
+            for key in additional.sorted() {
+                guard !key.isEmpty else { throw AppleChatError.unsupportedTools }
+                fields.append(.init(name: key, schema: value))
+            }
+        }
         for (index, key) in properties.keys.sorted().enumerated() {
             guard let property = properties[key], !key.isEmpty else { throw AppleChatError.unsupportedTools }
             fields.append(.init(

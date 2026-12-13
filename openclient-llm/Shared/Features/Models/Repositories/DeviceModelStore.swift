@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import os
 
 nonisolated enum DeviceModelTransferContext {
     @TaskLocal static var id: UUID?
@@ -23,7 +24,7 @@ actor DeviceModelStore {
     private struct Job {
         let id: UUID
         let cancel: @Sendable () -> Void
-        var reservation: Int64 = 0
+        let reservation = OSAllocatedUnfairLock(initialState: Int64.zero)
     }
 
     struct Verified: Equatable, Sendable {
@@ -55,6 +56,9 @@ actor DeviceModelStore {
 
     func prepare(_ offer: DeviceModelOffer) async throws -> DeviceModelPlan {
         try await perform(offer) { store in
+            // A failed preparation exposes the confirmed discard action even when the Hub is offline.
+            let folder = store.disk.repository(offer)
+            if FileManager.default.fileExists(atPath: folder.path) { _ = try store.disk.state(in: folder) }
             let key = store.disk.directory(offer)
             if let cached = store.prepared[key], cached.plan.offer == offer {
                 LogManager.debug("Model details cache hit release=\(DeviceModelDownloadLog.release(offer))")
@@ -100,7 +104,9 @@ actor DeviceModelStore {
         prepared[directory] = nil
         let folder = disk.repository(offer)
         guard FileManager.default.fileExists(atPath: folder.path) else { return }
-        var state = try disk.state(in: folder)
+        // A missing receipt cannot prove that a previously verified revision is no longer in use.
+        let protected = verified.values.contains { $0.receipt.plan.offer.repoID == offer.repoID }
+        guard var state = try disk.stateForDiscard(offer, protectingInstallation: protected) else { return }
         if state.partial?.offer.commit == offer.commit {
             state.partial = nil
         } else if let id = DeviceModelTransferContext.id, publishedBy[directory] == id,
@@ -196,11 +202,7 @@ actor DeviceModelStore {
             installed[index].supportsArchitecture = supported
             if !supported { installed[index].supportsTools = false }
         }
-        return DeviceModelInventory(
-            installed: installed.sorted { $0.plan.offer.repoID < $1.plan.offer.repoID },
-            partials: partials.sorted { $0.offer.repoID < $1.offer.repoID },
-            totalBytes: try disk.totalBytes()
-        )
+        return try disk.inventory(installed: installed, partials: partials)
     }
 }
 
@@ -273,14 +275,13 @@ private extension DeviceModelStore {
         let completed = sizes.values.reduce(0, +)
         let release = DeviceModelDownloadLog.release(offer)
         // Publication only replaces a small manifest; the weights never need a second copy.
-        let reserved = jobs.values.reduce(Int64.zero) { $0 + $1.reservation }
+        let reserved = jobs.values.reduce(Int64.zero) { $0 + $1.reservation.withLock { $0 } }
         let required = reserved + plan.totalBytes - completed + 64 * 1_024 * 1_024
         let available = try availableBytes(folder)
         guard available >= required else {
             LogManager.warning("Model storage shortfall release=\(release) required=\(required) available=\(available)")
             throw DeviceModelStoreError.insufficientSpace
         }
-        jobs[offer.repoID]?.reservation = plan.totalBytes - completed
         state.partial = plan
         try disk.publish(state, in: folder)
         LogManager.info("Model transfer release=\(release) staged=\(completed) total=\(plan.totalBytes)")
@@ -294,6 +295,8 @@ private extension DeviceModelStore {
     ) async throws {
         let offer = plan.offer
         var completed = sizes.values.reduce(0, +)
+        guard let reservation = jobs[offer.repoID]?.reservation else { throw CancellationError() }
+        reservation.withLock { [completed] in $0 = plan.totalBytes - completed }
         progress(completed)
         guard let config = plan.files.first(where: { $0.name == "config.json" }) else {
             throw DeviceModelStoreError.invalidMetadata
@@ -304,11 +307,13 @@ private extension DeviceModelStore {
             if offset < file.size {
                 let base = completed
                 try await download(file, offer: offer, offset: offset) { received in
+                    // The volume's free space already excludes bytes written by the transport.
+                    reservation.withLock { $0 = plan.totalBytes - base - received }
                     if received < file.size - offset { progress(base + received) }
                 }
                 try Task.checkCancellation()
                 completed += file.size - offset
-                jobs[offer.repoID]?.reservation = plan.totalBytes - completed
+                reservation.withLock { [completed] in $0 = plan.totalBytes - completed }
                 progress(completed)
             }
             if file == config {

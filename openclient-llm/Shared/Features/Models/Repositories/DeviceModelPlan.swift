@@ -16,6 +16,7 @@ nonisolated struct DeviceModelInventory: Equatable, Sendable {
     let installed: [DeviceModelInstallation]
     let partials: [DeviceModelPlan]
     let totalBytes: Int64
+    var partialBytes: [String: Int64] = [:]
 }
 
 nonisolated struct DeviceModelInstallation: Equatable, Sendable {
@@ -30,7 +31,7 @@ nonisolated struct DeviceModelContext: Codable, Equatable, Sendable {
     let modelType: String
     let positions: Int
     let cacheBytesPerToken: Int
-    let maxOutputTokens: Int?
+    var maxOutputTokens: Int?
 
     func window(cacheBudget: Int) -> Int? {
         guard positions > 0, cacheBytesPerToken > 0, cacheBudget >= cacheBytesPerToken else { return nil }

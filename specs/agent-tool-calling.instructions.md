@@ -79,7 +79,8 @@ description: "Use when changing automatic agent routing, tool registration, tool
 - Advertise only selected, enabled, non-denied tools from a successful, current discovery scope whose decoded input
   schema has an object root.
   Preserve the raw schema in the definition and validate the constraints represented by the local schema model before
-  authorization and again before execution. Unsupported JSON Schema keywords are not enforced locally.
+  authorization and again before execution. For `anyOf`, require at least one matching alternative and distinguish
+  JSON booleans from numeric zero and one. Unsupported JSON Schema keywords are not enforced locally.
 - Prefix model-facing MCP names to avoid registry collisions, but send the original server tool name when executing.
 - Permissions are `alwaysAllow`, `ask`, and `deny`, defaulting to `ask`. Batch all approval requests for a model round
   before starting any call. Dismissal denies the batch; cancellation abandons it.

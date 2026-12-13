@@ -12,6 +12,10 @@ nonisolated struct DeviceDocumentContext: Sendable {
     let messages: [ChatMessage]
     let documentBytes: [UUID: Int]
 
+    static func header(for document: ChatMessage.Attachment) -> String {
+        "\n\n[Document: \(document.fileName)]\n"
+    }
+
     @concurrent
     static func prepare(
         messages: [ChatMessage],
@@ -21,30 +25,33 @@ nonisolated struct DeviceDocumentContext: Sendable {
     ) async throws -> Self {
         try Task.checkCancellation()
         var projected = ImageAttachmentContext.messagesForModel(messages, model: model)
+        let latestUser = projected.lastIndex { $0.role == .user } ?? projected.endIndex
         var documentBytes: [UUID: Int] = [:]
         for index in projected.indices.dropFirst(compactedCount) {
             let documents = projected[index].attachments.filter { $0.type == .pdf }
             guard !documents.isEmpty else { continue }
             for document in documents {
                 try Task.checkCancellation()
-                let data: Data
+                let text: String
                 do {
-                    data = try document.transientData ?? repository.load(attachment: document)
+                    let data = try document.transientData ?? repository.load(attachment: document)
+                    try Task.checkCancellation()
+                    let extracted = PDFTextExtractor.extract(from: data)
+                    guard !extracted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                        throw unreadableDocument(for: model)
+                    }
+                    text = extracted
                 } catch is CancellationError {
                     throw CancellationError()
                 } catch {
                     try Task.checkCancellation()
-                    throw unreadableDocument(for: model)
+                    guard index < latestUser else { throw unreadableDocument(for: model) }
+                    text = "[Document text unavailable]"
                 }
                 try Task.checkCancellation()
-                let text = PDFTextExtractor.extract(from: data)
-                try Task.checkCancellation()
-                guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                    throw unreadableDocument(for: model)
-                }
-                let section = "\n\n[Document: \(document.fileName)]\n\(text)"
-                documentBytes[document.id] = section.utf8.count
-                projected[index].content += section
+                // A shared PDF can have a different file name in each message.
+                documentBytes[document.id] = text.utf8.count
+                projected[index].content += header(for: document) + text
             }
             projected[index].attachments.removeAll { $0.type == .pdf }
         }

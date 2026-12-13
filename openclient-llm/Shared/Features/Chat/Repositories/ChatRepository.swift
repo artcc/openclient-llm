@@ -9,6 +9,8 @@
 import Foundation
 
 protocol ChatRepositoryProtocol: Sendable {
+    var checksTokenizedPrompt: Bool { get }
+
     func sendMessage(
         messages: [ChatMessage],
         model: String,
@@ -31,6 +33,10 @@ protocol ChatRepositoryProtocol: Sendable {
         parameters: ModelParameters,
         tools: [ToolDefinition]?
     ) -> AsyncThrowingStream<AgentCompletionEvent, Error>
+}
+
+extension ChatRepositoryProtocol {
+    var checksTokenizedPrompt: Bool { false }
 }
 
 enum StreamChunk: Sendable {

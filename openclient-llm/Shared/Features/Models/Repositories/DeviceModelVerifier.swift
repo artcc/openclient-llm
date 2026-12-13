@@ -78,7 +78,15 @@ nonisolated enum DeviceModelVerifier {
             do {
                 let data = try Data(contentsOf: url, options: .mappedIfSafe)
                 if file.name == "config.json" {
-                    let context = try plan.validateConfiguration(data)
+                    var context = try plan.validateConfiguration(data)
+                    let generation = try plan.files.first { $0.name == "generation_config.json" }.map {
+                        try Data(contentsOf: directory.appending(component: $0.name))
+                    }
+                    guard let defaults = try? MLXGenerationDefaults(configuration: data, generation: generation),
+                          defaults.outputLimit.map({ $0 > 0 }) ?? true else {
+                        throw DeviceModelStoreError.unsupported
+                    }
+                    context.maxOutputTokens = defaults.outputLimit
                     return VerifiedFile(hash: hash, hasQuantizedWeights: false, supported: true, context: context)
                 }
                 try validate(data, file: file, plan: plan)

@@ -26,6 +26,7 @@ extension ChatView {
                 if shouldRenderMessage(message, isStreaming: isStreamingMsg) {
                     MessageBubbleView(
                         message: message,
+                        blocksRemoteImages: state.deviceChatID != nil,
                         isStreaming: isStreamingMsg,
                         speechPlayback: state.speechPlayback.messageID == message.id ? state.speechPlayback : .idle,
                         hasTTS: state.hasTTS && state.generatingMessageID != message.id,

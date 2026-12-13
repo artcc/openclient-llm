@@ -32,8 +32,21 @@ struct MCPTool: MCPAuthorizableToolProtocol {
     var serviceName: String { baseAuthorizationMetadata.serverName }
 
     var parameterNames: [String] {
-        if let properties = inputSchema?.properties { return Array(properties.keys) }
-        return Array(parameters.properties.keys)
+        guard let inputSchema else { return Array(parameters.properties.keys) + parameters.required }
+        var names = Set<String>()
+        func collect(_ schema: MCPJSONSchema, depth: Int) {
+            guard depth <= 10 else { return }
+            names.formUnion(schema.required ?? [])
+            for (key, property) in schema.properties ?? [:] {
+                names.insert(key)
+                collect(property, depth: depth + 1)
+            }
+            if let items = schema.items { collect(items, depth: depth + 1) }
+            if case .schema(let value) = schema.additionalProperties { collect(value, depth: depth + 1) }
+            for choice in schema.anyOf ?? [] { collect(choice, depth: depth + 1) }
+        }
+        collect(inputSchema, depth: 0)
+        return Array(names)
     }
 
     var definition: ToolDefinition {
@@ -222,6 +235,8 @@ struct MCPTool: MCPAuthorizableToolProtocol {
 
     private func validate(_ value: Any, against schema: MCPJSONSchema, depth: Int) -> Bool {
         guard depth <= 10 else { return false }
+        if let choices = schema.anyOf,
+           !choices.contains(where: { validate(value, against: $0, depth: depth + 1) }) { return false }
         if let allowedValues = schema.enum {
             guard let stringValue = value as? String,
                   allowedValues.contains(stringValue) else { return false }
@@ -249,13 +264,13 @@ struct MCPTool: MCPAuthorizableToolProtocol {
         switch type {
         case "string":
             return value is String
-        case "integer":
-            guard !(value is Bool), let number = value as? NSNumber else { return false }
-            return number.doubleValue.rounded() == number.doubleValue
-        case "number":
-            return !(value is Bool) && value is NSNumber
+        case "integer", "number":
+            // NSNumber bridges JSON 0 and 1 to Bool, but only JSON booleans have CFBoolean's type ID.
+            guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return false }
+            return type == "number" || number.doubleValue.rounded() == number.doubleValue
         case "boolean":
-            return value is Bool
+            guard let number = value as? NSNumber else { return false }
+            return CFGetTypeID(number) == CFBooleanGetTypeID()
         case "null":
             return value is NSNull
         default:

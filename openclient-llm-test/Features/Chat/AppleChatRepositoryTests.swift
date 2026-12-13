@@ -193,6 +193,17 @@ final class AppleChatRepositoryTests: XCTestCase {
 // MARK: - Agent rounds
 
 extension AppleChatRepositoryTests {
+    func test_decision_requiredAdditionalProperty_usesItsSchemaAndRequiresTheKey() throws {
+        for extra in ["", #","additionalProperties":true"#, #","additionalProperties":{"type":"string"}"#] {
+            let json = #"{"type":"object","required":["query"]\#(extra)}"#
+            let schema = try JSONDecoder().decode(MCPCallValue.self, from: Data(json.utf8))
+            let lookup = ToolFunctionDefinition(name: "lookup", description: "", parameters: .init(rawSchema: schema))
+            let decision = try AppleChatDecision(tools: [.init(type: "function", function: lookup)])
+            XCTAssertNoThrow(try decision.call(name: "lookup", arguments: GeneratedContent(json: #"{"query":"A"}"#)))
+            XCTAssertThrowsError(try decision.call(name: "lookup", arguments: GeneratedContent(json: "{}")))
+        }
+    }
+
     func test_execute_agentRoundTrip_dispatchesOnlyThroughRegistryAndReturnsResultToDevice() async throws {
         let search = MockWebSearchUseCase()
         let registry = ToolRegistry(tools: [WebSearchTool(webSearchUseCase: search)])

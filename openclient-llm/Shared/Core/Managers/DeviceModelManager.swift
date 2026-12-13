@@ -92,7 +92,20 @@ final class DeviceModelManager {
     @ObservationIgnored private var inventoryID = UUID()
     @ObservationIgnored private var catalogChanges: AnyCancellable?
 
-    var totalBytes: Int64? { inventory?.totalBytes }
+    var totalBytes: Int64? {
+        guard let inventory else { return nil }
+        return transfers.reduce(inventory.totalBytes) { total, item in
+            let (repoID, transfer) = item
+            guard !inventory.installed.contains(where: { $0.plan.offer.repoID == repoID }) else { return total }
+            let received: Int64 = switch transfer.phase {
+            case .downloading(let bytes): bytes
+            case .verifying: transfer.plan?.totalBytes ?? 0
+            default: 0
+            }
+            // Progress includes resumed bytes and may overlap a refresh from another window.
+            return total + max(0, received - inventory.partialBytes[repoID, default: 0])
+        }
+    }
 
     var entries: [Entry] {
         var result = [apple].compactMap { $0 }
@@ -128,6 +141,7 @@ final class DeviceModelManager {
 
     func refresh() async {
         guard let store, !isResetting else { return }
+        Runtime.refreshCapacity()
         checkApple()
         reloadOffers()
         if inventoryTask == nil {

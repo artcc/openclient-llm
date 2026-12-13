@@ -11,6 +11,28 @@ import XCTest
 
 @MainActor
 final class MCPToolTests: XCTestCase {
+    func test_validateForAuthorization_nullableInteger_rejectsStringAndAllowsNullOrInteger() throws {
+        let json = #"""
+        {"name":"lookup","inputSchema":{"type":"object","required":["limit"],"properties":{
+          "limit":{"anyOf":[{"type":"integer"},{"type":"null"}]}
+        }}}
+        """#
+        let info = try JSONDecoder().decode(MCPToolInfo.self, from: Data(json.utf8))
+        let tool = MCPTool(
+            serverId: "catalog", toolName: info.prefixedName, rawName: info.name, description: "Retrieve entries",
+            parameters: MCPTool.toolParameters(from: info), repository: MockMCPToolRepository(),
+            inputSchema: info.inputSchema
+        )
+        XCTAssertNoThrow(try AppleChatDecision(tools: [tool.definition]))
+        XCTAssertNoThrow(try tool.validateForAuthorization(arguments: #"{"limit":0}"#))
+        XCTAssertNoThrow(try tool.validateForAuthorization(arguments: #"{"limit":1}"#))
+        XCTAssertNoThrow(try tool.validateForAuthorization(arguments: #"{"limit":3}"#))
+        XCTAssertNoThrow(try tool.validateForAuthorization(arguments: #"{"limit":null}"#))
+        XCTAssertThrowsError(try tool.validateForAuthorization(arguments: #"{"limit":false}"#))
+        XCTAssertThrowsError(try tool.validateForAuthorization(arguments: #"{"limit":true}"#))
+        XCTAssertThrowsError(try tool.validateForAuthorization(arguments: #"{"limit":"3"}"#))
+    }
+
     func test_execute_validArguments_usesServerIdAndRawToolName() async throws {
         // Given
         let repository = MockMCPToolRepository()

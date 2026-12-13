@@ -49,7 +49,7 @@ extension MessageBubbleView {
                 case .taskList(let items):
                     TaskListView(items: items, inlineContent: renderedMarkdown.inlineContent)
                 case .image(let alt, let url):
-                    if message.generatedOnDevice == true {
+                    if blocksRemoteImages || message.generatedOnDevice == true {
                         Label(alt.isEmpty ? String(localized: "Remote image blocked") : alt, systemImage: "photo")
                             .foregroundStyle(.secondary)
                     } else {

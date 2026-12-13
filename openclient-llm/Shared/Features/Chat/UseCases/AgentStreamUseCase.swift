@@ -77,7 +77,7 @@ struct AgentStreamUseCase: AgentStreamUseCaseProtocol {
 
     private static let maxIterations = 15
     private static let maxToolCalls = 20
-    private static let maxToolCallsPerIteration = 8
+    static let maxToolCallsPerIteration = 8
     let repository: ChatRepositoryProtocol
     private let timeout: Duration
     private let chunkDelay: Duration
@@ -154,6 +154,7 @@ nonisolated struct AgentLoopContext: Sendable {
 
 private nonisolated struct AgentRoundContext: Sendable {
     let requestMessages: [ChatMessage]
+    let promptTokens: Int?
     let advertised: [ToolDefinition]
     let nextIsFinal: Bool
     let loop: AgentLoopContext
@@ -197,8 +198,8 @@ private extension AgentStreamUseCase {
                     toolCallCount: &toolCallCount,
                     loadedMCP: &loadedMCP,
                     context: AgentRoundContext(
-                        requestMessages: requestMessages, advertised: tools,
-                        nextIsFinal: iteration + 1 == Self.maxIterations, loop: context
+                        requestMessages: requestMessages, promptTokens: response.usage?.promptTokens,
+                        advertised: tools, nextIsFinal: iteration + 1 == Self.maxIterations, loop: context
                     )
                 )
             } else if try await handleFinalChoice(
@@ -241,11 +242,13 @@ private extension AgentStreamUseCase {
         let toolPlaceholders = toolCalls.map {
             ChatMessage(role: .tool, content: "", toolCallId: $0.id, toolName: $0.function.name)
         }
-        let resultLimit = try toolResultCharacterLimit(
-            requestMessages: context.requestMessages + [assistant] + toolPlaceholders,
+        let budget = toolRoundBudget(
+            requestMessages: context.requestMessages, promptTokens: context.promptTokens,
             contextWindowTokens: context.loop.contextWindowTokens,
-            tools: nextTools,
-            resultCount: toolCalls.count
+            tools: nextTools
+        )
+        let resultLimit = try toolResultCharacterLimit(
+            budget: budget, transcript: [assistant] + toolPlaceholders, tools: nextTools, resultCount: toolCalls.count
         )
         let executedResults = try await authorizedToolResults(
             executable,
@@ -264,8 +267,7 @@ private extension AgentStreamUseCase {
         var transcript = [assistant] + results.map(toolMessage)
         if !loadedMCP.isEmpty || results.contains(where: { !$0.executionResult.mcpMatches.isEmpty }) {
             loadedMCP = willForceFinal ? [] : selectMCPTools(
-                results, previous: loadedMCP, context: context.loop, messages: context.requestMessages + transcript,
-                maximum: Self.maxToolCallsPerIteration
+                results, previous: loadedMCP, context: context.loop, transcript: transcript, budget: budget
             )
             updateSearchResults(in: &transcript, results: results, loaded: loadedMCP, maximumBytes: resultLimit)
         }
@@ -454,7 +456,7 @@ private extension AgentStreamUseCase {
         guard let contextWindowTokens, contextWindowTokens > 0 else { return messages }
         let systemPrompt = messages.first(where: { $0.role == .system })?.content ?? ""
         let conversation = messages.filter { $0.role != .system }
-        let context = ContextWindowBuilder().build(
+        let context = ContextWindowBuilder(checksTokenizedPrompt: repository.checksTokenizedPrompt).build(
             messages: conversation,
             systemPrompt: systemPrompt,
             summary: nil,

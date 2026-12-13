@@ -18,6 +18,7 @@ struct MessageBubbleView: View {
     // MARK: - Properties
 
     let message: ChatMessage
+    var blocksRemoteImages = false
     var isStreaming: Bool = false
     var speechPlayback: ChatSpeechPlayback = .idle
     var hasTTS: Bool = false

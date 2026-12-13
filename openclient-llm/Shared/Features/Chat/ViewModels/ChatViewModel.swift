@@ -468,7 +468,7 @@ extension ChatViewModel {
             state = .loaded(loadedState)
             scheduleConversationPersistence()
         }
-        if deviceChange && !model.isOnDevice { refreshMCPTools() }
+        if deviceChange { refreshToolsAfterModelChange(in: loadedState) }
     }
 
     func updateSystemPrompt(_ prompt: String) {

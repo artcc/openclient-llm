@@ -32,20 +32,29 @@ extension DeviceModelManager {
         private static let metalDevice = MTLCreateSystemDefaultDevice()
         private static let scratchBytes = 768 * 1_048_576
 
-        // Keep the advertised window stable across turns, including when MLX already holds the weights.
-        // Recheck actual headroom before every generation, independently of this capacity estimate.
-        private static let capacity: Int = {
+        private static let hardwareCapacity: Int = {
             let physical = Int(clamping: ProcessInfo.processInfo.physicalMemory) - 2_147_483_648
             let metal = Int(clamping: metalDevice?.recommendedMaxWorkingSetSize ?? 0)
-#if os(iOS)
-            return min(physical, metal, Int(clamping: os_proc_available_memory()))
-#else
             return min(physical, metal)
-#endif
         }()
 
+        private static var peakHeadroom = 0
+
+        static func refreshCapacity() {
+#if os(iOS)
+            // Sample only on refresh so the displayed window stays in sync with the selectable model.
+            // Resident weights already reduce headroom; check actual free memory again before generation.
+            peakHeadroom = max(peakHeadroom, Int(clamping: os_proc_available_memory()))
+#endif
+        }
+
         static func cacheBudget(bytes: Int64) -> Int {
-            max(0, capacity - 2 * Int(bytes) - scratchBytes)
+#if os(iOS)
+            let capacity = min(hardwareCapacity, peakHeadroom)
+#else
+            let capacity = hardwareCapacity
+#endif
+            return max(0, capacity - 2 * Int(bytes) - scratchBytes)
         }
 
         static func incompatibility(bytes: Int64, coldLoad: Bool? = nil, cacheBytes: Int = 0) -> String? {
