@@ -227,7 +227,11 @@ extension ChatViewModelTests {
         let device = DeviceInventory()
         let local = textOnlyModel(contextSize: 4_096)
         device.readyModels = [local]
-        let sut = try makeDeviceChat(device)
+        let settings = MockSettingsManager()
+        settings.globalChatModelConfiguration = .init(
+            parameters: .init(temperature: 0.9, maxTokens: 3_000), contextWindowTokens: 8_192
+        )
+        let sut = try makeDeviceChat(device, settings: settings)
         sut.state = .loaded(.init(inputText: "question", selectedModel: local, availableModels: [local]))
         mockStreamMessage.chunks = [
             .token("Hello"), .usage(.init(promptTokens: 700, completionTokens: 2, totalTokens: 702))
@@ -241,6 +245,9 @@ extension ChatViewModelTests {
         guard case .loaded(let result) = sut.state else { return XCTFail("Missing chat") }
         XCTAssertEqual(result.selectedModel, local)
         XCTAssertEqual(result.contextUsage?.estimatedInputTokens, 710)
+        XCTAssertEqual(result.contextUsage?.maxInputTokens, 4_096)
+        XCTAssertEqual(mockStreamMessage.receivedParameters, [settings.globalChatModelConfiguration.parameters])
+        XCTAssertEqual(result.modelConfiguration, .default)
         XCTAssertEqual(result.availableModels.map(\.id), ["server", local.id])
         XCTAssertEqual(mockFetchMCPTools.executeCallCount, 0)
     }
@@ -397,9 +404,11 @@ extension ChatViewModelTests {
         let agent = MockAgentStreamUseCase()
         agent.waitsForCancellation = true
         let sut = try makeDeviceChat(device, settings: settings, agent: agent)
+        settings.globalChatModelConfiguration = .init(parameters: .init(temperature: 0.5, maxTokens: 512))
         let current = ChatViewModel.LoadedState(
             inputText: "Search", selectedModel: model, availableModels: [model],
-            modelCatalogScope: settings.getMCPAuthorizationScope(), isWebSearchEnabled: true
+            modelCatalogScope: settings.getMCPAuthorizationScope(), modelParameters: .init(maxTokens: 2_500),
+            isWebSearchEnabled: true
         )
         sut.state = .loaded(current)
         sut.send(.serverToolsChanged(try XCTUnwrap(sut.serverToolOffer(for: current))))
@@ -408,6 +417,7 @@ extension ChatViewModelTests {
         defer { sut.send(.stopStreamingTapped) }
         await waitUntil { agent.receivedToolContext != nil }
         let context = try XCTUnwrap(agent.receivedToolContext)
+        XCTAssertEqual(agent.receivedParameters, [ModelParameters(maxTokens: 2_500)])
         XCTAssertTrue(context.isConfigurationCurrent())
         XCTAssertTrue(agent.receivedToolNames.contains("web_search"))
         let call = ToolCall(

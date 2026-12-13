@@ -12,6 +12,49 @@ import XCTest
 
 @MainActor
 final class MLXChatRequestTests: XCTestCase {
+    func test_generationParameters_noMetadata_preservesEngineSamplingAndUsesRemainingContext() throws {
+        let request = MLXChatRequest(messages: [], parameters: .default, mode: .text)
+        let parameters = try request.generationParameters(inputTokens: 1_000, window: 12_000)
+        XCTAssertEqual(parameters.maxTokens, 11_000)
+        XCTAssertEqual(parameters.temperature, GenerateParameters().temperature)
+        XCTAssertEqual(parameters.topP, GenerateParameters().topP)
+    }
+
+    func test_generationParameters_checkpointDefaults_yieldToUserWithinDeclaredLimit() throws {
+        let config = Data(#"{"vocab_size":32000,"max_output_tokens":8192}"#.utf8)
+        let generation = Data(#"{"temperature":0.3,"top_p":0.75,"top_k":20,"max_new_tokens":5000}"#.utf8)
+        let defaults = try MLXGenerationDefaults(configuration: config, generation: generation)
+        let sampling = try JSONDecoder().decode(GenerationConfigFile.self, from: generation)
+        let request = MLXChatRequest(messages: [], parameters: .default, mode: .text)
+        let normal = try request.generationParameters(
+            inputTokens: 500, window: 20_000, defaults: defaults, sampling: sampling
+        )
+        XCTAssertEqual(normal.maxTokens, 5_000)
+        XCTAssertEqual(normal.temperature, 0.3)
+        XCTAssertEqual(normal.topP, 0.75)
+        XCTAssertEqual(normal.topK, 20)
+
+        let custom = MLXChatRequest(
+            messages: [], parameters: .init(temperature: 0.8, maxTokens: 10_000), mode: .agent([])
+        )
+        let result = try custom.generationParameters(
+            inputTokens: 500, window: 20_000, defaults: defaults, sampling: sampling
+        )
+        XCTAssertEqual(result.temperature, 0.8)
+        XCTAssertEqual(result.topP, 0.75)
+        XCTAssertEqual(result.maxTokens, 8_192)
+    }
+
+    func test_generationParameters_legacyModel_usesTotalLengthAndConfigSampling() throws {
+        let data = Data(#"{"text_config":{"vocab_size":2048},"max_length":6000,"temperature":0.9,"top_p":0.5}"#.utf8)
+        let defaults = try MLXGenerationDefaults(configuration: data, generation: nil)
+        let request = MLXChatRequest(messages: [], parameters: .default, mode: .text)
+        let result = try request.generationParameters(inputTokens: 1_000, window: 9_000, defaults: defaults)
+        XCTAssertEqual(result.maxTokens, 5_000)
+        XCTAssertEqual(result.temperature, 0.9)
+        XCTAssertEqual(result.topP, 0.5)
+    }
+
     func test_generationParameters_formattedPrompt_reservesOutputAndRejectsOverflow() throws {
         let request = MLXChatRequest(
             messages: [], parameters: .init(temperature: 0.4, maxTokens: 512, topP: 0.8), mode: .text

@@ -23,6 +23,19 @@ nonisolated struct DeviceModelInstallation: Equatable, Sendable {
     let directory: URL
     var supportsArchitecture = true
     var supportsTools = false
+    var context: DeviceModelContext?
+}
+
+nonisolated struct DeviceModelContext: Codable, Equatable, Sendable {
+    let modelType: String
+    let positions: Int
+    let cacheBytesPerToken: Int
+    let maxOutputTokens: Int?
+
+    func window(cacheBudget: Int) -> Int? {
+        guard positions > 0, cacheBytesPerToken > 0, cacheBudget >= cacheBytesPerToken else { return nil }
+        return min(positions, cacheBudget / cacheBytesPerToken)
+    }
 }
 
 nonisolated enum DeviceModelStoreError: String, LocalizedError, Equatable {
@@ -90,10 +103,10 @@ nonisolated struct DeviceModelPlan: Codable, Equatable, Sendable {
     let license: String
     let originalRepository: String
     let files: [File]
+    // Optional on older plans. Installed models always use the verified files instead of this preview.
+    var context: DeviceModelContext?
 
     static let indexName = "model.safetensors.index.json"
-    static let contextSize = 4_096
-    static let cacheBudget = 640 * 1_048_576
     private static let maximumBytes: Int64 = 3_500_000_000
     private static let assetLimits: [String: Int64] = [
         "config.json": 256_000,
@@ -178,7 +191,7 @@ nonisolated struct DeviceModelPlan: Codable, Equatable, Sendable {
         }
     }
 
-    func validateConfiguration(_ data: Data) throws -> String {
+    func validateConfiguration(_ data: Data) throws -> DeviceModelContext {
         guard let config = try? JSONDecoder().decode(DeviceModelConfiguration.self, from: data),
               let quantization = config.quantization, quantization.isSupported,
               config.quantizationConfig.map({ $0.isSupported && $0.groupSize == quantization.groupSize }) ?? true
@@ -191,6 +204,7 @@ nonisolated struct DeviceModelPlan: Codable, Equatable, Sendable {
             guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let nested = root["text_config"] as? [String: Any],
                   DeviceModelDimensions.CodingKeys.allCases.allSatisfy({ key in
+                      if key == .maxOutputTokens, nested[key.rawValue] == nil { return true }
                       guard let value = root[key.rawValue] else { return true }
                       return (value as? NSNumber)?.isEqual(nested[key.rawValue]) == true
                   }) else {
@@ -199,13 +213,13 @@ nonisolated struct DeviceModelPlan: Codable, Equatable, Sendable {
             }
         }
         let dimensions = config.textConfig ?? (try? JSONDecoder().decode(DeviceModelDimensions.self, from: data))
-        guard let dimensions, dimensions.supports(
-            groupSize: quantization.groupSize, nested: config.textConfig != nil
+        guard let dimensions, let context = dimensions.validatedContext(
+            config: config, groupSize: quantization.groupSize
         ) else {
             LogManager.warning("Model dimensions out of bounds release=\(DeviceModelDownloadLog.release(offer))")
             throw DeviceModelStoreError.unsupported
         }
-        return config.modelType
+        return context
     }
 
     func validateTokenizer(_ data: Data) throws {
@@ -284,12 +298,14 @@ private nonisolated struct DeviceModelQuantization: Decodable {
 private nonisolated struct DeviceModelConfiguration: Decodable {
     let modelType: String
     let textConfig: DeviceModelDimensions?
+    let maxOutputTokens: Int?
     let quantization: DeviceModelQuantization?
     let quantizationConfig: DeviceModelQuantization?
 
     enum CodingKeys: String, CodingKey {
         case modelType = "model_type"
         case textConfig = "text_config"
+        case maxOutputTokens = "max_output_tokens"
         case quantization
         case quantizationConfig = "quantization_config"
     }
@@ -305,6 +321,7 @@ private nonisolated struct DeviceModelDimensions: Decodable {
     let rmsNormEps: Float?
     let vocabSize: Int
     let maxPositionEmbeddings: Int
+    let maxOutputTokens: Int?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case hiddenSize = "hidden_size"
@@ -316,25 +333,32 @@ private nonisolated struct DeviceModelDimensions: Decodable {
         case rmsNormEps = "rms_norm_eps"
         case vocabSize = "vocab_size"
         case maxPositionEmbeddings = "max_position_embeddings"
+        case maxOutputTokens = "max_output_tokens"
     }
 
-    func supports(groupSize: Int, nested: Bool) -> Bool {
+    func validatedContext(config: DeviceModelConfiguration, groupSize: Int) -> DeviceModelContext? {
+        let nested = config.textConfig != nil
+        let output = maxOutputTokens ?? config.maxOutputTokens
         guard (1...3_072).contains(hiddenSize), (1...12_288).contains(intermediateSize),
               hiddenSize.isMultiple(of: groupSize), intermediateSize.isMultiple(of: groupSize),
               (1...40).contains(numHiddenLayers), (1...32).contains(numAttentionHeads),
               (1...numAttentionHeads).contains(numKeyValueHeads), numAttentionHeads.isMultiple(of: numKeyValueHeads),
-              (1...262_144).contains(vocabSize), (4_096...262_144).contains(maxPositionEmbeddings),
+              (1...262_144).contains(vocabSize), (1...262_144).contains(maxPositionEmbeddings),
+              output.map({ (1...maxPositionEmbeddings).contains($0) }) ?? true,
               let width = headDim ?? (nested && hiddenSize.isMultiple(of: numAttentionHeads)
                   ? hiddenSize / numAttentionHeads : nil),
               let epsilon = rmsNormEps ?? (nested ? 1e-6 : nil),
               (1...256).contains(width), width.isMultiple(of: 8), epsilon.isFinite, epsilon > 0 else {
-            return false
+            return nil
         }
         // The attention projection can be wider than hidden_size. Bound the FP16 key/value cache separately.
         let projection = numAttentionHeads * width
-        let cacheBytes = 2 * 2 * DeviceModelPlan.contextSize * numHiddenLayers * numKeyValueHeads * width
-        return projection <= 4_096 && projection.isMultiple(of: groupSize)
-            && cacheBytes <= DeviceModelPlan.cacheBudget
+        guard projection <= 4_096, projection.isMultiple(of: groupSize) else { return nil }
+        return DeviceModelContext(
+            modelType: config.modelType, positions: maxPositionEmbeddings,
+            cacheBytesPerToken: 2 * MemoryLayout<Float16>.size * numHiddenLayers * numKeyValueHeads * width,
+            maxOutputTokens: output
+        )
     }
 }
 

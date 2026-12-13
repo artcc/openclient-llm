@@ -29,6 +29,7 @@ actor DeviceModelStore {
     struct Verified: Equatable, Sendable {
         let receipt: DeviceModelDisk.Receipt
         let snapshot: [String: DeviceModelDisk.Stamp]
+        let context: DeviceModelContext?
         var supportsArchitecture: Bool?
         var supportsTools: Bool?
     }
@@ -62,14 +63,16 @@ actor DeviceModelStore {
             let request = try DeviceModelRequest(offer: offer)
             let metadata = try await store.transport.fetch(request, to: nil) { _ in }
             try Task.checkCancellation()
-            let plan = try DeviceModelPlan(offer: offer, metadata: metadata)
+            var plan = try DeviceModelPlan(offer: offer, metadata: metadata)
             let names = ["config.json", "tokenizer_config.json", DeviceModelPlan.indexName]
             var assets: [String: Data] = [:]
             for file in plan.files where names.contains(file.name) {
                 let request = try DeviceModelRequest(offer: offer, file: file)
                 let data = try await store.transport.fetch(request, to: nil) { _ in }
                 try Task.checkCancellation()
-                try await DeviceModelVerifier.verifyMetadata(data, file: file, plan: plan)
+                if let context = try await DeviceModelVerifier.verifyMetadata(data, file: file, plan: plan) {
+                    plan.context = context
+                }
                 try Task.checkCancellation()
                 assets[file.name] = data
             }
@@ -379,8 +382,9 @@ private extension DeviceModelStore {
     func installation(_ plan: DeviceModelPlan) -> DeviceModelInstallation {
         let directory = disk.directory(plan.offer)
         var item = DeviceModelInstallation(plan: plan, directory: directory)
-        guard let cached = verified[directory], cached.receipt.plan == plan,
-              cached.supportsArchitecture != false, plan.hasTrustedSource else { return item }
+        guard let cached = verified[directory], cached.receipt.plan == plan, plan.hasTrustedSource else { return item }
+        item.context = cached.context
+        guard cached.supportsArchitecture != false else { return item }
         // Only inspect the template after publication or a successful integrity check, once per verified snapshot.
         if let supported = cached.supportsTools {
             item.supportsTools = supported
@@ -410,8 +414,9 @@ private extension DeviceModelStore {
     func supportsArchitecture(_ item: DeviceModelInstallation) async throws -> Bool {
         guard let cached = verified[item.directory], cached.receipt.plan == item.plan else { return false }
         if let supported = cached.supportsArchitecture { return supported }
+        guard let type = cached.context?.modelType else { return false }
         let config = try Data(contentsOf: item.directory.appending(component: "config.json"))
-        let supported = try await DeviceModelVerifier.supportsArchitecture(config, plan: item.plan)
+        let supported = await DeviceModelVerifier.supportsArchitecture(config, type: type, plan: item.plan)
         try Task.checkCancellation()
         guard verified[item.directory]?.receipt == cached.receipt else { return false }
         verified[item.directory]?.supportsArchitecture = supported
@@ -442,6 +447,7 @@ private extension DeviceModelStore {
         var hashes: [String: String] = [:]
         var hasQuantizedWeights = false
         var supported = true
+        var modelContext: DeviceModelContext?
         var weightMap: [String: String]?
         // Check the index before interpreting any shards, including after an interrupted download.
         let index = plan.files.filter { $0.name == DeviceModelPlan.indexName }
@@ -449,6 +455,7 @@ private extension DeviceModelStore {
             do {
                 let result = try DeviceModelVerifier.verify(file, in: directory, plan: plan, weightMap: weightMap)
                 hashes[file.name] = result.hash
+                if let context = result.context { modelContext = context }
                 hasQuantizedWeights = hasQuantizedWeights || result.hasQuantizedWeights
                 supported = supported && result.supported
                 if let expected, hashes[file.name] != expected.hashes[file.name] {
@@ -479,7 +486,7 @@ private extension DeviceModelStore {
         let eligible = previous?.receipt == receipt ? previous?.supportsArchitecture : nil
         let compatible = supported && hasQuantizedWeights
         verified[directory] = Verified(
-            receipt: receipt, snapshot: before,
+            receipt: receipt, snapshot: before, context: modelContext,
             supportsArchitecture: compatible ? (expected == nil ? true : eligible) : false
         )
         LogManager.success("\(context) integrity verified supportedFormat=\(compatible)")

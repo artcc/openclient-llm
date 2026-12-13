@@ -18,9 +18,31 @@ final class DeviceModelManagerTests: XCTestCase {
     private var offers: [DeviceModelOffer] = []
     private var appleReason: String?
     private var mlxReason: String?
+    private var cacheBudget = Int.max
     private var unloaded: [URL] = []
     private var didReset = false
     private let notifications = NotificationCenter()
+
+    func test_refresh_verifiedContext_usesModelLimitsWithinDeviceCapacity() async throws {
+        var item = try installation(offer)
+        item.context = DeviceModelContext(
+            modelType: "synthetic", positions: 32_000, cacheBytesPerToken: 100_000, maxOutputTokens: 6_000
+        )
+        let manager = makeManager(Store(installed: [item]))
+        await manager.refresh()
+        XCTAssertEqual(manager.readyModels.first?.maxInputTokens, 4_096)
+        XCTAssertNil(manager.readyModels.first?.maxOutputTokens)
+        XCTAssertEqual(manager.readyModels.last?.maxInputTokens, 32_000)
+        XCTAssertEqual(manager.readyModels.last?.maxOutputTokens, 6_000)
+
+        cacheBudget = 1_500_000_000
+        await manager.refresh()
+        XCTAssertEqual(manager.readyModels.last?.maxInputTokens, 15_000)
+        XCTAssertEqual(manager.entries.last?.declaredContext?.positions, 32_000)
+        cacheBudget = 0
+        await manager.refresh()
+        XCTAssertEqual(manager.readyModels.map(\.id), [LLMModel.appleDeviceID])
+    }
 
     func test_beginUse_appleAvailabilityChanges_rechecksAndCountsConcurrentTurns() async {
         let manager = makeManager(Store())
@@ -320,6 +342,7 @@ final class DeviceModelManagerTests: XCTestCase {
         let runtime = DeviceModelManager.Runtime(
             appleStatus: { (self.appleReason, 4_096) },
             mlxUnavailableReason: { _ in self.mlxReason },
+            mlxCacheBudget: { _ in self.cacheBudget },
             unload: { self.unloaded.append($0) },
             reset: { self.didReset = true }
         )
@@ -465,6 +488,7 @@ private func installation(_ offer: DeviceModelOffer) throws -> DeviceModelInstal
     """
     return DeviceModelInstallation(
         plan: try DeviceModelPlan(offer: offer, metadata: Data(metadata.utf8)),
-        directory: URL(fileURLWithPath: "/fixture").appending(path: offer.repoID)
+        directory: URL(fileURLWithPath: "/fixture").appending(path: offer.repoID),
+        context: .init(modelType: "synthetic", positions: 16_384, cacheBytesPerToken: 100_000, maxOutputTokens: nil)
     )
 }

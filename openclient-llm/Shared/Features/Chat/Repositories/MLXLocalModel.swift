@@ -15,7 +15,7 @@ import Tokenizers
 
 nonisolated struct MLXLocalModel: MLXChatModel {
     private let container: ModelContainer
-    private let contextLimit: Int
+    private let defaults: MLXGenerationDefaults
     private let toolTemplate: MLXToolTemplate?
 
     nonisolated static func supportsTools(in directory: URL) -> Bool {
@@ -33,13 +33,9 @@ nonisolated struct MLXLocalModel: MLXChatModel {
                   (attributes[.referenceCount] as? NSNumber)?.intValue == 1 else { throw MLXChatError.unavailable }
         }
         let data = try Data(contentsOf: directory.appending(component: "config.json"))
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        let config = try decoder.decode(Configuration.self, from: data)
-        guard let limit = config.textConfig?.maxPositionEmbeddings ?? config.maxPositionEmbeddings, limit > 0 else {
-            throw MLXChatError.unavailable
-        }
-        contextLimit = limit
+        let generation = names.contains("generation_config.json")
+            ? try Data(contentsOf: directory.appending(component: "generation_config.json")) : nil
+        defaults = try MLXGenerationDefaults(configuration: data, generation: generation)
         try Task.checkCancellation()
         toolTemplate = MLXToolTemplate.resolve(in: directory)
         try Task.checkCancellation()
@@ -54,7 +50,6 @@ nonisolated struct MLXLocalModel: MLXChatModel {
         contextWindow: Int,
         emit: @escaping @Sendable (AgentCompletionEvent) -> Void
     ) async throws -> ChatCompletionResponse {
-        let window = min(contextWindow, contextLimit)
         return try await container.perform { context in
             try Task.checkCancellation()
             let configuration = context.configuration
@@ -70,7 +65,10 @@ nonisolated struct MLXLocalModel: MLXChatModel {
                 additionalContext: options
             )
             try Task.checkCancellation()
-            let parameters = try request.generationParameters(inputTokens: tokens.count, window: window)
+            let parameters = try request.generationParameters(
+                inputTokens: tokens.count, window: contextWindow,
+                defaults: defaults, sampling: configuration.generationConfig
+            )
             let handler = MLXGenerationHandler(
                 tokenizer: context.tokenizer, prompt: tokens, stopStrings: configuration.effectiveStopStrings,
                 reasoning: configuration.reasoningConfig, template: request.isAgent ? toolTemplate : nil,
@@ -116,15 +114,6 @@ nonisolated struct MLXLocalModel: MLXChatModel {
         } onCancel: {
             worker.cancel()
         }
-    }
-
-    private struct TextConfiguration: Decodable {
-        let maxPositionEmbeddings: Int
-    }
-
-    private struct Configuration: Decodable {
-        let maxPositionEmbeddings: Int?
-        let textConfig: TextConfiguration?
     }
 }
 

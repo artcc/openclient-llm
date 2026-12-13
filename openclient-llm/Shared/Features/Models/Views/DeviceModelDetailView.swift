@@ -141,8 +141,11 @@ private struct DeviceModelDetails: View {
             }, id: \.self) { capability in
                 Label(capability.label, systemImage: capability.icon)
             }
-            if let context = entry.model.maxInputTokens {
-                LabeledContent("Context Window", value: context.formatted())
+            if let declared = entry.declaredContext?.positions ?? entry.model.maxInputTokens {
+                LabeledContent("Context Window", value: declared.formatted())
+                if let effective = entry.model.maxInputTokens, effective < declared {
+                    LabeledContent("Context on this device", value: effective.formatted())
+                }
             }
             if let output = entry.model.maxOutputTokens {
                 LabeledContent("Output tokens", value: output.formatted())
@@ -200,7 +203,7 @@ private struct DeviceModelDetails: View {
     )
     Form {
         DeviceModelDetails(entry: .init(
-            model: .mlxDeviceModel(offer: offer, contextSize: 4_096),
+            model: .mlxDeviceModel(offer: offer, contextSize: nil),
             offer: offer, plan: nil, installation: nil, phase: .available, unavailableReason: nil
         ))
     }

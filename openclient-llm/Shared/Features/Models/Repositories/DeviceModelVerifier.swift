@@ -16,24 +16,29 @@ nonisolated enum DeviceModelVerifier {
         let hash: String
         let hasQuantizedWeights: Bool
         let supported: Bool
+        var context: DeviceModelContext?
     }
 
-    static func verifyMetadata(_ data: Data, file: DeviceModelPlan.File, plan: DeviceModelPlan) async throws {
+    @discardableResult
+    static func verifyMetadata(
+        _ data: Data, file: DeviceModelPlan.File, plan: DeviceModelPlan
+    ) async throws -> DeviceModelContext? {
         guard data.count == file.size else { throw DeviceModelStoreError.integrity }
         var digest = Digest(file)
         digest.update(data)
         _ = try digest.verify(file, offer: plan.offer)
         if file.name == "config.json" {
-            guard try await supportsArchitecture(data, plan: plan) else {
+            let context = try plan.validateConfiguration(data)
+            guard await supportsArchitecture(data, type: context.modelType, plan: plan) else {
                 throw DeviceModelStoreError.unsupported
             }
-        } else {
-            try validate(data, file: file, plan: plan)
+            return context
         }
+        try validate(data, file: file, plan: plan)
+        return nil
     }
 
-    static func supportsArchitecture(_ data: Data, plan: DeviceModelPlan) async throws -> Bool {
-        let type = try plan.validateConfiguration(data)
+    static func supportsArchitecture(_ data: Data, type: String, plan: DeviceModelPlan) async -> Bool {
         let supported = await LLMTypeRegistry.shared.contains(type, configuration: data)
         if !supported {
             LogManager.warning("MLX registry rejected config release=\(DeviceModelDownloadLog.release(plan.offer))")
@@ -71,7 +76,12 @@ nonisolated enum DeviceModelVerifier {
         } else if ["config.json", "tokenizer_config.json", "chat_template.jinja", "tokenizer.json"]
             .contains(file.name) {
             do {
-                try validate(Data(contentsOf: url, options: .mappedIfSafe), file: file, plan: plan)
+                let data = try Data(contentsOf: url, options: .mappedIfSafe)
+                if file.name == "config.json" {
+                    let context = try plan.validateConfiguration(data)
+                    return VerifiedFile(hash: hash, hasQuantizedWeights: false, supported: true, context: context)
+                }
+                try validate(data, file: file, plan: plan)
             } catch DeviceModelStoreError.unsupported {
                 return VerifiedFile(hash: hash, hasQuantizedWeights: false, supported: false)
             }
@@ -81,7 +91,6 @@ nonisolated enum DeviceModelVerifier {
 
     private static func validate(_ data: Data, file: DeviceModelPlan.File, plan: DeviceModelPlan) throws {
         switch file.name {
-        case "config.json": _ = try plan.validateConfiguration(data)
         case "tokenizer_config.json": try plan.validateTokenizer(data)
         case "tokenizer.json":
             guard let tokenizer = try? JSONDecoder().decode(DeviceTokenizerFile.self, from: data),

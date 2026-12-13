@@ -35,21 +35,29 @@ nonisolated struct MLXChatRequest: Sendable {
         return false
     }
 
-    func generationParameters(inputTokens: Int, window: Int) throws -> GenerateParameters {
+    func generationParameters(
+        inputTokens: Int, window: Int,
+        defaults: MLXGenerationDefaults = .init(),
+        sampling: GenerationConfigFile? = nil
+    ) throws -> GenerateParameters {
         guard window > 0, inputTokens > 0, inputTokens <= ContextWindowBuilder().usableInputTokens(for: window) else {
             throw MLXChatError.contextExceeded
         }
-        let output = min(parameters.maxTokens ?? window, window / 4, 2_048, window - inputTokens)
+        let requested = parameters.maxTokens ?? defaults.outputTokens(inputTokens: inputTokens)
+        let output = min(requested ?? window, defaults.outputLimit ?? window, window - inputTokens)
         guard output > 0 else { throw MLXChatError.contextExceeded }
-        let temperature = parameters.temperature ?? 0.6
-        let topP = parameters.topP ?? 1
-        guard temperature.isFinite, topP.isFinite else { throw MLXChatError.invalidResponse }
-        return GenerateParameters(
-            maxTokens: output,
-            temperature: Float(min(2, max(0, temperature))),
-            topP: Float(min(1, max(0, topP))),
-            toolCallPolicy: .init(recovery: .disabled, validation: .strict)
-        )
+        var result = defaults.samplingParameters(sampling)
+        result.maxTokens = output
+        result.toolCallPolicy = .init(recovery: .disabled, validation: .strict)
+        if let temperature = parameters.temperature {
+            guard temperature.isFinite else { throw MLXChatError.invalidResponse }
+            result.temperature = Float(min(2, max(0, temperature)))
+        }
+        if let topP = parameters.topP {
+            guard topP.isFinite else { throw MLXChatError.invalidResponse }
+            result.topP = Float(min(1, max(0, topP)))
+        }
+        return result
     }
 
     func templateTools() throws -> [MLXLMCommon.ToolSpec] {

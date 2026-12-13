@@ -17,29 +17,44 @@ extension DeviceModelManager {
     struct Runtime {
         let appleStatus: @MainActor () -> (reason: String?, contextSize: Int)
         let mlxUnavailableReason: @MainActor (Int64) -> String?
+        let mlxCacheBudget: @MainActor (Int64) -> Int
         let unload: @MainActor (URL) async throws -> Void
         let reset: @MainActor () async -> Void
 
         static let live = Runtime(
             appleStatus: { (AppleModelStatus.unavailableReason, AppleModelStatus.contextSize) },
             mlxUnavailableReason: { incompatibility(bytes: $0) },
+            mlxCacheBudget: { cacheBudget(bytes: $0) },
             unload: { try await MLXChatRepository.unload(directory: $0) },
             reset: { await MLXChatRepository.reset() }
         )
 
-        static let mlxContextSize = DeviceModelPlan.contextSize
         private static let metalDevice = MTLCreateSystemDefaultDevice()
+        private static let scratchBytes = 768 * 1_048_576
 
-        static func incompatibility(bytes: Int64, coldLoad: Bool? = nil) -> String? {
+        // Keep the advertised window stable across turns, including when MLX already holds the weights.
+        // Recheck actual headroom before every generation, independently of this capacity estimate.
+        private static let capacity: Int = {
+            let physical = Int(clamping: ProcessInfo.processInfo.physicalMemory) - 2_147_483_648
+            let metal = Int(clamping: metalDevice?.recommendedMaxWorkingSetSize ?? 0)
+#if os(iOS)
+            return min(physical, metal, Int(clamping: os_proc_available_memory()))
+#else
+            return min(physical, metal)
+#endif
+        }()
+
+        static func cacheBudget(bytes: Int64) -> Int {
+            max(0, capacity - 2 * Int(bytes) - scratchBytes)
+        }
+
+        static func incompatibility(bytes: Int64, coldLoad: Bool? = nil, cacheBytes: Int = 0) -> String? {
 #if arch(arm64) && !targetEnvironment(simulator) && canImport(MLXLLM)
             guard let device = metalDevice, device.supportsFamily(.apple7) else {
                 return String(localized: "This model requires a newer Apple GPU.")
             }
-            // Budget for loading and resident weights, the bounded KV cache, prefill and Metal scratch space.
-            let overhead = UInt64(DeviceModelPlan.cacheBudget) + 768 * 1_048_576
-            let required = 2 * UInt64(clamping: bytes) + overhead
-            guard device.recommendedMaxWorkingSetSize >= required,
-                  ProcessInfo.processInfo.physicalMemory >= required + 2_147_483_648 else {
+            let budget = cacheBudget(bytes: bytes)
+            guard budget > 0, cacheBytes <= budget else {
                 return String(localized: "This device does not have enough memory for this model.")
             }
             guard ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else {
@@ -47,7 +62,10 @@ extension DeviceModelManager {
             }
             // Only the runtime knows whether the previous weights can be reused or have been evicted.
             guard let coldLoad else { return nil }
-            let headroom = coldLoad ? required : overhead
+            // The transient second copy used during loading is released before the KV cache grows.
+            let weights = Int(bytes)
+            let peak = coldLoad ? weights + max(weights, cacheBytes) : cacheBytes
+            let headroom = UInt64(peak + scratchBytes)
 #if os(iOS)
             let available = UInt64(os_proc_available_memory())
 #else

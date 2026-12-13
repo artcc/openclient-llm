@@ -108,10 +108,14 @@ private extension ChatModelParametersView {
                 Text(configurationDescription)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                if let deviceModel, let context = deviceModel.maxInputTokens, let output = deviceModel.maxOutputTokens {
-                    Text("On this device: up to \(context) context tokens and \(output) output tokens.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                if let deviceModel, let context = deviceModel.maxInputTokens {
+                    if let output = deviceModel.maxOutputTokens {
+                        Text("On this device: up to \(context) context tokens and \(output) output tokens.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        LabeledContent("Context on this device", value: context.formatted())
+                    }
                     if deviceModel.id == LLMModel.appleDeviceID {
                         Text("Apple Intelligence limits temperature to 1.")
                             .font(.footnote)
@@ -199,7 +203,9 @@ private extension ChatModelParametersView {
                     }
                 }
             } footer: {
-                Text(String(localized: "Use this when an OpenAI-compatible server does not provide context metadata."))
+                if deviceModel == nil {
+                    Text("Use this when an OpenAI-compatible server does not provide context metadata.")
+                }
             }
         }
 #if os(macOS)
@@ -260,6 +266,8 @@ private extension ChatModelParametersView {
         if let contextTokens = configuration.contextWindowTokens {
             contextWindowEnabled = true
             contextWindowText = String(contextTokens)
+        } else if let limit = deviceModel?.maxInputTokens {
+            contextWindowText = String(limit)
         }
     }
 
@@ -281,7 +289,7 @@ private extension ChatModelParametersView {
         topPEnabled = false
         topP = 1.0
         contextWindowEnabled = false
-        contextWindowText = "16384"
+        contextWindowText = deviceModel?.maxInputTokens.map(String.init) ?? "16384"
     }
 }
 

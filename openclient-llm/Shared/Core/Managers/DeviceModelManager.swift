@@ -66,6 +66,7 @@ final class DeviceModelManager {
         let unavailableReason: String?
 
         var id: String { model.id }
+        var declaredContext: DeviceModelContext? { installation == nil ? plan?.context : installation?.context }
         var isReady: Bool {
             guard unavailableReason == nil else { return false }
             if case .failed = phase { return installation != nil }
@@ -246,6 +247,12 @@ extension DeviceModelManager {
                 unavailableReasons[offer.repoID] = DeviceModelStoreError.unsupported.errorDescription
             } else {
                 unavailableReasons[offer.repoID] = runtime.mlxUnavailableReason(entry.plan?.totalBytes ?? 0)
+                if unavailableReasons[offer.repoID] == nil, entry.declaredContext != nil || entry.installation != nil,
+                   entry.model.maxInputTokens == nil {
+                    unavailableReasons[offer.repoID] = String(
+                        localized: "This device does not have enough memory for this model."
+                    )
+                }
             }
         }
     }
@@ -273,9 +280,12 @@ extension DeviceModelManager {
         }
         // A receipt may predate a capability withdrawal. Only the matching cached catalog can enable tools.
         let supportsTools = current != nil && (installation?.supportsTools ?? true)
+        let context = installation == nil ? plan?.context : installation?.context
+        let window = context?.window(cacheBudget: runtime.mlxCacheBudget(plan?.totalBytes ?? 0))
         return Entry(
             model: .mlxDeviceModel(
-                offer: current ?? offer, contextSize: Runtime.mlxContextSize, supportsTools: supportsTools
+                offer: current ?? offer, contextSize: window, maxOutputTokens: context?.maxOutputTokens,
+                supportsTools: supportsTools
             ),
             offer: offer, plan: plan, installation: installation,
             phase: transfer?.phase ?? defaultPhase, unavailableReason: reason

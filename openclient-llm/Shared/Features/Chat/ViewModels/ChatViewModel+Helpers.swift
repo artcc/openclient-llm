@@ -198,11 +198,12 @@ extension ChatViewModel {
     }
 
     func parametersCappedToModelOutput(_ parameters: ModelParameters, model: LLMModel?) -> ModelParameters {
-        guard let model, let maxOutputTokens = model.maxOutputTokens,
-              model.isOnDevice || parameters.maxTokens != nil else { return parameters }
+        guard let maxOutputTokens = model?.maxOutputTokens, let requested = parameters.maxTokens else {
+            return parameters
+        }
         return ModelParameters(
             temperature: parameters.temperature,
-            maxTokens: min(parameters.maxTokens ?? maxOutputTokens, maxOutputTokens),
+            maxTokens: min(requested, maxOutputTokens),
             topP: parameters.topP
         )
     }

@@ -83,6 +83,8 @@ final class DeviceModelStoreTests: XCTestCase {
             let hub = SyntheticHub(fixture: Fixture(dimensions: dimensions))
             let plan = try await DeviceModelStore(root: root, transport: hub).prepare(candidate)
             XCTAssertEqual(plan.offer, candidate)
+            XCTAssertEqual(plan.context?.positions, context)
+            XCTAssertEqual(plan.context?.cacheBytesPerToken, 4 * layers * 8 * 128)
         }
     }
 
@@ -97,7 +99,7 @@ final class DeviceModelStoreTests: XCTestCase {
             (#""hidden_size":2048"#, #""hidden_size":2049"#),
             (#""num_attention_heads":16"#, #""num_attention_heads":15"#),
             (#""num_attention_heads":16"#, #""num_attention_heads":64"#),
-            (#""num_key_value_heads":8"#, #""num_key_value_heads":16"#),
+            (#""num_key_value_heads":8"#, #""num_key_value_heads":17"#),
             (#""num_key_value_heads":8"#, #""num_key_value_heads":0"#),
             (#""max_position_embeddings":65536"#, #""max_position_embeddings":262145"#),
         ] {
@@ -174,7 +176,10 @@ final class DeviceModelStoreTests: XCTestCase {
 
     func test_inventory_previousSourcePolicy_canRemoveButCannotUseOrResume() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        let disk = try writeInstallation(Fixture())
+        let disk = try writeInstallation(Fixture(dimensions: Fixture.qwen3Dimensions + #","max_output_tokens":7500"#))
+        let legacy = try await DeviceModelStore(root: root, transport: SyntheticHub()).inventory()
+        XCTAssertEqual(legacy.installed.first?.context?.maxOutputTokens, 7_500)
+        XCTAssertEqual(legacy.installed.first?.context?.positions, 65_536)
         let folder = disk.repository(offer)
         let receipt = try XCTUnwrap(disk.state(in: folder).installed)
         let encoded = try JSONEncoder().encode(receipt.plan)
@@ -372,13 +377,14 @@ extension DeviceModelStoreTests {
         let store = DeviceModelStore(root: root, transport: SyntheticHub(fixture: Fixture(nested: true)))
         let plan = try await store.prepare(conversion)
         XCTAssertEqual(plan.offer, conversion)
+        XCTAssertEqual(plan.context?.positions, 262_144)
+        XCTAssertEqual(plan.context?.cacheBytesPerToken, 4 * 24 * 2 * 256)
         XCTAssertEqual(plan.originalRepository, "Qwen/Qwen3.5-2B")
         for source in ["personal/Qwen3.5-2B", "Qwen/Qwen3.5-2B-Base", "Qwen/Unrelated"] {
             let listing = try Fixture(nested: true).metadata(conversion, source: source)
             XCTAssertThrowsError(try DeviceModelPlan(offer: conversion, metadata: listing))
         }
     }
-
 }
 
 private struct Fixture: Sendable {

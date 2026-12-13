@@ -193,6 +193,14 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   unsupported controls without overwriting preferences. Bound the effective context by the engine and device limits.
   Use the same budget for display, compaction, and agent rounds. Check the formatted prompt, tool schemas, and output
   reserve against the runtime token budget before generation. Reject an oversized latest turn without splitting it.
+- Use the system-reported window for Apple. For MLX, read `max_position_embeddings` from the verified text
+  configuration, including on offline recovery of older installations. Show the declared window separately when the
+  device's available KV budget and the model's cache cost per token require a smaller window. Do not invent limits
+  before metadata is available or infer a separate response limit from a fraction of the window.
+- Apply explicit generation settings from the selected chat or global block over the checkpoint defaults, then the
+  engine defaults. MLX `generation_config.json` takes precedence over legacy generation settings in `config.json`.
+  Treat `max_new_tokens` (or `max_length` including input) as a default, not a hard output cap. Enforce any declared
+  `max_output_tokens` and the space remaining after tokenization. Keep derived defaults out of saved preferences.
 - Convert MLX generation events and Apple response snapshots into existing stream events. Emit only new text, never
   repeated prefixes; reconcile final output exactly once. Keep reasoning separate when supported, report only real
   usage, and do not invent token prices. Preserve grouped rendering, interruption markers, and manual retry behavior.

@@ -109,14 +109,15 @@ extension LLMModel {
     static func appleDeviceModel(contextSize: Int) -> LLMModel {
         var model = LLMModel(
             id: appleDeviceID, ownedBy: "Apple", capabilities: [.text, .functionCalling],
-            provider: .onDevice, providerName: "Apple", maxInputTokens: contextSize,
-            maxOutputTokens: min(1_024, contextSize / 4)
+            provider: .onDevice, providerName: "Apple", maxInputTokens: contextSize
         )
         model.deviceName = String(localized: "Apple Intelligence")
         return model
     }
 
-    static func mlxDeviceModel(offer: DeviceModelOffer, contextSize: Int, supportsTools: Bool = false) -> LLMModel {
+    static func mlxDeviceModel(
+        offer: DeviceModelOffer, contextSize: Int?, maxOutputTokens: Int? = nil, supportsTools: Bool = false
+    ) -> LLMModel {
         let declared = Set((offer.capabilities ?? []).compactMap(Capability.init(rawValue:)))
         var capabilities: [Capability] = [.text]
         if declared.contains(.thinking) { capabilities.append(.thinking) }
@@ -125,7 +126,7 @@ extension LLMModel {
             id: deviceID(repoID: offer.repoID), ownedBy: offer.repoID,
             capabilities: capabilities,
             provider: .onDevice, providerName: "MLX", maxInputTokens: contextSize,
-            maxOutputTokens: min(2_048, contextSize / 4)
+            maxOutputTokens: maxOutputTokens
         )
         model.deviceName = offer.name
         return model

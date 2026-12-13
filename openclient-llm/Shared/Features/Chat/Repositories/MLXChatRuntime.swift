@@ -55,7 +55,7 @@ actor MLXChatRuntime {
         let task = Task {
             try Task.checkCancellation()
             let installation = try await self.installation(at: directory)
-            let model = try await self.model(for: installation, directory: directory)
+            let model = try await self.model(for: installation, directory: directory, window: contextWindow)
             try Task.checkCancellation()
             let response = try await model.generate(request, contextWindow: contextWindow, emit: emit)
             try Task.checkCancellation()
@@ -164,12 +164,19 @@ actor MLXChatRuntime {
         }
     }
 
-    private func model(for installation: Installation, directory: URL) async throws -> any MLXChatModel {
+    private func model(for installation: Installation, directory: URL, window: Int) async throws -> any MLXChatModel {
         let coldLoad = resident?.installation != installation
         if coldLoad { clearResident() }
-        if let plan = installation.verified?.receipt.plan,
-           let reason = await DeviceModelManager.Runtime.incompatibility(bytes: plan.totalBytes, coldLoad: coldLoad) {
-            throw MLXChatError.resourcePressure(reason)
+        if let verified = installation.verified {
+            guard let context = verified.context, window > 0, window <= context.positions else {
+                throw MLXChatError.contextExceeded
+            }
+            if let reason = await DeviceModelManager.Runtime.incompatibility(
+                bytes: verified.receipt.plan.totalBytes, coldLoad: coldLoad,
+                cacheBytes: window * context.cacheBytesPerToken
+            ) {
+                throw MLXChatError.resourcePressure(reason)
+            }
         }
         try Task.checkCancellation()
         if let resident, resident.installation == installation { return resident.model }
