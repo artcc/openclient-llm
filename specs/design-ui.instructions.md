@@ -120,6 +120,8 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   center progress over the refresh icon without resizing the button or inserting rows. During pull-to-refresh,
   use only the native list indicator.
 - Show the initial on-device inventory check in the storage footer. Keep download progress with its model.
+- Present model details from the Models screen so catalog updates keep the sheet open. Resolve on-device details
+  by model ID to reflect live download progress.
 
 ## Model Capability Editor
 

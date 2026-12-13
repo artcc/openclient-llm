@@ -30,6 +30,36 @@ import SwiftUI
     .padding()
 }
 
+#Preview("Sent Markdown") {
+    ScrollView {
+        VStack(spacing: 16) {
+            MessageBubbleView(message: ChatMessage(role: .user, content: "Try **this**."))
+            MessageBubbleView(
+                message: ChatMessage(
+                    role: .user,
+                    content: """
+                    ## Review [this example](https://example.com)
+                    > Compare the two options.
+                    - [x] Check `limit`
+                    - [ ] Explain the result
+                    ```swift
+                    let result = values.prefix(limit)
+                    ```
+                    Name | Value
+                    --- | ---
+                    Limit | 42
+
+                    ![Example](https://example.com/image.png)
+                    """
+                ),
+                blocksRemoteImages: true
+            )
+        }
+        .padding(16)
+    }
+    .frame(width: 380)
+}
+
 // swiftlint:disable line_length
 #Preview("Assistant message") {
     MessageBubbleView(

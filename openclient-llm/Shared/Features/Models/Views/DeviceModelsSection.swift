@@ -11,7 +11,7 @@ import SwiftUI
 struct DeviceModelsSection: View {
     let viewModel: ModelsViewModel
     let showsServerProgress: Bool
-    @State private var selection: DeviceModelManager.Entry?
+    let onShowDetail: (String) -> Void
 
     var body: some View {
         let manager = viewModel.deviceModels
@@ -22,10 +22,10 @@ struct DeviceModelsSection: View {
                     if entry.isReady {
                         viewModel.send(.modelTapped(entry.model))
                     } else {
-                        selection = entry
+                        onShowDetail(entry.id)
                     }
                 } showDetail: {
-                    selection = entry
+                    onShowDetail(entry.id)
                 }
             }
             if let error = manager.inventoryError {
@@ -62,12 +62,6 @@ struct DeviceModelsSection: View {
                         .accessibilityLabel("Loading...")
                 }
             }
-        }
-        .sheet(item: $selection) { selected in
-            DeviceModelDetailView(viewModel: viewModel, modelID: selected.id)
-        }
-        .onChange(of: manager.isResetting) { _, resetting in
-            if resetting { selection = nil }
         }
     }
 }
@@ -108,10 +102,11 @@ private struct DeviceModelRow: View {
                 Image(systemName: "info.circle")
                     .foregroundStyle(.secondary)
 #if os(iOS)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 50, height: 50)
 #else
-                    .frame(width: 24, height: 24)
+                    .frame(width: 30, height: 30)
 #endif
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel("Model Info: \(entry.model.displayName)")
         }
@@ -127,7 +122,11 @@ struct DeviceModelStatusView: View {
             switch entry.phase {
             case .available:
                 if entry.unavailableReason == nil {
-                    Label("Available to download", systemImage: "arrow.down.circle")
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.down.circle")
+                            .accessibilityHidden(true)
+                        Text("Available to download")
+                    }
                 }
             case .preparing:
                 Text("Checking download...")

@@ -31,13 +31,13 @@ struct CodeBlockView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 Text(code)
                     .font(.system(.body, design: .monospaced))
-                    .foregroundStyle(Color.primary)
                     .textSelection(.enabled)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .foregroundStyle(Color.primary)
         .background(.ultraThinMaterial, in: .rect(cornerRadius: 12))
         .overlay(
             RoundedRectangle(cornerRadius: 12)

@@ -22,7 +22,8 @@ extension ChatView {
         return VStack(spacing: 16) {
             ForEach(state.messages) { message in
                 let isLast = message.id == lastMessageId
-                let isStreamingMsg = state.isStreaming && isLast
+                let isStreamingMsg = state.isStreaming && isLast && message.role == .assistant
+                let tracksLayout = isLast || message.role == .user
                 if shouldRenderMessage(message, isStreaming: isStreamingMsg) {
                     MessageBubbleView(
                         message: message,
@@ -48,7 +49,7 @@ extension ChatView {
                         onImageReattached: canReattachImages ? {
                             viewModel.send(.imageReattached(messageId: message.id, attachmentId: $0))
                         } : nil,
-                        onLayoutChanged: isLast ? { renderedMessageRevision += 1 } : nil
+                        onLayoutChanged: tracksLayout ? { renderedMessageRevision += 1 } : nil
                     )
                     .id(message.id)
                     .transition(.opacity)

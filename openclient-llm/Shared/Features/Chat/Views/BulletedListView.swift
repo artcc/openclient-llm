@@ -37,13 +37,12 @@ private extension BulletedListView {
         HStack(alignment: .top, spacing: 6) {
             Text(bullet(for: item.depth))
                 .font(.system(.body, design: .monospaced))
-                .foregroundStyle(Color.appAccent)
+                .foregroundStyle(.tint)
                 .frame(width: 16, alignment: .center)
                 .padding(.leading, CGFloat(item.depth) * 16)
 
             MarkdownInlineText(inlineContent[item.content] ?? AttributedString(item.content))
                 .font(.body)
-                .foregroundStyle(Color.primary)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
