@@ -1,6 +1,6 @@
 ---
 description: "Use when implementing on-device model discovery, installation, inference, chat selection, or server tool access from an on-device chat."
-applyTo: "{openclient-llm/Shared/Features/{Models,Chat,Home,Launch}/**/*.swift,openclient-llm/Shared/Core/Managers/**/*.swift,openclient-llm-macOS/Views/MenuBar*.swift}"
+applyTo: "{openclient-llm/Shared/Features/{Models,Chat,Home,Launch}/**/*.swift,openclient-llm/Shared/Core/Managers/**/*.swift,openclient-llm/Shared/Core/Models/RemoteConfig*.swift,openclient-llm-macOS/Views/MenuBar*.swift,config.json,config-dev.json}"
 ---
 
 # On-Device Models
@@ -18,15 +18,19 @@ between local and server inference.
 
 ## Catalog And Availability
 
-Show **On Device** separately from **Local** (server-hosted Ollama, LM Studio, etc.) and **Cloud**. Use a bundled
-catalog so listing models needs neither a server nor a Hub request.
+Show **On Device** separately from **Local** (server-hosted Ollama, LM Studio, etc.) and **Cloud**. Use Remote Config
+for MLX download offers. Resolve Apple availability and installed models locally, independently of those offers.
 
-| Model | Source | Availability |
+| Model | Exact source | Selection criterion |
 |---|---|---|
 | Apple Intelligence | Foundation Models `SystemLanguageModel.default` | Managed by the OS |
-| Qwen3.5 0.8B | `mlx-community/Qwen3.5-0.8B-4bit` | Smallest download |
-| Qwen3.5 2B | `mlx-community/Qwen3.5-2B-4bit` | Recommended where validated |
-| Qwen3.5 4B | `mlx-community/Qwen3.5-4B-4bit` | Higher memory requirement |
+| Qwen3 0.6B | `Qwen/Qwen3-0.6B-MLX-4bit` | First-party, smallest download |
+| Qwen3 1.7B | `Qwen/Qwen3-1.7B-MLX-4bit` | First-party, compact chat |
+| Qwen3.5 2B | `mlx-community/Qwen3.5-2B-4bit` | Third-party conversion listed in `LLMRegistry` |
+| Qwen3 4B | `Qwen/Qwen3-4B-MLX-4bit` | First-party, higher memory requirement |
+
+These are initial candidates, not a hardcoded inventory. Only offer downloads that pass the provenance and runtime
+checks below. Never substitute a different model, precision, or source.
 
 - Keep on-device availability independent of `FetchModelsUseCase` server discovery. Publish local results without
   awaiting `/models`, enrichment, Keychain access, or MCP. Skip server discovery without a configured server.
@@ -42,11 +46,74 @@ catalog so listing models needs neither a server nor a Hub request.
   Recheck available storage before download and memory before loading. File size and total device RAM alone are not
   evidence of safe execution. Explain incompatibility or temporary resource pressure and keep server chat usable.
 
+## Remote Download Catalog
+
+Use an optional top-level `on_device_models` array in Remote Config schema version 1. Each offer needs only a
+display name, a Hugging Face repository ID, and a pinned commit. No separately hosted per-model JSON is required.
+
+```json
+{
+  "on_device_models": [
+    {
+      "name": "Qwen3 1.7B",
+      "repo_id": "Qwen/Qwen3-1.7B-MLX-4bit",
+      "revision": "21457c6f51ed54a7c16e988c0844db973815c137"
+    }
+  ]
+}
+```
+
+- Reuse `RemoteConfigManager` and its environment-specific refresh and cache behavior. Keep the development and
+  production catalogs independent. Bound the list and field sizes. Require a nonblank `name`, a canonical
+  `owner/repository` ID, and a full 40-hex commit SHA. Reject URLs, path traversal, branches, tags, and abbreviated
+  revisions. Derive model identity from the namespaced repository ID, never the name, array position, or revision.
+- The array is the complete ordered offer list. Add, rename, reorder, or remove entries without an app release.
+  A valid empty array explicitly withdraws all new downloads. Treat missing, malformed, or conflicting data as a
+  failed catalog update, never as an empty list. Decode independently of maintenance, forced updates, and announcements.
+- Validate the list locally and reject duplicate repository IDs before replacing the last valid catalog atomically.
+  Use the cached list offline, or show installed models and Apple alone if none exists. Listing offers, launching,
+  and chatting never query the Hub. An unsupported or unavailable offer must not hide other compatible entries.
+- Remote changes never initiate downloads, overwrite or delete installed files, interrupt a turn, or change defaults.
+  Keep the local installation record for offline use and removal even after delisting. Pin each user-initiated
+  transfer to its repository and revision; never silently resume against a replacement.
+- The app enforces trusted publisher identities, exact third-party registry membership, supported runtime profiles,
+  resource ceilings, and tool eligibility locally, including for cached offers. Remote data cannot grant capabilities,
+  add trusted publishers, supply executable code, or override consent. New models within those limits can be added
+  remotely; changes to the limits or engine support require an app release.
+
+## Publisher And Artifact Verification
+
+- Prefer compatible releases published by the original developer. First-party releases do not require a registry entry.
+  Accept third-party conversions or quantizations only from established organizations when the **exact** Hub repository
+  ID, including publisher, variant, size, and precision, is listed in the built-in `MLXLLM.LLMRegistry` of the
+  `mlx-swift-lm` revision resolved by the project. Exclude personal uploads, mirrors, community fine-tunes, merges,
+  and adapters.
+- Check the built-in list at catalog review, on the client before contacting the Hub, and on dependency upgrades.
+  Architecture support, dynamic lookup by ID, documentation examples, and another entry from the same publisher
+  or family do not qualify. For example, the
+  [3.33.0 registry](https://github.com/ml-explore/mlx-swift-lm/blob/ca661dc6885f8603e911746838b60d312439a368/Libraries/MLXLLM/LLMModelFactory.swift#L369-L373)
+  lists `mlx-community/Qwen3.5-2B-4bit`, not its 0.8B or 4B siblings. Listing establishes source eligibility, not
+  certification of a specific weights revision. Do not automatically import the library's catalog.
+- Before publishing an offer, review the original checkpoint, publisher, conversion method and precision, license,
+  and files at the pinned revision. Check that the weights, tokenizer, chat template, and configuration belong
+  to the intended chat variant. Resolve missing or conflicting lineage (including Base versus chat) with independent
+  evidence before inclusion. If provenance cannot be established, omit the download.
+- Show the original developer and a link to the exact release in model details. Identify third-party conversions by
+  publisher, never as official releases. Derive publisher identity from the validated repository, not the remote name.
+  These rules apply to app-provided downloads, not the user's configured server catalog.
+
 ## Installation And Storage
 
-- Downloads are explicit. Pin an immutable Hub revision and an allowlist of required files, byte counts, and SHA-256
-  digests in the app catalog. Include weights, configuration, tokenizer, and chat template needed for a cold offline
-  start. Review the upstream model and conversion licenses and include required notices before distribution.
+- When a user requests a download, fetch metadata, the file listing, and required configuration directly from
+  Hugging Face at the pinned commit. Verify the returned repository and revision. Never fall back to `main`.
+  Cache metadata by repository and revision. On failure, offer retry without disturbing a working installation.
+- Derive architecture, quantization, and required files from the pinned metadata and locally supported runtime
+  profiles. Select only the weights, indexes, configuration, tokenizer, chat template, and notices needed offline.
+  Reject unsafe paths, incomplete file sets, unsupported formats, and excessive counts or sizes. Show the total
+  download size, license, and compatibility before the user confirms the transfer.
+- Verify file sizes and Hub-provided digests before installation. Require SHA-256 for weights. For regular Git files,
+  verify the Git blob identifier using the correct object format; it is not a raw file SHA-256. Store local SHA-256
+  digests with the installed revision for subsequent integrity checks. Hub metadata and files share a trust source.
 - Use a dedicated HTTPS download path with bounded transfers, validated redirects and paths, and no configured-server
   credentials, custom headers, chat ID, or conversation data. Load only supported data formats; never run repository
   code. An imported model ID cannot supply a path, URL, revision, or download instruction.
@@ -148,6 +215,13 @@ catalog so listing models needs neither a server nor a Hub request.
 
 ## Acceptance
 
+- Exercise remote additions, renames, ordering, withdrawal, and empty lists. Verify offline startup, independent
+  environment caches, older clients, unsupported profiles, and delisting during a transfer. An invalid catalog
+  cannot suppress a forced update or block installed models.
+- Verify no Hub traffic before a download request. Cover missing or mismatched revision metadata, incomplete
+  listings, Git blob and weight digest mismatches, and retry without switching revisions.
+- Reject unlisted third-party variants, lookalike repository names, unreviewed revisions, conflicting provenance, and changed
+  file hashes. Verify that an admitted conversion displays its actual publisher and never resolves to a moving branch.
 - With server setup skipped, install a model, relaunch offline, and stream, stop, regenerate, edit, compact, and reopen
   a conversation. Repeat with an available Apple model without a Hub download. Verify no inference, tokenizer, tool
   discovery, or Markdown request leaves the device with server tools off, even with a configured server.
