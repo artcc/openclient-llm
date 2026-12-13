@@ -51,9 +51,11 @@ applyTo: "{openclient-llm/Shared/Features/Chat/**/*.swift,openclient-llm/Shared/
 
 ## Message Content And Attachments
 
-- Render user source text as entered. Render completed assistant content through `RenderedMarkdown`, preserving support for
-  headings, paragraphs, emphasis, links, lists and task lists, quotations, rules, code, tables, images, footnotes, and the
-  supported inline subscript and superscript forms.
+- Render sent user messages and completed assistant responses through the same `RenderedMarkdown` pipeline and block
+  views, including the same remote image restrictions. Support headings, paragraphs, emphasis, links, lists and task
+  lists, quotations, rules, code, tables, images, footnotes, and the supported inline subscript and superscript forms.
+- Keep short user bubbles sized to their content. Apply Markdown only for display; composing, editing, copying the
+  whole message, sharing, and sending to the model use the source text.
 - During streaming, favor immediate stable text over repeatedly reparsing final Markdown. Switch to final Markdown when the
   response completes.
 - Keep code and other horizontally constrained content readable and selectable without widening the conversation column.

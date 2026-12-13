@@ -8,9 +8,14 @@
 
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var underlineMarkdownLinks = false
+}
+
 struct MarkdownInlineText: View {
     @Environment(\.font) private var font
     @Environment(\.fontResolutionContext) private var fontResolutionContext
+    @Environment(\.underlineMarkdownLinks) private var underlineLinks
 
     let content: AttributedString
 
@@ -25,6 +30,9 @@ struct MarkdownInlineText: View {
     private var styledContent: AttributedString {
         var result = content
         for run in content.runs {
+            if underlineLinks, run.link != nil {
+                result[run.range].underlineStyle = Text.LineStyle(pattern: .solid)
+            }
             guard let position = run[MarkdownScriptAttribute.self] else { continue }
             let baseFont = run.font ?? font ?? .body
             let pointSize = baseFont.resolve(in: fontResolutionContext).pointSize

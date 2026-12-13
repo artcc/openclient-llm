@@ -30,7 +30,7 @@ struct BlockquoteView: View {
             .padding(.leading, 13)
             .overlay(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 2)
-                    .fill(Color.appAccent.opacity(0.5))
+                    .fill(.tint.opacity(0.5))
                     .frame(width: 3)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)

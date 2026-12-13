@@ -68,11 +68,12 @@ private extension MessageBubbleView {
                     attachmentsView
                 }
                 if !message.content.isEmpty {
-                    Text(message.content)
-                        .textSelection(.enabled)
+                    markdownContent
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
                         .foregroundStyle(.white)
+                        .tint(.white)
+                        .environment(\.underlineMarkdownLinks, true)
                         .glassEffect(
                             .regular.tint(Color.appAccent),
                             in: .rect(cornerRadius: 18)
@@ -107,13 +108,8 @@ private extension MessageBubbleView {
                 if message.content.isEmpty && isStreaming && (message.reasoningContent ?? "").isEmpty {
                     thinkingIndicator
                 } else if !message.content.isEmpty {
-                    if isStreaming
-                        || renderedMarkdown.source != message.content
-                        || renderedMarkdown.blocks.isEmpty {
-                        unformattedMessageTextView
-                    } else {
-                        blocksView
-                    }
+                    markdownContent
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 if !message.content.isEmpty || !message.attachments.isEmpty {
@@ -177,9 +173,6 @@ private extension MessageBubbleView {
                 cursorVisible.toggle()
                 try? await Task.sleep(for: .milliseconds(500))
             }
-        }
-        .task(id: isStreaming ? nil : message.content) {
-            await renderMarkdownIfNeeded()
         }
     }
 

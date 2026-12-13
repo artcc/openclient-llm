@@ -53,6 +53,8 @@ private extension MarkdownTableView {
         GridRow {
             ForEach(Array(headers.enumerated()), id: \.offset) { index, header in
                 cellView(inlineContent[header] ?? AttributedString(header), isBold: true)
+                    .foregroundStyle(Color.primary)
+                    .tint(Color.appAccent)
                     .background(.ultraThinMaterial)
                     .overlay(alignment: .trailing) {
                         if index < headers.count - 1 {
@@ -61,7 +63,7 @@ private extension MarkdownTableView {
                     }
                     .overlay(alignment: .bottom) {
                         Rectangle()
-                            .fill(Color.appAccent.opacity(0.3))
+                            .fill(.tint.opacity(0.3))
                             .frame(height: 1)
                     }
             }
@@ -90,7 +92,6 @@ private extension MarkdownTableView {
     func cellView(_ content: AttributedString, isBold: Bool) -> some View {
         MarkdownInlineText(content)
             .font(isBold ? .subheadline.weight(.semibold) : .subheadline)
-            .foregroundStyle(Color.primary)
             .textSelection(.enabled)
             .frame(minWidth: 60, maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10)

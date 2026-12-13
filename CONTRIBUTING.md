@@ -1,13 +1,12 @@
 # Contributing to OpenClient
 
-Thank you for your interest in contributing! This guide will help you get started.
+> [!IMPORTANT]
+> **OpenClient is not accepting external contributions at this time.** Please do not open pull requests.
+> You can still [report bugs or suggest features](#feedback) through GitHub Issues.
 
 ## Getting Started
 
-1. **Fork** the repository
-2. **Clone** your fork locally
-3. **Open** the project in Xcode 26+ or VS Code
-4. **Create a branch from `develop`** for your feature or fix
+To build OpenClient locally, [clone the repository](README.md#usage) and open the project in Xcode 26+.
 
 ## Development Setup
 
@@ -44,10 +43,9 @@ xcodebuild build -project openclient-llm.xcodeproj -scheme openclient-llm \
 When using OpenCode with **XcodeBuildMCP**, the project skills under `.opencode/skills/` guide builds, launches, tests,
 SwiftLint fixes, test coverage, and opt-in LiteLLM integration checks.
 
-## How to Contribute
+## Feedback
 
-Write all GitHub issue and Pull Request titles and descriptions in English. Add the most appropriate existing labels
-to issues and Pull Requests whenever you have permission; maintainers can apply them otherwise.
+Write all GitHub issue titles and descriptions in English.
 
 ### Reporting Bugs
 
@@ -66,24 +64,13 @@ to issues and Pull Requests whenever you have permission; maintainers can apply 
 - Add the most appropriate label whenever possible when creating an issue
 - If a branch has already been created for the work, link it to the issue in GitHub's Development section
 
-### Git Workflow
+## Maintainer Workflow
 
 The project follows Git Flow. Create feature and bug-fix branches from `develop`, use the corresponding `feature/` or
 `bugfix/` prefix, and open Pull Requests targeting `develop`. Release and hotfix branches are managed according to the
 standard Git Flow lifecycle.
 
-### Submitting Code
-
-1. Create a feature branch from `develop`:
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-2. Follow the project's code style (see below)
-3. Write or update tests if applicable
-4. Commit with clear, descriptive messages
-5. Push to your fork and open a Pull Request targeting `develop`
-
-## Code Style
+### Code Style
 
 - **Swift 6+** with strict concurrency
 - **SwiftUI** for all UI code
@@ -98,7 +85,7 @@ standard Git Flow lifecycle.
 - SwiftLint warning/error limits are 120/150 lines for line length, 50/80 for function bodies, 300/400 for type
   bodies, and 500/650 for files; force unwraps and force casts are errors
 
-## Commit Messages
+### Commit Messages
 
 Use clear, imperative-style commit messages:
 
@@ -108,7 +95,7 @@ Fix model list not refreshing on reconnect
 Update settings view for macOS layout
 ```
 
-## Pull Request Guidelines
+### Pull Request Guidelines
 
 - Complete the Pull Request template in English and add relevant existing labels whenever possible
 - Keep PRs focused — one feature or fix per PR
