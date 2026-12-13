@@ -8,7 +8,7 @@
 
 import Foundation
 
-struct ImportConversationsResult: Equatable, Sendable {
+nonisolated struct ImportConversationsResult: Equatable, Sendable {
     // MARK: - Properties
 
     let importedConversationCount: Int
