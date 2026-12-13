@@ -64,11 +64,17 @@ private extension ModelsView {
             ttsCustomVoiceTexts.removeAll()
             ttsCustomModeActive.removeAll()
         }
+        .onChange(of: viewModel.deviceModels.isResetting) { _, resetting in
+            if resetting, case .device? = modelForDetail { modelForDetail = nil }
+        }
         .sheet(item: $modelForDetail) { selection in
-            ModelDetailView(model: selection.model) { capabilities in
-                viewModel.send(.modelCapabilitiesChanged(
-                    selection.model.id, capabilities, serverBaseURL: selection.serverBaseURL
-                ))
+            switch selection {
+            case .device(let modelID):
+                DeviceModelDetailView(viewModel: viewModel, modelID: modelID)
+            case .server(let model, let serverBaseURL):
+                ModelDetailView(model: model) { capabilities in
+                    viewModel.send(.modelCapabilitiesChanged(model.id, capabilities, serverBaseURL: serverBaseURL))
+                }
             }
         }
     }
@@ -92,7 +98,12 @@ private extension ModelsView {
 
     @ViewBuilder
     func sections(_ state: ModelsViewModel.State) -> some View {
-        DeviceModelsSection(viewModel: viewModel, showsServerProgress: state == .loading && !isPullRefreshing)
+        DeviceModelsSection(
+            viewModel: viewModel,
+            showsServerProgress: state == .loading && !isPullRefreshing
+        ) { modelID in
+            modelForDetail = .device(modelID: modelID)
+        }
         if case .loaded(let loaded) = state {
             if let error = loaded.errorMessage {
                 Section("Server") {
@@ -267,16 +278,17 @@ private extension ModelsView {
 
     func modelInfoButton(_ model: LLMModel, serverBaseURL: String) -> some View {
         Button {
-            modelForDetail = ModelDetailSelection(model: model, serverBaseURL: serverBaseURL)
+            modelForDetail = .server(model: model, serverBaseURL: serverBaseURL)
         } label: {
             Image(systemName: "info.circle")
                 .foregroundStyle(.secondary)
                 .font(.body)
 #if os(iOS)
-                .frame(width: 44, height: 44)
+                .frame(width: 50, height: 50)
 #else
-                .frame(width: 24, height: 24)
+                .frame(width: 30, height: 30)
 #endif
+                .contentShape(Rectangle())
         }
 #if os(iOS)
         .buttonStyle(.plain)

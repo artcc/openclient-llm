@@ -9,11 +9,16 @@
 import SwiftUI
 import TipKit
 
-struct ModelDetailSelection: Identifiable {
-    let model: LLMModel
-    let serverBaseURL: String
+enum ModelDetailSelection: Identifiable {
+    case device(modelID: String)
+    case server(model: LLMModel, serverBaseURL: String)
 
-    var id: String { model.id }
+    var id: String {
+        switch self {
+        case .device(let modelID): modelID
+        case .server(let model, _): model.id
+        }
+    }
 }
 
 struct ModelDetailView: View {
