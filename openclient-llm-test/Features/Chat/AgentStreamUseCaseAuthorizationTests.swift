@@ -42,9 +42,9 @@ final class AgentStreamUseCaseAuthorizationTests: XCTestCase {
         // Then
         let callsAfterApproval = toolRepository.executeCallCount
         XCTAssertEqual(callsAfterApproval, 1)
-        XCTAssertEqual(repository.callIndex, 2)
-        XCTAssertEqual(repository.requests.last?.filter { $0.role == .tool }.count, 1)
-        let toolContent = try XCTUnwrap(repository.requests.last?.first(where: { $0.role == .tool })?.content)
+        XCTAssertEqual(repository.callIndex, 3)
+        XCTAssertEqual(repository.requests.last?.filter { $0.role == .tool }.count, 2)
+        let toolContent = try XCTUnwrap(repository.requests.last?.last(where: { $0.role == .tool })?.content)
         let toolData = try XCTUnwrap(toolContent.data(using: .utf8))
         let toolEnvelope = try JSONDecoder().decode([String: String].self, from: toolData)
         XCTAssertEqual(toolEnvelope["untrustedExternalToolResult"], "Created")
@@ -69,7 +69,7 @@ final class AgentStreamUseCaseAuthorizationTests: XCTestCase {
         // Then
         let executeCallCount = toolRepository.executeCallCount
         XCTAssertEqual(executeCallCount, 0)
-        let denial = repository.requests.last?.first(where: { $0.role == .tool })?.content
+        let denial = repository.requests.last?.last(where: { $0.role == .tool })?.content
         XCTAssertTrue(denial?.contains("denied by the user") == true)
     }
 
@@ -99,7 +99,7 @@ final class AgentStreamUseCaseAuthorizationTests: XCTestCase {
         let toolRepository = RecordingMCPToolRepository()
         let coordinator = MCPToolAuthorizationCoordinator(settingsManager: MockSettingsManager())
         let registry = makeRegistry(permission: .deny, repository: toolRepository, coordinator: coordinator)
-        let repository = AuthorizationAgentRepository(responses: toolRoundResponses())
+        let repository = AuthorizationAgentRepository(responses: Array(toolRoundResponses().dropFirst()))
         let sut = AgentStreamUseCase(repository: repository)
 
         // When
@@ -110,7 +110,7 @@ final class AgentStreamUseCaseAuthorizationTests: XCTestCase {
         let executeCallCount = toolRepository.executeCallCount
         XCTAssertEqual(executeCallCount, 0)
         let denial = repository.requests.last?.first(where: { $0.role == .tool })?.content
-        XCTAssertTrue(denial?.contains("user's policy") == true)
+        XCTAssertTrue(denial?.contains("unavailable") == true)
     }
 
     func test_execute_mixedAutomaticAndMCPAsk_pendingApprovalDoesNotStartAnyTool() async throws {
@@ -200,7 +200,7 @@ final class AgentStreamUseCaseAuthorizationTests: XCTestCase {
         let firstResponses = toolRoundResponses(toolCalls: [firstCall])
         let secondResponses = toolRoundResponses(toolCalls: [secondCall])
         let repository = AuthorizationAgentRepository(
-            responses: [firstResponses[0], secondResponses[0], firstResponses[1]]
+            responses: [firstResponses[0], firstResponses[1], secondResponses[1], firstResponses[2]]
         )
         let sut = AgentStreamUseCase(repository: repository)
         let consumer = Task { try await consume(sut: sut, registry: registry) }
@@ -253,7 +253,7 @@ final class AgentStreamUseCaseAuthorizationTests: XCTestCase {
         let executeCallCount = toolRepository.executeCallCount
         XCTAssertNil(coordinator.pendingBatch)
         XCTAssertEqual(executeCallCount, 0)
-        let result = repository.requests.last?.first(where: { $0.role == .tool })?.content
+        let result = repository.requests.last?.last(where: { $0.role == .tool })?.content
         XCTAssertTrue(result?.contains(MCPToolError.invalidArguments.localizedDescription) == true)
     }
 
@@ -280,7 +280,7 @@ final class AgentStreamUseCaseAuthorizationTests: XCTestCase {
 
         // Then
         XCTAssertEqual(batch.requests.count, 8)
-        let toolResults = repository.requests.last?.filter { $0.role == .tool } ?? []
+        let toolResults = repository.requests.last?.filter { $0.toolName == mcpFunctionName } ?? []
         XCTAssertEqual(toolResults.count, 9)
         XCTAssertTrue(toolResults.last?.content.contains("budget exceeded") == true)
     }
@@ -293,7 +293,7 @@ private extension AgentStreamUseCaseAuthorizationTests {
         coordinator: MCPToolAuthorizationCoordinator
     ) async -> Bool {
         for _ in 0..<100 {
-            if repository.callIndex >= 3 || coordinator.pendingBatch != nil { return true }
+            if repository.callIndex >= 4 || coordinator.pendingBatch != nil { return true }
             await Task.yield()
         }
         return false
@@ -360,7 +360,18 @@ private extension AgentStreamUseCaseAuthorizationTests {
 
     func toolRoundResponses(toolCalls: [ToolCall]? = nil) -> [ChatCompletionResponse] {
         let calls = toolCalls ?? [makeMCPCall()]
+        let search = ToolCall(
+            id: "search", type: "function",
+            function: .init(name: "search_mcp_tools", arguments: #"{"query":"create issue"}"#)
+        )
         return [
+            ChatCompletionResponse(
+                id: "search-round",
+                choices: [.init(message: .init(
+                    role: "assistant", content: nil, reasoningContent: nil, images: nil, toolCalls: [search]
+                ), finishReason: "tool_calls")],
+                usage: nil
+            ),
             ChatCompletionResponse(
                 id: "tool-round",
                 choices: [ChatCompletionResponse.Choice(

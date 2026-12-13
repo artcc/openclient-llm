@@ -14,7 +14,7 @@ extension ChatViewModel {
     func agentToolDefinitions(for loadedState: LoadedState) -> [ToolDefinition] {
         guard loadedState.selectedModel?.capabilities.contains(.functionCalling) == true else { return [] }
         return makeToolRegistry(
-            webSearchEnabled: loadedState.isWebSearchEnabled,
+            webSearchEnabled: loadedState.effectiveSearch,
             loadedState: loadedState
         ).definitions
     }
@@ -22,9 +22,13 @@ extension ChatViewModel {
     func requestSystemPrompt(
         _ conversationSystemPrompt: String,
         modelCapabilities: [LLMModel.Capability],
-        webSearchEnabled: Bool
+        webSearchEnabled: Bool,
+        deviceTools: [ToolDefinition]? = nil
     ) -> String {
         guard modelCapabilities.contains(.functionCalling) else { return conversationSystemPrompt }
+        if let deviceTools {
+            return deviceAgentPrompt(conversationSystemPrompt, tools: deviceTools)
+        }
         return buildAgentSystemPrompt(conversationSystemPrompt, webSearchEnabled: webSearchEnabled)
     }
 
@@ -33,40 +37,31 @@ extension ChatViewModel {
         let registry = makeToolRegistry(
             webSearchEnabled: context.webSearchEnabled, loadedState: loadedState, messages: context.messages
         )
-        let serverConfigurationScope = settingsManager.getMCPAuthorizationScope()
+        let toolContext = agentToolContext(for: context, registry: registry, state: loadedState)
         updateImageToolModelNames(registry: registry)
-        let useCase = agentStreamUseCase ?? AgentStreamUseCase(
-            repository: makeChatRepository(
-                chatID: context.chatID, generatesImages: context.selectedModel.supportsNativeImageGeneration
-            )
-        )
         streamingBackgroundUseCase.update(.thinking)
 
         do {
+            let useCase = try agentStreamUseCase ?? AgentStreamUseCase(repository: makeChatRepository(for: context))
             let allMessages = try await agentRequestMessages(context: context, registry: registry)
             let stream = useCase.execute(
                 messages: allMessages,
                 model: context.modelId,
                 parameters: parametersCappedToModelOutput(context.parameters, model: context.selectedModel),
                 contextWindowTokens: context.contextWindowTokens ?? context.selectedModel.maxInputTokens,
-                toolContext: AgentToolContext(
-                    toolRegistry: registry,
-                    additionalExecutionTime: context.selectedModel.supportsNativeImageGeneration
-                        || registry.definitions.contains { ["generate_image", "edit_image"].contains($0.function.name) }
-                        ? .seconds(600) : .zero,
-                    isConfigurationCurrent: { [settingsManager] in
-                        settingsManager.getMCPAuthorizationScope() == serverConfigurationScope
-                    }
-                )
+                toolContext: toolContext
             )
 
             var reportedPromptTokens: Int?
-            var didRequestMemoryMutation = false
+            var needsFreshContextEstimate = false
             for try await event in stream {
+                if context.selectedModel.isOnDevice && !toolContext.isConfigurationCurrent() {
+                    throw CancellationError()
+                }
                 if case .promptUsage(let promptTokens) = event { reportedPromptTokens = promptTokens }
                 if case .toolCallStarted(let toolCall) = event,
-                   ["save_memory", "delete_memory"].contains(toolCall.function.name) {
-                    didRequestMemoryMutation = true
+                   ["save_memory", "delete_memory", MCPToolSearchTool.name].contains(toolCall.function.name) {
+                    needsFreshContextEstimate = true
                 }
                 guard !Task.isCancelled,
                       isActiveStream(context.assistantId),
@@ -74,13 +69,37 @@ extension ChatViewModel {
             }
 
             await handleAgentStreamSuccess(context.assistantId, modelId: context.modelId,
-                reportedPromptTokens: didRequestMemoryMutation ? nil : reportedPromptTokens
+                reportedPromptTokens: needsFreshContextEstimate ? nil : reportedPromptTokens
             )
         } catch is CancellationError {
             if isActiveStream(context.assistantId) { cancelActiveStreaming() }
         } catch {
             await handleAgentStreamFailure(error, assistantMessageId: context.assistantId, modelId: context.modelId)
         }
+    }
+
+    private func agentToolContext(
+        for context: SendMessageContext, registry: ToolRegistry, state: LoadedState
+    ) -> AgentToolContext {
+        let local = context.selectedModel.isOnDevice
+        let consent = state.deviceToolConsent
+        let scope = local ? consent?.scope : settingsManager.getMCPAuthorizationScope()
+        let assistantID = context.assistantId
+        let chatID = context.chatID
+        let modelID = context.modelId
+        let generatesImages = context.selectedModel.supportsNativeImageGeneration
+            || registry.definitions.contains { ["generate_image", "edit_image"].contains($0.function.name) }
+        return AgentToolContext(
+            toolRegistry: registry,
+            additionalExecutionTime: generatesImages ? .seconds(600) : .zero,
+            isConfigurationCurrent: { [weak self, settingsManager] in
+                guard local else { return settingsManager.getMCPAuthorizationScope() == scope }
+                guard let self, self.isActiveStream(assistantID), case .loaded(let current) = self.state,
+                      current.chatID == chatID, current.selectedModel?.id == modelID,
+                      current.deviceToolConsent == consent else { return false }
+                return consent == nil || self.allowsServerTools(in: current)
+            }
+        )
     }
 
     func applyAgentEvent(_ event: AgentEvent, to state: inout LoadedState, assistantMessageId: UUID) {
@@ -148,7 +167,8 @@ private extension ChatViewModel {
         guard !Task.isCancelled, isActiveStream(assistantMessageId) else { return }
         flushStreamingTextUpdates(for: assistantMessageId)
         guard case .loaded(var currentState) = state else { return }
-        LogManager.error("performAgentStreaming error model=\(modelId): \(error)")
+        LogManager.error("performAgentStreaming failed type=\(type(of: error))")
+        restoreRejectedDeviceTurn(in: &currentState)
         if let index = currentState.messages.firstIndex(where: { $0.id == assistantMessageId }),
            currentState.messages[index].content.isEmpty,
            (currentState.messages[index].reasoningContent ?? "").isEmpty,
@@ -164,13 +184,14 @@ private extension ChatViewModel {
         state = .loaded(currentState)
         scheduleErrorDismiss()
         streamingBackgroundUseCase.update(.saving)
-        await persistConversation()
+        if currentState.hasTurnToPersist { await persistConversation() }
         guard !Task.isCancelled, isActiveStream(assistantMessageId) else { return }
         streamingBackgroundUseCase.end(success: false)
         completeActiveStream(assistantMessageId)
     }
 
     func processAgentStreamEvent(_ event: AgentEvent, assistantMessageId: UUID) async -> Bool {
+        updateDeviceTurn(for: event)
         if let phase = streamingBackgroundPhase(for: event) {
             streamingBackgroundUseCase.update(phase)
         }
@@ -220,14 +241,16 @@ private extension ChatViewModel {
     }
 
     func agentRequestMessages(context: SendMessageContext, registry: ToolRegistry) async throws -> [ChatMessage] {
+        let tools = registry.definitions
         let requestContext = try await prepareRequestContext(
             for: context,
             systemPrompt: requestSystemPrompt(
                 context.systemPrompt,
                 modelCapabilities: context.modelCapabilities,
-                webSearchEnabled: context.webSearchEnabled
+                webSearchEnabled: context.webSearchEnabled,
+                deviceTools: context.selectedModel.isOnDevice ? tools : nil
             ),
-            tools: registry.definitions
+            tools: tools
         )
         return [ChatMessage(role: .system, content: requestContext.effectiveSystemPrompt)] + requestContext.messages
     }
@@ -242,19 +265,20 @@ private extension ChatViewModel {
             tools.append(SaveMemoryTool(memoryManager: memoryManager ?? MemoryManager()))
             tools.append(DeleteMemoryTool(memoryManager: memoryManager ?? MemoryManager()))
         }
-        if let loadedState = resolvedLoadedState(providedState) {
-            if webSearchEnabled {
-                tools.append(WebSearchTool(webSearchUseCase: webSearchUseCase ?? WebSearchUseCase(
-                    apiClient: makeChatAPIClient(chatID: loadedState.chatID), settingsManager: settingsManager
-                )))
+        let state = resolvedLoadedState(providedState)
+        if let loadedState = state, allowsServerTools(in: loadedState) {
+            if webSearchEnabled && (!loadedState.isDeviceChat || loadedState.isWebSearchToolConfigured) {
+                tools.append(makeSearchTool(for: loadedState))
             }
             appendImageTools(from: loadedState, messages: messages, to: &tools)
         }
         tools = tools.map { ConfiguredBuiltInTool(tool: $0, settingsManager: settingsManager) }
-        if let loadedState = resolvedLoadedState(providedState) {
+        if let loadedState = state, allowsServerTools(in: loadedState) {
             appendMCPTools(from: loadedState, to: &tools)
         }
-        return ToolRegistry(tools: tools, mcpAuthorizer: mcpAuthorizationCoordinator)
+        return ToolRegistry(
+            tools: tools, servers: state?.availableMCPServers ?? [], mcpAuthorizer: mcpAuthorizationCoordinator
+        )
     }
 
     func resolvedLoadedState(_ providedState: LoadedState?) -> LoadedState? {
@@ -309,6 +333,7 @@ private extension ChatViewModel {
             },
             isConfigurationCurrent: { [weak self, settingsManager] in
                 guard let self, case .loaded(let currentState) = self.state,
+                      self.allowsServerTools(in: currentState),
                       !currentState.failedMCPServerIds.contains(tool.serverId),
                       !settingsManager.getIsMCPDiscoveryFailed(),
                       !settingsManager.getFailedMCPServerIds().contains(tool.serverId) else { return false }

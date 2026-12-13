@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
+## [1.8.0-build-152] - Unreleased
+
+### Added
+
+- Offline text chat with Apple Intelligence or downloaded MLX models on compatible iPhones, iPads, and Macs, with no server setup required.
+- The new On Device section in Models lets you check compatibility, review download sizes and licenses, pause or resume downloads, and remove models without deleting chats.
+- The chat model picker lets you choose an on-device model for an existing conversation or set it as the default for new chats.
+- Remote Config can update the MLX download catalog without an app release, and installed models remain available offline after delisting.
+- Compatible on-device models can use date, time and memory offline and access configured server tools with permission for each chat.
+- The new `search_mcp_tools` function lets any tool-capable model find enabled MCP tools on demand, leaving more context for the conversation.
+- Debug logs report on-device model download, verification, installation and inference failures.
+
+### Security
+
+- OpenClient checks downloaded model files against the hashes from the selected release before installation.
+- Switching an on-device chat to a server model requires confirmation that earlier messages and attachments may be sent to the server.
+
 ## [1.7.70-build-151] - 2026-12-12
 
 ### Changed

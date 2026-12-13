@@ -127,8 +127,11 @@ extension ChatViewModelTests {
         mockAgent.events = [.token("Agent answer.")]
         let modelWithFC = LLMModel(id: "gpt-4", capabilities: [.functionCalling])
         mockFetchModels.result = .success([modelWithFC])
+        let settings = MockSettingsManager()
+        mockGetChatPreferences.webSearchToolName = settings.webSearchToolName
 
         let sutWithAgent = ChatViewModel(
+            draftStore: try makeTemporaryChatDraftStore(),
             fetchModelsUseCase: mockFetchModels,
             streamMessageUseCase: mockStreamMessage,
             agentStreamUseCase: mockAgent,
@@ -137,19 +140,25 @@ extension ChatViewModelTests {
             exportConversationUseCase: mockExportConversation,
             branchConversationUseCase: mockBranchConversation,
             getChatPreferencesUseCase: mockGetChatPreferences,
-            fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
+            setWebSearchEnabledUseCase: mockSetWebSearchEnabled,
+            fetchMCPToolsUseCase: mockFetchMCPTools,
+            settingsManager: settings,
+            getUserProfileContextUseCase: mockGetUserProfileContext,
+            getMemoryContextUseCase: mockGetMemoryContext,
             getConversationStartersUseCase: mockGetConversationStarters,
             streamingBackgroundUseCase: MockStreamingBackgroundUseCase(),
             notifyStreamingCompletedUseCase: MockNotifyStreamingCompletedUseCase()
         )
 
         sutWithAgent.send(.viewAppeared)
-        try await Task.sleep(for: .milliseconds(100))
+        let load = try XCTUnwrap(sutWithAgent.loadTask)
+        await load.value
 
         sutWithAgent.send(.webSearchToggled)
         sutWithAgent.send(.inputChanged("What is the weather?"))
         sutWithAgent.send(.sendTapped)
-        try await Task.sleep(for: .milliseconds(300))
+        let stream = try XCTUnwrap(sutWithAgent.streamTask)
+        await stream.value
 
         // Then — agent use case used, webSearch use case NOT called directly
         guard case .loaded(let loadedState) = sutWithAgent.state else {
@@ -157,6 +166,7 @@ extension ChatViewModelTests {
             return
         }
         let assistantMessage = loadedState.messages.last
+        XCTAssertTrue(mockAgent.receivedToolNames.contains("web_search"))
         XCTAssertEqual(assistantMessage?.content, "Agent answer.")
         XCTAssertEqual(mockWebSearch.executeCallCount, 0)
         XCTAssertFalse(loadedState.isStreaming)

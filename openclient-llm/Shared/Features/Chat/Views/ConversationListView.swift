@@ -266,12 +266,9 @@ private extension ConversationListView {
             }
 #if os(macOS)
             ToolbarItem(placement: .primaryAction) {
-                Button {
+                ToolbarRefreshButton(isRefreshing: viewModel.isRefreshingManually) {
                     viewModel.send(.refreshTapped)
-                } label: {
-                    Image(systemName: "arrow.clockwise")
                 }
-                .accessibilityLabel(String(localized: "Refresh"))
             }
             ToolbarItem(placement: .primaryAction) {
                 macSearchToolbarItem

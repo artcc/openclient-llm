@@ -9,7 +9,12 @@
 import Foundation
 
 protocol FetchModelsUseCaseProtocol: Sendable {
+    var isConfigured: Bool { get }
     func execute() async throws -> [LLMModel]
+}
+
+extension FetchModelsUseCaseProtocol {
+    var isConfigured: Bool { true }
 }
 
 struct FetchModelsUseCase: FetchModelsUseCaseProtocol {
@@ -17,6 +22,7 @@ struct FetchModelsUseCase: FetchModelsUseCaseProtocol {
 
     private let repository: ModelsRepositoryProtocol
     private let settingsManager: SettingsManagerProtocol
+    var isConfigured: Bool { settingsManager.hasValidServerConfiguration() }
 
     // MARK: - Init
 
@@ -32,7 +38,7 @@ struct FetchModelsUseCase: FetchModelsUseCaseProtocol {
 
     func execute() async throws -> [LLMModel] {
         let serverBaseURL = settingsManager.getServerBaseURL()
-        var models = try await repository.fetchModels()
+        var models = try await repository.fetchModels().filter { !$0.isOnDevice }
 
         if let modelInfoList = try? await repository.fetchModelInfo(), !modelInfoList.isEmpty {
             let infoByName = Dictionary(
@@ -76,9 +82,9 @@ struct FetchModelsUseCase: FetchModelsUseCaseProtocol {
         }
 
         return models.map { model in
-            var updated = model
+            var updated = model.asServerCatalogModel()
             updated.capabilityOverride = settingsManager.getModelCapabilityOverride(
-                for: model.id, serverBaseURL: serverBaseURL
+                for: updated.id, serverBaseURL: serverBaseURL
             )
             return updated
         }

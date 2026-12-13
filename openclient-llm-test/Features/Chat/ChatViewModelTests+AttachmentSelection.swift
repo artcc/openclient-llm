@@ -11,6 +11,60 @@ import XCTest
 
 @MainActor
 extension ChatViewModelTests {
+    func test_prepareSharedAttachments_deviceChat_retainsImageUntilAuthorizedAndRechecksOnSend() async throws {
+        let local = LLMModel.appleDeviceModel(contextSize: 4_096)
+        let vision = LLMModel(id: "vision", capabilities: [.vision], mode: .chat)
+        sut.settingsManager.setServerBaseURL("https://example.test")
+        sut.settingsManager.setSelectedVisionModelId(vision.id)
+        sut.state = .loaded(.init(
+            inputText: "Describe", selectedModel: local, availableModels: [local, vision],
+            modelCatalogScope: sut.settingsManager.getMCPAuthorizationScope()
+        ))
+        let image = ShareExtensionItem.Attachment(
+            fileName: "photo.jpg", mimeType: "image/jpeg", relativePath: "SharePending/photo.jpg"
+        )
+        let bytes = Data([1, 2, 3])
+        var inbox: Data? = bytes
+        defer { sut.errorDismissTask?.cancel() }
+
+        sut.prepareSharedAttachments([image]) { _ in inbox }
+        inbox = nil
+        await waitForAttachmentTask(try XCTUnwrap(sut.attachmentPreparationTask))
+
+        guard case .loaded(let pending) = sut.state else { return XCTFail("Expected loaded chat") }
+        XCTAssertNotNil(pending.errorMessage)
+        XCTAssertEqual(pending.pendingAttachments.compactMap(\.transientData), [bytes])
+        XCTAssertFalse(pending.canAttachImages)
+        sut.send(.sendTapped)
+        XCTAssertNil(sut.streamTask)
+        XCTAssertEqual(mockFetchMCPTools.executeCallCount, 0)
+
+        sut.send(.serverToolsChanged(try XCTUnwrap(sut.serverToolOffer(for: pending))))
+        guard case .loaded(let enabled) = sut.state else { return XCTFail("Expected loaded chat") }
+        XCTAssertTrue(enabled.canAttachImages)
+        XCTAssertEqual(enabled.pendingAttachments, pending.pendingAttachments)
+        sut.send(.serverToolsChanged(nil))
+        sut.send(.sendTapped)
+        guard case .loaded(let blocked) = sut.state else { return XCTFail("Expected loaded chat") }
+        XCTAssertNil(sut.streamTask)
+        XCTAssertTrue(blocked.messages.isEmpty)
+        XCTAssertEqual(blocked.inputText, "Describe")
+        XCTAssertEqual(blocked.pendingAttachments, pending.pendingAttachments)
+        XCTAssertTrue(mockAttachmentRepository.savedAttachments.isEmpty)
+    }
+
+    func test_send_droppedImageWithoutDeviceConsent_doesNotStageImage() async throws {
+        sut.state = .loaded(.init(inputText: "Draft", selectedModel: .appleDeviceModel(contextSize: 4_096)))
+        sut.send(.itemsDropped([.init { .file(Data([1]), "drop.jpg", .image) }]))
+        await waitForAttachmentTask(try XCTUnwrap(sut.attachmentPreparationTask))
+
+        guard case .loaded(let current) = sut.state else { return XCTFail("Expected loaded chat") }
+        XCTAssertTrue(current.pendingAttachments.isEmpty)
+        XCTAssertEqual(current.inputText, "Draft")
+        XCTAssertNotNil(current.errorMessage)
+        sut.errorDismissTask?.cancel()
+    }
+
     func test_send_multipleImages_blocksSendingDuringLoadAndPreservesSelectionOrder() async throws {
         // Given
         sut.state = .loaded(.init(inputText: "Compare", selectedModel: LLMModel(id: "chat")))

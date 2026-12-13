@@ -23,6 +23,8 @@ applyTo: "{openclient-llm/Shared/Features/Chat/**/*.swift,openclient-llm/Shared/
 - On macOS, Chats and the collapsible Folders section in the main sidebar select the scope of the existing detail pane.
   Opening a chat preserves its sidebar selection. Create folders from the section header, rename or delete them from
   their context menu, and move chats using the existing move menu or by dropping them onto a folder or Unfiled.
+- On macOS, use the Models toolbar refresh button for Chats. Show progress in place and ignore repeated taps until
+  the manual sync and history reload finish. Automatic sync and background retries do not activate the button spinner.
 - In All Chats, show the folder icon and name after the date as secondary row metadata. Also identify filed chats in
   global search results. Omit this metadata for unfiled chats and when browsing a single folder.
 - The dedicated Search screen shows no results for a blank or whitespace-only query. Results use the same date and

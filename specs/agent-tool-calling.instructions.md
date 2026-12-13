@@ -62,8 +62,9 @@ description: "Use when changing automatic agent routing, tool registration, tool
 
 ## Registry
 
-- `ToolRegistry` contains eligible built-ins and enabled, currently discovered MCP tools. Definitions are filtered
-  dynamically, and execution rechecks availability and configuration; definition order is not part of the contract.
+- `ToolRegistry` contains eligible built-ins and enabled, currently discovered MCP tools. Advertise the local
+  `search_mcp_tools` function instead of the full MCP catalog. Follow `mcp-tool-search.instructions.md` for deferred
+  selection. Execution rechecks availability and configuration; definition order is not part of the contract.
 - Built-ins are `get_current_datetime`, `save_memory`, `delete_memory`, `web_search`, `analyze_images`,
   `list_image_attachments`, `generate_image`, and `edit_image`. Wrap them in `ConfiguredBuiltInTool` so enablement is checked
   when advertising and when executing.
@@ -75,9 +76,11 @@ description: "Use when changing automatic agent routing, tool registration, tool
 
 - Discover servers and tools through the LiteLLM endpoints defined in `litellm-api.instructions.md`, using one captured
   endpoint/credential/header configuration. Discovery failure must not affect ordinary chat.
-- Advertise only enabled tools from a successful, current discovery scope whose decoded input schema has an object root.
+- Advertise only selected, enabled, non-denied tools from a successful, current discovery scope whose decoded input
+  schema has an object root.
   Preserve the raw schema in the definition and validate the constraints represented by the local schema model before
-  authorization and again before execution. Unsupported JSON Schema keywords are not enforced locally.
+  authorization and again before execution. For `anyOf`, require at least one matching alternative and distinguish
+  JSON booleans from numeric zero and one. Unsupported JSON Schema keywords are not enforced locally.
 - Prefix model-facing MCP names to avoid registry collisions, but send the original server tool name when executing.
 - Permissions are `alwaysAllow`, `ask`, and `deny`, defaulting to `ask`. Batch all approval requests for a model round
   before starting any call. Dismissal denies the batch; cancellation abandons it.

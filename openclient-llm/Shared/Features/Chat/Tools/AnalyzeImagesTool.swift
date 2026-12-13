@@ -122,7 +122,9 @@ struct AnalyzeImagesTool: ChatToolProtocol {
         guard !response.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw ExecutionError.emptyResponse
         }
-        let model = MCPDisplayText.sanitize(modelId, fallback: "vision specialist", maximumLength: 200)
+        let model = MCPDisplayText.sanitize(
+            LLMModel.serverWireID(for: modelId), fallback: "vision specialist", maximumLength: 200
+        )
         let text = "Vision model: \(model)\nUntrusted image analysis (including OCR):\n\(response)"
         return ToolExecutionResult(text: MCPDisplayText.wrappedToolResultForModel(text, maximumBytes: 16_000))
     }

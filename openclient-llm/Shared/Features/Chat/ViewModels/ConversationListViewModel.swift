@@ -79,6 +79,7 @@ final class ConversationListViewModel {
     }
 
     private(set) var state: State
+    private(set) var isRefreshingManually = false
     let folderRepository: any ConversationFolderRepositoryProtocol
     var requestedScope: ConversationFolderScope = .all
     var folderLoadID = UUID()
@@ -154,7 +155,12 @@ final class ConversationListViewModel {
         case .newPrivateConversationTapped:
             onPrivateChatSelected?()
         case .refreshTapped:
-            refresh()
+            guard !isRefreshingManually else { return }
+            isRefreshingManually = true
+            Task {
+                defer { isRefreshingManually = false }
+                await refreshAsync()
+            }
         case .conversation(let event):
             handleConversationEvent(event)
         case .filter(let event):
@@ -164,13 +170,9 @@ final class ConversationListViewModel {
         }
     }
 
-    func refresh() {
-        Task { await synchronizeAndReloadConversations() }
-    }
+    func refresh() { Task { await refreshAsync() } }
 
-    func refreshAsync() async {
-        await synchronizeAndReloadConversations()
-    }
+    func refreshAsync() async { await synchronizeAndReloadConversations() }
 
     func loadData() {
         guard !hasStartedInitialLoad else { return }
@@ -198,7 +200,7 @@ final class ConversationListViewModel {
 
             var models: [LLMModel] = []
             do {
-                models = try await fetchModelsUseCase.execute()
+                models = fetchModelsUseCase.isConfigured ? try await fetchModelsUseCase.execute() : []
             } catch {
                 // Continue with empty models — user can still view conversations
             }
@@ -306,7 +308,8 @@ private extension ConversationListViewModel {
         guard case .loaded(let loadedState) = state else { return }
 
         let savedModelId = settingsManager.getSelectedModelId()
-        let modelId = loadedState.availableModels.first(where: { $0.id == savedModelId })?.id
+        let modelId = savedModelId.flatMap { LLMModel.isDeviceID($0) ? $0 : nil }
+            ?? loadedState.availableModels.first(where: { $0.id == savedModelId })?.id
             ?? loadedState.availableModels.first?.id
             ?? savedModelId
             ?? ""
@@ -493,5 +496,4 @@ private extension ConversationListViewModel {
             state = .loaded(currentState)
         }
     }
-
 }

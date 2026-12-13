@@ -8,6 +8,10 @@
 
 import Foundation
 
+extension Notification.Name {
+    nonisolated static let deviceModelOffersDidChange = Notification.Name("openclient.deviceModelOffersDidChange")
+}
+
 typealias RemoteConfigDataLoader = @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
 @MainActor
@@ -51,7 +55,13 @@ final class RemoteConfigManager: RemoteConfigManagerProtocol {
     private let defaults: UserDefaults
     private let refreshInterval: TimeInterval
     private let now: @Sendable () -> Date
+    private var fetchSequence = 0
+    private var appliedSequence = 0
     private(set) var currentConfig: RemoteConfig?
+
+    var deviceModelOffers: [DeviceModelOffer] {
+        currentConfig?.deviceModelOffers ?? []
+    }
 
     // MARK: - Init
 
@@ -70,14 +80,13 @@ final class RemoteConfigManager: RemoteConfigManagerProtocol {
         self.defaults = defaults
         self.refreshInterval = refreshInterval ?? Self.defaultRefreshInterval
         self.now = now
+        currentConfig = loadCachedConfig()
     }
 
     // MARK: - Public
 
     func loadConfig() async throws -> RemoteConfig {
-        let cachedConfig = currentConfig ?? loadCachedConfig()
-        currentConfig = cachedConfig
-        if !shouldFetchRemoteConfig(), let cachedConfig {
+        if !shouldFetchRemoteConfig(), let cachedConfig = currentConfig {
             LogManager.debug("RemoteConfigManager: Using cached config")
             return cachedConfig
         }
@@ -85,7 +94,7 @@ final class RemoteConfigManager: RemoteConfigManagerProtocol {
         do {
             return try await fetchRemoteConfig()
         } catch {
-            guard let cachedConfig else { throw error }
+            guard let cachedConfig = currentConfig else { throw error }
             LogManager.warning("RemoteConfigManager: Download failed, using cached config")
             return cachedConfig
         }
@@ -112,20 +121,30 @@ private extension RemoteConfigManager {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 15
 
+        fetchSequence += 1
+        let sequence = fetchSequence
         let (data, response) = try await dataLoader(request)
+        // A slower window must not restore offers or capabilities already withdrawn by a newer response.
+        if sequence < appliedSequence, let currentConfig { return currentConfig }
         guard let response = response as? HTTPURLResponse,
               (200..<300).contains(response.statusCode) else {
             throw RemoteConfigManagerError.invalidResponse
         }
 
-        let config = try JSONDecoder().decode(RemoteConfig.self, from: data)
+        var config = try JSONDecoder().decode(RemoteConfig.self, from: data)
         guard config.schemaVersion == 1 else {
             throw RemoteConfigManagerError.unsupportedSchemaVersion(config.schemaVersion)
         }
 
-        defaults.set(data, forKey: Keys.cachedConfig)
+        let previousOffers = deviceModelOffers
+        config.retainMissingDeviceModelOffers(from: currentConfig)
+        defaults.set(try JSONEncoder().encode(config), forKey: Keys.cachedConfig)
         defaults.set(now(), forKey: Keys.lastFetchDate)
+        appliedSequence = sequence
         currentConfig = config
+        if deviceModelOffers != previousOffers {
+            NotificationCenter.default.post(name: .deviceModelOffersDidChange, object: self)
+        }
         LogManager.success("RemoteConfigManager: Config downloaded and cached")
         return config
     }

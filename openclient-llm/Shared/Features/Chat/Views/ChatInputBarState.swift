@@ -30,9 +30,8 @@ struct ChatInputBarState: Equatable {
     let availableMCPToolIds: Set<String>
     let enabledMCPToolIds: Set<String>
 
-    var canAttachImages: Bool {
-        canUseChatActions || selectedModel?.capabilities.contains(.vision) == true
-    }
+    let canAttachImages: Bool
+    let showsServerTools: Bool
 
     var canUseChatActions: Bool {
         selectedModel?.mode != .imageGeneration
@@ -40,6 +39,8 @@ struct ChatInputBarState: Equatable {
 
     init(loadedState: ChatViewModel.LoadedState) {
         selectedModel = loadedState.selectedModel
+        canAttachImages = loadedState.canAttachImages
+        showsServerTools = !loadedState.isDeviceChat || loadedState.deviceToolConsent != nil
         contextUsage = loadedState.contextUsage
         isStreaming = loadedState.isStreaming
         isRecording = loadedState.isRecording
@@ -50,9 +51,11 @@ struct ChatInputBarState: Equatable {
         activeToolCallIds = loadedState.activeToolCallIds
         activeToolNamesById = loadedState.activeToolNamesById
         imageToolModelNames = loadedState.imageToolModelNames.mapValues {
-            MCPDisplayText.sanitize($0, fallback: String(localized: "Image model"), maximumLength: 160)
+            MCPDisplayText.sanitize(
+                LLMModel.serverWireID(for: $0), fallback: String(localized: "Image model"), maximumLength: 160
+            )
         }
-        isWebSearchEnabled = loadedState.isWebSearchEnabled && loadedState.isBuiltInWebSearchEnabled
+        isWebSearchEnabled = loadedState.effectiveSearch && loadedState.isBuiltInWebSearchEnabled
         isWebSearchToolConfigured = loadedState.isWebSearchToolConfigured
         isBuiltInWebSearchEnabled = loadedState.isBuiltInWebSearchEnabled
         isPreparingAttachment = loadedState.isPreparingAttachment

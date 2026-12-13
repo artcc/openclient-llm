@@ -11,6 +11,8 @@ import Foundation
 struct ChatMessageListState: Equatable {
     let messages: [ChatMessage]
     let selectedModel: LLMModel?
+    let canAttachImages: Bool
+    let deviceChatID: UUID?
     let conversationStarters: [ConversationStarter]
     let isStreaming: Bool
     var speechPlayback: ChatSpeechPlayback
@@ -35,6 +37,8 @@ struct ChatMessageListState: Equatable {
                 || (loadedState.isStreaming && message.id == lastMessageId)
         }
         selectedModel = loadedState.selectedModel
+        canAttachImages = loadedState.canAttachImages
+        deviceChatID = loadedState.isDeviceChat ? loadedState.chatID : nil
         conversationStarters = loadedState.conversationStarters
         isStreaming = loadedState.isStreaming
         speechPlayback = loadedState.speechPlayback

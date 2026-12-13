@@ -13,6 +13,29 @@ import XCTest
 final class ConversationTests: XCTestCase {
     // MARK: - Tests
 
+    func test_decode_legacyServerNames_doNotBecomeDeviceSelectionsOnUpgrade() throws {
+        let device = LLMModel.appleDeviceID
+        let encoded = try JSONEncoder().encode(Conversation(modelId: device))
+        XCTAssertEqual(try JSONDecoder().decode(Conversation.self, from: encoded).modelId, device)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        object["title"] = "Renamed"
+        let legacyKeys = ["id", "modelId", "title", "messages", "createdAt", "updatedAt"]
+        let renamed = try JSONSerialization.data(withJSONObject: object.filter { legacyKeys.contains($0.key) })
+        let restored = try JSONDecoder().decode(Conversation.self, from: renamed)
+        XCTAssertEqual(restored.modelId, device)
+        let storedID = try XCTUnwrap(object["modelId"] as? String)
+        let collision = Conversation(id: restored.id, modelId: "~" + storedID)
+        XCTAssertEqual(try JSONDecoder().decode(Conversation.self, from: JSONEncoder().encode(collision)), collision)
+        for wireID in [device, "~" + device, LLMModel.deviceID(repoID: "Qwen/Qwen3-1.7B-MLX-4bit")] {
+            object["modelId"] = wireID
+            let data = try JSONSerialization.data(withJSONObject: object)
+            let chat = try JSONDecoder().decode(Conversation.self, from: data)
+            let saved = try JSONEncoder().encode(chat)
+            XCTAssertEqual(chat.modelId, "~" + wireID)
+            XCTAssertEqual(try JSONDecoder().decode(Conversation.self, from: saved), chat)
+        }
+    }
+
     func test_codable_coloredTags_roundTripPreservesColors() throws {
         // Given
         let conversation = Conversation(

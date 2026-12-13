@@ -36,7 +36,7 @@ extension SettingsManager {
     }
 
     private static func modelCapabilityOverrideKey(for modelId: String, serverBaseURL: String) -> String {
-        let components = [MCPToolInfo.normalizedServerURL(serverBaseURL), modelId]
+        let components = [MCPToolInfo.normalizedServerURL(serverBaseURL), LLMModel.serverWireID(for: modelId)]
         let payload = components.map { Data($0.utf8).base64EncodedString() }.joined(separator: ":")
         let digest = SHA256.hash(data: Data(payload.utf8)).map { String(format: "%02x", $0) }.joined()
         return modelCapabilityOverridePrefix + digest

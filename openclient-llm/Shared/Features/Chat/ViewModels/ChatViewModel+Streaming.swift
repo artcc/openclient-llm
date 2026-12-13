@@ -13,14 +13,12 @@ import Foundation
 extension ChatViewModel {
     func performStreaming(_ sendContext: SendMessageContext) async {
         let assistantMessageId = sendContext.assistantId
-        let useCase = streamMessageUseCase ?? StreamMessageUseCase(
-            repository: makeChatRepository(
-                chatID: sendContext.chatID, generatesImages: sendContext.selectedModel.supportsNativeImageGeneration
-            )
-        )
         streamingBackgroundUseCase.update(.thinking)
         LogManager.debug("performStreaming model=\(sendContext.modelId) messages=\(sendContext.messages.count)")
         do {
+            let useCase = try streamMessageUseCase ?? StreamMessageUseCase(
+                repository: makeChatRepository(for: sendContext)
+            )
             let requestContext = try await prepareRequestContext(
                 for: sendContext,
                 systemPrompt: sendContext.systemPrompt,
@@ -90,7 +88,8 @@ private extension ChatViewModel {
         guard !Task.isCancelled, isActiveStream(assistantMessageId) else { return }
         flushStreamingTextUpdates(for: assistantMessageId)
         guard case .loaded(var currentState) = state else { return }
-        LogManager.error("performStreaming error model=\(model): \(error)")
+        LogManager.error("performStreaming failed type=\(type(of: error))")
+        restoreRejectedDeviceTurn(in: &currentState)
         if let index = currentState.messages.firstIndex(where: { $0.id == assistantMessageId }),
            currentState.messages[index].content.isEmpty,
            (currentState.messages[index].reasoningContent ?? "").isEmpty,
@@ -103,13 +102,14 @@ private extension ChatViewModel {
         state = .loaded(currentState)
         scheduleErrorDismiss()
         streamingBackgroundUseCase.update(.saving)
-        await persistConversation()
+        if currentState.hasTurnToPersist { await persistConversation() }
         guard !Task.isCancelled, isActiveStream(assistantMessageId) else { return }
         streamingBackgroundUseCase.end(success: false)
         completeActiveStream(assistantMessageId)
     }
 
     func processStreamingChunk(_ chunk: StreamChunk, assistantMessageId: UUID) async -> Bool {
+        deviceTurn = nil
         switch chunk {
         case .token(let text):
             streamingBackgroundUseCase.update(.responding)

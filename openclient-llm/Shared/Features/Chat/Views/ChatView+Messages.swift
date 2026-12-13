@@ -16,9 +16,7 @@ extension ChatView {
             $0.role == .assistant && !$0.content.isEmpty
         }?.id
         let lastMessageId = state.messages.last?.id
-        let canReattachImages = !state.isStreaming && (
-            state.selectedModel?.mode != .imageGeneration || state.selectedModel?.supportsNativeVision == true
-        )
+        let canReattachImages = !state.isStreaming && state.canAttachImages
 
         // LazyVStack can fail to converge when upward scrolling overlaps live message layout updates.
         return VStack(spacing: 16) {
@@ -28,6 +26,7 @@ extension ChatView {
                 if shouldRenderMessage(message, isStreaming: isStreamingMsg) {
                     MessageBubbleView(
                         message: message,
+                        blocksRemoteImages: state.deviceChatID != nil,
                         isStreaming: isStreamingMsg,
                         speechPlayback: state.speechPlayback.messageID == message.id ? state.speechPlayback : .idle,
                         hasTTS: state.hasTTS && state.generatingMessageID != message.id,
@@ -36,13 +35,10 @@ extension ChatView {
                         isInterruptedRetryEnabled: state.canRetryInterruptedResponse,
                         isRunningTool: isLast && state.isRunningTool,
                         showsMessageActionsTip: message.id == tipMessageId && !state.isStreaming,
-                        onSpeakTapped: { viewModel.send(.speakMessageTapped(message)) },
+                        onSpeakTapped: { requestSpeech(message, in: state) },
                         onStopSpeakingTapped: { viewModel.send(.stopSpeakingTapped(message.id)) },
-                        onEditTapped: message.role == .user ? {
-                            editingMessage = message
-                            editingMessageText = message.content
-                        } : nil,
-                        onRegenerateTapped: (message.role == .assistant && isLast) ? {
+                        onEditTapped: message.role == .user && state.selectedModel != nil ? { edit(message) } : nil,
+                        onRegenerateTapped: (message.role == .assistant && isLast && state.selectedModel != nil) ? {
                             regenerateResponse(for: message)
                         } : nil,
                         onForkTapped: state.canFork ? {
@@ -64,6 +60,26 @@ extension ChatView {
         .padding(.bottom, 20)
         .frame(maxWidth: 800)
         .frame(maxWidth: .infinity)
+    }
+
+    private func edit(_ message: ChatMessage) {
+        guard case .loaded(let current) = viewModel.state else { return }
+        editingMessage = message
+        if let edit = current.rejectedEdit, edit.messageID == message.id {
+            editingMessageText = edit.text
+        } else {
+            editingMessageText = message.content
+        }
+    }
+
+    private func requestSpeech(_ message: ChatMessage, in state: ChatMessageListState) {
+        if let id = state.deviceChatID {
+            guard case .loaded(let current) = viewModel.state, current.chatID == id,
+                  let consent = viewModel.voiceOffer(for: .speak, in: current) else { return }
+            serverAction = .speak(consent, message)
+        } else {
+            viewModel.send(.speakMessageTapped(message))
+        }
     }
 
     func shouldRenderMessage(_ message: ChatMessage, isStreaming: Bool) -> Bool {

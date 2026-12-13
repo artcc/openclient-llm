@@ -19,23 +19,19 @@ extension ChatView {
         guard let item = shareItem else { return }
 
         // Wait until ChatViewModel finishes loading (it fetches models asynchronously).
-        // inputChanged / attachmentAdded are silently dropped while state == .loading.
+        // Composer input is ignored while state == .loading.
         for _ in 0..<60 {
             if case .loaded = viewModel.state { break }
             try? await Task.sleep(for: .milliseconds(100))
         }
-        guard case .loaded = viewModel.state else { return }
+        guard !Task.isCancelled, !viewModel.isPreparingAppHandoff, case .loaded = viewModel.state else { return }
 
         if let text = item.text {
             viewModel.send(.inputChanged(text))
         } else if let url = item.url {
             viewModel.send(.inputChanged(url))
         }
-        for attachment in item.attachments {
-            guard let data = ShareExtensionStore.loadAttachmentData(attachment) else { continue }
-            let type: ChatMessage.AttachmentType = attachment.mimeType.hasPrefix("image/") ? .image : .pdf
-            viewModel.send(.attachmentAdded(data: data, fileName: attachment.fileName, type: type))
-        }
+        viewModel.prepareSharedAttachments(item.attachments, loadData: ShareExtensionStore.loadAttachmentData)
         ShareExtensionStore.clear()
         onShareItemProcessed?()
     }

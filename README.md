@@ -8,10 +8,10 @@
   <img src="https://img.shields.io/badge/License-AGPL%20v3.0-blue?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-iOS%2026.6+%20|%20iPadOS%2026.6+%20|%20macOS%2026.6+-blue?style=flat-square" alt="iOS 26.6+, iPadOS 26.6+, macOS 26.6+" />
   <img src="https://img.shields.io/badge/Swift-6+-orange?style=flat-square&logo=swift" alt="Swift" />
-  <img src="https://img.shields.io/badge/Version-1.7.70-brightgreen?style=flat-square" alt="Version 1.7.70" />
+  <img src="https://img.shields.io/badge/Version-1.8.0-brightgreen?style=flat-square" alt="Version 1.8.0" />
 </p>
 
-OpenClient connects directly to the AI server you configure. No OpenClient account or subscription is required.
+OpenClient lets you chat offline on a compatible device or connect directly to your AI server. No OpenClient account or subscription is required.
 Requests may still reach providers configured behind your server, and the optional in-app feedback screen uses Votice.
 Builds with the Tip Jar configured contact RevenueCat at launch and use an anonymous app user ID for purchases and restores.
 
@@ -19,6 +19,8 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 
 <p align="center">
   <a href="https://github.com/artcc/openclient-llm/releases"><strong>macOS Releases</strong></a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://github.com/users/artcc/projects/2/views/2"><strong>Roadmap</strong></a>
   &nbsp;&middot;&nbsp;
   <a href="https://www.arturocarreterocalvo.com/openclient-llm/"><strong>Website</strong></a>
 </p>
@@ -46,6 +48,7 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 
 | | |
 |---|---|
+| **On Device** | Chat offline with Apple Intelligence or a downloaded MLX model on a compatible iPhone, iPad, or Mac. |
 | **Your server** | Connect to LiteLLM, Ollama, or another server that implements the OpenAI-compatible endpoints you use. |
 | **Rich conversations** | Stream Markdown, attach images and PDFs, use speech features, and generate images with compatible models. |
 | **Tools and agents** | Use server-configured web search, function calling, and MCP tools exposed through LiteLLM. |
@@ -63,6 +66,7 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 - Generate images with dedicated LiteLLM image models and receive images returned in chat-completion streams
 - Web search powered by your server's configured provider (Brave, Firecrawl, and more)
 - Agentic tool-calling loop for models that support function calling
+- Compatible on-device models can use date, time and memory offline. Enable server tools per chat for configured web search, image tools and MCP. Manage individual built-ins in **Settings → Tools**.
 - MCP (Model Context Protocol) tools — connect to external services (GitHub, filesystems, databases, and more) through MCP servers configured on your LiteLLM backend; discover, enable, and execute them from the chat input bar
 - Favourite any message to bookmark it and jump back instantly
 - Custom system prompt and model parameters (temperature, max tokens, top-p) per conversation
@@ -106,6 +110,8 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 |-----------|---------|
 | Swift 6+ | Language |
 | SwiftUI | UI Framework |
+| Foundation Models | On-device chat with Apple Intelligence |
+| MLX Swift LM | Local inference with downloadable models |
 | Liquid Glass | Design language (iOS 26+) |
 | async/await | Concurrency |
 | URLSession + SSE | Networking & streaming |
@@ -150,7 +156,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full project tree and layer respo
    ```
 4. **Run** with the `openclient-llm` scheme for iOS/iPadOS or `openclient-llm-macOS` for macOS, selecting the corresponding
    device, simulator, or Mac destination.
-5. **Configure** your server from the welcome screen or later in Settings. Enter the server URL and test the connection:
+5. **Choose a model.** For offline chat, skip server setup and open **Models → On Device** to select Apple Intelligence or download a compatible MLX model.
+6. **For server chat**, enter the server URL on the welcome screen or later in Settings and test the connection:
    - **LiteLLM**: `http://your-server:4000`
    - **Ollama** (direct): `http://your-server:11434/v1`
    OpenClient appends API paths to this value without adding or removing `/v1`: LiteLLM uses paths such as
@@ -162,6 +169,10 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full project tree and layer respo
 
 - Xcode 26+
 - iOS 26.6+ / iPadOS 26.6+ / macOS 26.6+
+- For offline chat, Apple Intelligence must be available or a compatible MLX model must be installed on a supported Apple silicon device.
+
+For server chat, choose one of the following:
+
 - A running [LiteLLM](https://docs.litellm.ai/) server — recommended backend; proxies [Ollama](https://ollama.com) and cloud providers (OpenAI, Anthropic, Google...) under a single endpoint. See [LiteLLM.md](LiteLLM.md).
 - **Or** a running [Ollama](https://ollama.com) instance directly (OpenAI-compatible `/v1` endpoint). See [Ollama.md](Ollama.md). Note: using Ollama through LiteLLM is preferred as it unlocks multi-provider support, virtual keys, and cost tracking.
 - **Or** another OpenAI-compatible server that implements `GET /models` and `POST /chat/completions`; endpoints for
@@ -169,7 +180,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full project tree and layer respo
 
 ### Self-hosting guides
 
-OpenClient works with servers that implement the OpenAI-compatible endpoints used by the selected features. Basic chat
+OpenClient works with servers that implement the OpenAI-compatible endpoints used by the selected features. Basic server chat
 requires model listing and chat completions; LiteLLM-only enrichment and search are optional. The two common setups are:
 
 - **Ollama only** — run open-source models locally on your own hardware.

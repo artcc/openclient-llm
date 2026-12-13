@@ -25,6 +25,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Trust pinned Swift macros
+        run: ci_scripts/ci_post_clone.sh --macros-only
+
       - name: Show Xcode version
         run: xcodebuild -version
 

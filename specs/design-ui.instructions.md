@@ -113,6 +113,14 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   clears the draft and takes effect on Done. Dismissing without Done discards edits. Explain whole-block precedence in the
   editor, and show conversation cost only when opened from a chat with available pricing and usage.
 
+## Models Catalog
+
+- While the initial server catalog loads, center one spinner below the storage text in the On Device footer so it
+  has no row background, separator or visible label. Keep available models interactive. For subsequent refreshes,
+  center progress over the refresh icon without resizing the button or inserting rows. During pull-to-refresh,
+  use only the native list indicator.
+- Show the initial on-device inventory check in the storage footer. Keep download progress with its model.
+
 ## Model Capability Editor
 
 - Model Info includes an Automatic Capabilities toggle, enabled when no manual override exists. Automatic mode displays
