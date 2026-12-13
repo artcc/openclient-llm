@@ -9,44 +9,80 @@
 import Foundation
 
 extension AgentStreamUseCase {
+    private static let maximumToolResultCharacters = 12_000
+
+    func toolResultCharacterLimit(
+        requestMessages: [ChatMessage],
+        contextWindowTokens: Int?,
+        tools: [ToolDefinition],
+        resultCount: Int
+    ) throws -> Int {
+        guard let contextWindowTokens, contextWindowTokens > 0 else { return Self.maximumToolResultCharacters }
+        let systemPrompt = requestMessages.first(where: { $0.role == .system })?.content ?? ""
+        let messages = requestMessages.filter { $0.role != .system }
+        let builder = ContextWindowBuilder()
+        let estimated = builder.estimatedInputTokens(messages: messages, systemPrompt: systemPrompt, tools: tools)
+        let remaining = builder.usableInputTokens(for: contextWindowTokens) - estimated
+        guard remaining >= 0 else { throw ChatContextError.latestTurnExceedsContextWindow }
+        let tokensPerResult = remaining / max(1, resultCount)
+        return min(tokensPerResult, Self.maximumToolResultCharacters / 3) * 3
+    }
+
+    func selectMCPTools(
+        _ results: [ToolCallResult], previous: [String], context: AgentLoopContext,
+        messages: [ChatMessage], maximum: Int
+    ) -> [String] {
+        let searches = results.map(\.executionResult.mcpMatches).filter { !$0.isEmpty }
+        // Interleave parallel searches so one broad query cannot consume all available slots.
+        var candidates: [String] = []
+        for rank in 0..<(searches.map(\.count).max() ?? 0) {
+            for matches in searches where rank < matches.count { candidates.append(matches[rank]) }
+        }
+        let builder = ContextWindowBuilder()
+        let prompt = messages.first(where: { $0.role == .system })?.content ?? ""
+        let input = builder.estimatedInputTokens(messages: messages.filter { $0.role != .system }, systemPrompt: prompt)
+        let budget = context.contextWindowTokens.flatMap { $0 > 0 ? builder.usableInputTokens(for: $0) - input : nil }
+        var definitions = context.toolRegistry.definitions
+        var selected: [String] = []
+        var seen = Set<String>()
+        for name in candidates + previous where seen.insert(name).inserted {
+            guard let tool = context.toolRegistry.mcpDefinition(named: name) else { continue }
+            if let budget, builder.estimatedInputTokens(
+                messages: [], systemPrompt: "", tools: definitions + [tool]
+            ) > budget { continue }
+            definitions.append(tool)
+            selected.append(name)
+            if selected.count == maximum { break }
+        }
+        return selected
+    }
+
+    func updateSearchResults(
+        in transcript: inout [ChatMessage], results: [ToolCallResult], loaded: [String], maximumBytes: Int
+    ) {
+        let names = Set(loaded)
+        for (index, result) in results.enumerated() where !result.executionResult.mcpMatches.isEmpty {
+            if names.isDisjoint(with: result.executionResult.mcpMatches) {
+                transcript[index + 1].content = utf8Prefix("No matches fit this request.", maximumBytes: maximumBytes)
+            }
+        }
+    }
+
     func boundedToolResult(_ result: ToolCallResult, maximumCharacters: Int) -> ToolCallResult {
+        let text = result.executionResult.text
+        let bounded: String
         if result.toolName.hasPrefix("mcp_") || result.toolName == "analyze_images" {
-            return ToolCallResult(
-                toolCallId: result.toolCallId,
-                toolName: result.toolName,
-                executionResult: ToolExecutionResult(
-                    text: MCPDisplayText.wrappedToolResultForModel(
-                        result.executionResult.text,
-                        maximumBytes: maximumCharacters
-                    ),
-                    searchResults: result.executionResult.searchResults,
-                    images: result.executionResult.images
-                )
-            )
+            bounded = MCPDisplayText.wrappedToolResultForModel(text, maximumBytes: maximumCharacters)
+        } else {
+            guard text.utf8.count > maximumCharacters else { return result }
+            let marker = "\n[Tool result truncated]"
+            let suffix = maximumCharacters >= marker.utf8.count ? marker : ""
+            bounded = utf8Prefix(text, maximumBytes: max(0, maximumCharacters) - marker.utf8.count) + suffix
         }
-        let marker = "\n[Tool result truncated]"
-        guard result.executionResult.text.utf8.count > maximumCharacters else { return result }
-        guard maximumCharacters > 0 else {
-            return ToolCallResult(
-                toolCallId: result.toolCallId,
-                toolName: result.toolName,
-                executionResult: ToolExecutionResult(
-                    text: "",
-                    searchResults: result.executionResult.searchResults,
-                    images: result.executionResult.images
-                )
-            )
-        }
-        let contentLimit = max(0, maximumCharacters - marker.utf8.count)
-        let suffix = maximumCharacters >= marker.utf8.count ? marker : ""
         return ToolCallResult(
             toolCallId: result.toolCallId,
             toolName: result.toolName,
-            executionResult: ToolExecutionResult(
-                text: utf8Prefix(result.executionResult.text, maximumBytes: contentLimit) + suffix,
-                searchResults: result.executionResult.searchResults,
-                images: result.executionResult.images
-            )
+            executionResult: result.executionResult.withText(bounded)
         )
     }
 

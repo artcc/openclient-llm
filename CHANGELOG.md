@@ -16,6 +16,7 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guideli
 - The chat model picker lets you choose an on-device model for an existing conversation or set it as the default for new chats.
 - Remote Config can update the MLX download catalog without an app release, and installed models remain available offline after delisting.
 - Compatible on-device models can use date, time and memory offline and access configured server tools with permission for each chat.
+- The new `search_mcp_tools` function lets any tool-capable model find enabled MCP tools on demand, leaving more context for the conversation.
 - Debug logs report on-device model download, verification, installation and inference failures.
 
 ### Security

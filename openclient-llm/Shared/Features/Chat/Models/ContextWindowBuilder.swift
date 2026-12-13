@@ -237,7 +237,7 @@ private extension ContextWindowBuilder {
 
     func estimate(_ tools: [ToolDefinition]) -> Int {
         guard !tools.isEmpty, let data = try? JSONEncoder().encode(tools) else { return 0 }
-        return max(1, (data.count + 2) / 3) + tools.count * 8
+        return max(1, (data.count + 2) / 3) + tools.count * 8 + estimate(MCPToolSearchTool.guidance(for: tools))
     }
 
     func estimate(_ text: String) -> Int {

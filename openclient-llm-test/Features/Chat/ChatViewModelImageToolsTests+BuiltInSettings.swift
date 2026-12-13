@@ -94,7 +94,7 @@ extension ChatViewModelImageToolsTests {
         XCTAssertFalse(try loadedState(sut).isWebSearchEnabled)
     }
 
-    func test_agentToolDefinitions_allBuiltInsDisabled_keepsEnabledMCPTool() throws {
+    func test_agentToolDefinitions_allBuiltInsDisabled_keepsMCPSearch() throws {
         // Given
         settings.disabledBuiltInTools = Set(BuiltInTool.allCases)
         let tool = MCPToolInfo(
@@ -116,6 +116,6 @@ extension ChatViewModelImageToolsTests {
         let definitions = sut.agentToolDefinitions(for: state)
 
         // Then
-        XCTAssertEqual(definitions.map(\.function.name), [tool.prefixedName])
+        XCTAssertEqual(definitions.map(\.function.name), ["search_mcp_tools"])
     }
 }

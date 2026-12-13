@@ -69,32 +69,53 @@ struct ToolRegistry: Sendable {
 
     var definitions: [ToolDefinition] {
         tools.values.compactMap { tool in
-            guard tool.isAvailableForAdvertisement else { return nil }
-            if let mcpTool = tool as? any MCPAuthorizableToolProtocol,
-               !mcpTool.isAvailableForAdvertisement {
-                return nil
-            }
+            guard !(tool is any MCPAuthorizableToolProtocol), tool.isAvailableForAdvertisement else { return nil }
             return tool.definition
         }
+    }
+
+    func definitions(loadingMCP names: [String]) -> [ToolDefinition] {
+        definitions + names.compactMap(mcpDefinition)
+    }
+
+    func mcpDefinition(named name: String) -> ToolDefinition? {
+        guard let tool = tools[name] as? MCPTool, tool.isAvailableForAdvertisement else { return nil }
+        return tool.definition
     }
 
     // MARK: - Init
 
     init(
         tools: [any ChatToolProtocol],
+        servers: [MCPServerInfo] = [],
         mcpAuthorizer: (any MCPToolAuthorizing)? = nil
     ) {
-        self.tools = tools.reduce(into: [String: any ChatToolProtocol]()) { result, tool in
-            let name = tool.definition.function.name
+        var registered = tools.reduce(into: [String: any ChatToolProtocol]()) { result, tool in
+            let name = (tool as? MCPTool)?.toolName ?? tool.definition.function.name
             if result[name] == nil { result[name] = tool }
         }
+        let catalog = registered.values.compactMap { $0 as? MCPTool }
+        if !catalog.isEmpty {
+            registered[MCPToolSearchTool.name] = MCPToolSearchTool(catalog: catalog, servers: servers)
+        }
+        self.tools = registered
         self.mcpAuthorizer = mcpAuthorizer
     }
 
     // MARK: - Authorization
 
-    func makeAuthorizationPlan(for toolCalls: [ToolCall]) -> AuthorizationPlan {
-        AuthorizationPlan(entries: toolCalls.map(plannedToolCall))
+    func makeAuthorizationPlan(
+        for toolCalls: [ToolCall], advertised: [ToolDefinition]? = nil
+    ) -> AuthorizationPlan {
+        let names = Set((advertised ?? definitions).map(\.function.name))
+        return AuthorizationPlan(entries: toolCalls.map { call in
+            let name = call.function.name
+            let requiresAdvertisement = tools[name] is any MCPAuthorizableToolProtocol || name == MCPToolSearchTool.name
+            if requiresAdvertisement && !names.contains(name) {
+                return .denied(call, "Tool unavailable in this request. Use only supplied tools.")
+            }
+            return plannedToolCall(call)
+        })
     }
 
     func resolveAuthorization(_ plan: AuthorizationPlan) async throws -> [AuthorizationOutcome] {

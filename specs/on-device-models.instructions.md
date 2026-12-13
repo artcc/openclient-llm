@@ -233,6 +233,8 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   server clients with the captured chat ID and credential scope. Send only the tool-specific payload, never the
   principal completion or compaction request. Return results to the on-device model. Tool failure cannot trigger
   remote inference for the principal or a silent retry.
+- Apply `mcp-tool-search.instructions.md` exactly as for other tool-capable models. Local catalog search also requires
+  current server-tool consent. It must not perform remote discovery or send the search query to an MCP server.
 - Apply image eligibility to every input path, including sharing, drops, and reattachment. Without an authorized,
   eligible image tool, explain why a new image cannot be used and preserve the draft. Project historical images as
   references only; never imply that the text model saw the pixels.

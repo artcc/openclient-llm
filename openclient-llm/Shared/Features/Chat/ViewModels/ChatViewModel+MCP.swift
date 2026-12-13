@@ -249,6 +249,7 @@ extension ChatViewModel {
         for tool in tools {
             loadedState.mcpToolPermissions[tool.id] = permission
         }
+        refreshContextUsage(in: &loadedState)
         state = .loaded(loadedState)
     }
 

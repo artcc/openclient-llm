@@ -53,15 +53,15 @@ extension ChatViewModel {
             )
 
             var reportedPromptTokens: Int?
-            var didRequestMemoryMutation = false
+            var needsFreshContextEstimate = false
             for try await event in stream {
                 if context.selectedModel.isOnDevice && !toolContext.isConfigurationCurrent() {
                     throw CancellationError()
                 }
                 if case .promptUsage(let promptTokens) = event { reportedPromptTokens = promptTokens }
                 if case .toolCallStarted(let toolCall) = event,
-                   ["save_memory", "delete_memory"].contains(toolCall.function.name) {
-                    didRequestMemoryMutation = true
+                   ["save_memory", "delete_memory", MCPToolSearchTool.name].contains(toolCall.function.name) {
+                    needsFreshContextEstimate = true
                 }
                 guard !Task.isCancelled,
                       isActiveStream(context.assistantId),
@@ -69,7 +69,7 @@ extension ChatViewModel {
             }
 
             await handleAgentStreamSuccess(context.assistantId, modelId: context.modelId,
-                reportedPromptTokens: didRequestMemoryMutation ? nil : reportedPromptTokens
+                reportedPromptTokens: needsFreshContextEstimate ? nil : reportedPromptTokens
             )
         } catch is CancellationError {
             if isActiveStream(context.assistantId) { cancelActiveStreaming() }
@@ -265,17 +265,20 @@ private extension ChatViewModel {
             tools.append(SaveMemoryTool(memoryManager: memoryManager ?? MemoryManager()))
             tools.append(DeleteMemoryTool(memoryManager: memoryManager ?? MemoryManager()))
         }
-        if let loadedState = resolvedLoadedState(providedState), allowsServerTools(in: loadedState) {
+        let state = resolvedLoadedState(providedState)
+        if let loadedState = state, allowsServerTools(in: loadedState) {
             if webSearchEnabled && (!loadedState.isDeviceChat || loadedState.isWebSearchToolConfigured) {
                 tools.append(makeSearchTool(for: loadedState))
             }
             appendImageTools(from: loadedState, messages: messages, to: &tools)
         }
         tools = tools.map { ConfiguredBuiltInTool(tool: $0, settingsManager: settingsManager) }
-        if let loadedState = resolvedLoadedState(providedState), allowsServerTools(in: loadedState) {
+        if let loadedState = state, allowsServerTools(in: loadedState) {
             appendMCPTools(from: loadedState, to: &tools)
         }
-        return ToolRegistry(tools: tools, mcpAuthorizer: mcpAuthorizationCoordinator)
+        return ToolRegistry(
+            tools: tools, servers: state?.availableMCPServers ?? [], mcpAuthorizer: mcpAuthorizationCoordinator
+        )
     }
 
     func resolvedLoadedState(_ providedState: LoadedState?) -> LoadedState? {

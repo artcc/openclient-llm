@@ -14,6 +14,7 @@ struct MCPTool: MCPAuthorizableToolProtocol {
     let serverId: String
     let toolName: String
     let rawName: String
+    let description: String
     private let repository: MCPRepositoryProtocol
     private let isConfigurationCurrent: @MainActor @Sendable () -> Bool
     private let isEnabled: @MainActor @Sendable () -> Bool
@@ -25,21 +26,31 @@ struct MCPTool: MCPAuthorizableToolProtocol {
     }
 
     var isAvailableForAdvertisement: Bool {
-        isEnabled() && isConfigurationCurrent()
+        isEnabled() && isConfigurationCurrent() && permissionProvider() != .deny
+    }
+
+    var serviceName: String { baseAuthorizationMetadata.serverName }
+
+    var parameterNames: [String] {
+        if let properties = inputSchema?.properties { return Array(properties.keys) }
+        return Array(parameters.properties.keys)
     }
 
     var definition: ToolDefinition {
-        ToolDefinition(
+        // The wire name is an opaque digest. Disambiguate identical operations across services.
+        let label = "\(serviceName) / \(baseAuthorizationMetadata.displayName)"
+            .replacingOccurrences(of: "<", with: "‹")
+            .replacingOccurrences(of: ">", with: "›")
+        return ToolDefinition(
             type: "function",
             function: ToolFunctionDefinition(
                 name: toolName,
-                description: description,
+                description: "\(label): \(description)",
                 parameters: parameters
             )
         )
     }
 
-    private let description: String
     private let parameters: ToolParameters
     private let inputSchema: MCPJSONSchema?
 
