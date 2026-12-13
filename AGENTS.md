@@ -42,6 +42,21 @@ then update both in the same change. If intent remains unclear, stop and ask for
   permissions allow, using issue forms and the Pull Request template when available.
 - Run `git diff --check` before reporting implementation work complete, unless the user forbids Git commands.
 
+## GitHub Projects
+
+- Use the `github` MCP for `artcc/openclient-llm` issues and the `github_projects` MCP for the public
+  [OpenClient Kanban](https://github.com/users/artcc/projects/2/views/2) (user `artcc`, project 2). If an operation
+  is unavailable, report it rather than falling back to the CLI or direct API calls.
+- For tracked work, read the issue and its card before starting. Search for duplicates before creating an issue.
+  Only make GitHub changes the user has authorized. Add selected issues to the board, not a second card for each PR.
+- Check the current project fields before updating a card. Set `Platform` to the affected platforms and `Priority`
+  to the agreed urgency. Preserve existing values unless the scope or priority changes.
+- Let the project workflow assign `Ideas` on entry. Move accepted work to `Backlog` and use `Next Release` only
+  when the maintainer selects it for the upcoming release.
+- Move work to `In Progress` when implementation starts and `Testing` when a build is available for validation.
+  After verification, close the issue as completed when authorized and let the workflow set `Done`.
+- Verify project updates through MCP and report the issue link, resulting status, and any pending transition.
+
 ## Specifications
 
 Specifications use the `.instructions.md` suffix and valid YAML front matter with a `description`; add `applyTo` when the

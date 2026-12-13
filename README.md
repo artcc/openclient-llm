@@ -20,6 +20,8 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 <p align="center">
   <a href="https://github.com/artcc/openclient-llm/releases"><strong>macOS Releases</strong></a>
   &nbsp;&middot;&nbsp;
+  <a href="https://github.com/users/artcc/projects/2/views/2"><strong>Roadmap</strong></a>
+  &nbsp;&middot;&nbsp;
   <a href="https://www.arturocarreterocalvo.com/openclient-llm/"><strong>Website</strong></a>
 </p>
 
