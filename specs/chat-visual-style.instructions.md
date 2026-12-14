@@ -23,6 +23,8 @@ applyTo: "{openclient-llm/Shared/Features/Chat/**/*.swift,openclient-llm/Shared/
 - On macOS, Chats and the collapsible Folders section in the main sidebar select the scope of the existing detail pane.
   Opening a chat preserves its sidebar selection. Create folders from the section header, rename or delete them from
   their context menu, and move chats using the existing move menu or by dropping them onto a folder or Unfiled.
+- On macOS, use the Models toolbar refresh button for Chats. Show progress in place and ignore repeated taps until
+  the manual sync and history reload finish. Automatic sync and background retries do not activate the button spinner.
 - In All Chats, show the folder icon and name after the date as secondary row metadata. Also identify filed chats in
   global search results. Omit this metadata for unfiled chats and when browsing a single folder.
 - The dedicated Search screen shows no results for a blank or whitespace-only query. Results use the same date and
@@ -49,9 +51,11 @@ applyTo: "{openclient-llm/Shared/Features/Chat/**/*.swift,openclient-llm/Shared/
 
 ## Message Content And Attachments
 
-- Render user source text as entered. Render completed assistant content through `RenderedMarkdown`, preserving support for
-  headings, paragraphs, emphasis, links, lists and task lists, quotations, rules, code, tables, images, footnotes, and the
-  supported inline subscript and superscript forms.
+- Render sent user messages and completed assistant responses through the same `RenderedMarkdown` pipeline and block
+  views, including the same remote image restrictions. Support headings, paragraphs, emphasis, links, lists and task
+  lists, quotations, rules, code, tables, images, footnotes, and the supported inline subscript and superscript forms.
+- Keep short user bubbles sized to their content. Apply Markdown only for display; composing, editing, copying the
+  whole message, sharing, and sending to the model use the source text.
 - During streaming, favor immediate stable text over repeatedly reparsing final Markdown. Switch to final Markdown when the
   response completes.
 - Keep code and other horizontally constrained content readable and selectable without widening the conversation column.
@@ -94,8 +98,11 @@ applyTo: "{openclient-llm/Shared/Features/Chat/**/*.swift,openclient-llm/Shared/
 - Adapt its arrangement as text, attachments, tools, speech, and available width change; do not force one fixed horizontal
   layout across iPhone, iPad, and macOS.
 - Let text entry grow within the feature-defined bounds while keeping primary controls reachable.
+- On macOS, Return sends the message. Shift-Return and Option-Return insert a newline at the current selection.
 - Reflect action availability explicitly. Sending, stopping, attaching, speaking, and tool-related controls must match the
   current model selection, input, permission, capability, and streaming state.
+- Present the server-tools control and unavailable on-device model notice on their own regular glass pill above
+  the composer, with 8 pt of separation. Tint the enabled control with the accent color and let server names wrap.
 - Preserve draft content and pending attachments across incidental layout or focus changes.
 - For existing non-private chats, save unsent composer text verbatim after a short pause and flush pending edits when
   leaving the chat or moving into the background. Restore the draft for the opened chat, including after relaunch.

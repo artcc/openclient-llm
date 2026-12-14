@@ -37,13 +37,12 @@ private extension NumberedListView {
         HStack(alignment: .top, spacing: 6) {
             Text("\(item.number).")
                 .font(.system(.body, design: .monospaced))
-                .foregroundStyle(Color.appAccent)
+                .foregroundStyle(.tint)
                 .frame(minWidth: 24, alignment: .trailing)
                 .padding(.leading, CGFloat(item.depth) * 16)
 
             MarkdownInlineText(inlineContent[item.content] ?? AttributedString(item.content))
                 .font(.body)
-                .foregroundStyle(Color.primary)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

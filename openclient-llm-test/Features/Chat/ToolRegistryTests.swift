@@ -227,7 +227,7 @@ final class ToolRegistryTests: XCTestCase {
         XCTAssertTrue(updatedDefinitions.isEmpty)
     }
 
-    func test_definitions_mcpDeniedByPolicy_keepsToolAdvertised() {
+    func test_definitions_mcpDeniedByPolicy_excludesToolAndSearch() {
         // Given
         let tool = MCPTool(
             serverId: "github",
@@ -243,7 +243,8 @@ final class ToolRegistryTests: XCTestCase {
         let definitions = sut.definitions
 
         // Then
-        XCTAssertEqual(definitions.map(\.function.name), ["GitHub-create_issue"])
+        XCTAssertTrue(definitions.isEmpty)
+        XCTAssertNil(sut.mcpDefinition(named: tool.toolName))
     }
 
     func test_execute_cancelledAfterAuthorization_doesNotExecuteMCPTool() async throws {
@@ -371,8 +372,9 @@ private extension ToolRegistryTests {
             type: "function",
             function: ToolCallFunction(name: toolName, arguments: arguments)
         )
+        let advertised = registry.definitions(loadingMCP: [toolName])
         let outcomes = try await registry.resolveAuthorization(
-            registry.makeAuthorizationPlan(for: [toolCall])
+            registry.makeAuthorizationPlan(for: [toolCall], advertised: advertised)
         )
         guard let outcome = outcomes.first,
               case .authorized(let invocation) = outcome else {

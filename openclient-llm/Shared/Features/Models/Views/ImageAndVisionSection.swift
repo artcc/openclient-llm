@@ -77,12 +77,12 @@ private extension ImageAndVisionSection {
             Text("None")
                 .tag(String?.none)
             if isUnavailable, let modelId = selection.wrappedValue {
-                Text("\(modelId) (Unavailable)")
+                Text("\(LLMModel.serverWireID(for: modelId)) (Unavailable)")
                     .tag(String?.some(modelId))
                     .disabled(true)
             }
             ForEach(models) { model in
-                Text(verbatim: model.id)
+                Text(verbatim: model.displayName)
                     .tag(String?.some(model.id))
             }
         }

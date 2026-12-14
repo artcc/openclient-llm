@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Termos de serviço — OpenClient</title>
   <meta name="description"
-    content="Termos de serviço do OpenClient, cliente Apple nativo para Ollama, LiteLLM e qualquer servidor compatível com OpenAI.">
+    content="Termos de serviço do OpenClient, incluindo as conversas no dispositivo, os modelos MLX disponíveis para transferência e as funcionalidades opcionais do servidor.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
@@ -35,26 +35,27 @@
         utilizar a Aplicação com a autorização de um progenitor ou representante legal.</p>
 
       <h2>O que a aplicação faz</h2>
-      <p>O OpenClient é um cliente Apple nativo para iOS, iPadOS e macOS que se liga a qualquer servidor compatível com
-        OpenAI que forneça — como
+      <p>O OpenClient é uma aplicação nativa de conversação com IA para iOS, iPadOS e macOS. Nos dispositivos
+        compatíveis, pode conversar offline com a Apple Intelligence ou um modelo MLX instalado, sem configurar
+        um servidor. Também pode ligar-se ao
         <a href="https://ollama.com" style="color: var(--accent); text-decoration: none;">Ollama</a>,
-        <a href="https://docs.litellm.ai/" style="color: var(--accent); text-decoration: none;">LiteLLM</a> ou qualquer
-        outro backend auto-alojado ou de terceiros que implemente a API OpenAI. A Aplicação permite conversas de texto,
-        análise de imagens e documentos (Vision), transcrição de voz (Speech-to-Text), reprodução de texto-para-voz,
-        geração de imagens, pesquisa na web e um ciclo agêntico de chamada de ferramentas. As operações de IA baseadas
-        em servidor são enviadas para o servidor que configurar. Conforme a definição selecionada, a transcrição de voz
-        pode utilizar o framework Speech da Apple; nesse caso, o tratamento segue o comportamento e as definições da
-        plataforma Apple. A Aplicação não aloja, opera nem controla qualquer servidor LLM, modelo de IA ou fornecedor de
-        pesquisa.
-      </p>
+        ao <a href="https://docs.litellm.ai/" style="color: var(--accent); text-decoration: none;">LiteLLM</a>,
+        ao <a href="https://lmstudio.ai/" style="color: var(--accent); text-decoration: none;">LM Studio</a>
+        ou a outro servidor compatível com OpenAI.</p>
+      <p>Consoante o modelo e os serviços que configurar, a Aplicação também permite a análise de imagens e
+        documentos, a transcrição de voz, a leitura por síntese de voz, a geração de imagens, a pesquisa na web
+        e as chamadas de ferramentas. As operações que dependem de um servidor são enviadas para o servidor
+        que configurar. Em alternativa, a transcrição de voz pode utilizar a framework Speech da Apple, de
+        acordo com o funcionamento e as definições da plataforma Apple. O programador não gere o seu servidor
+        de IA nem o serviço do seu fornecedor de pesquisa.</p>
       <p>As capacidades adicionais incluem:</p>
       <ul>
         <li><strong>Sincronização de conversas:</strong> As conversas são armazenadas localmente no seu dispositivo e,
           se o iCloud estiver ativado, sincronizadas entre os seus dispositivos Apple através do iCloud Drive.</li>
         <li><strong>Memória:</strong> Os itens de memória persistentes são armazenados localmente num ficheiro JSON e,
           quando a sincronização do iCloud está ativada, podem ser sincronizados como ficheiro através do iCloud Drive.
-          Os modelos também podem criá-los autonomamente. Dados antigos de UserDefaults e do armazenamento chave-valor
-          do iCloud podem ser migrados para o armazenamento baseado em ficheiros.</li>
+          Os modelos também podem criá-los autonomamente durante uma conversa. Os dados antigos de UserDefaults
+          e do armazenamento chave-valor do iCloud podem ser migrados para o armazenamento baseado em ficheiros.</li>
         <li><strong>Pesquisa na web:</strong> Quando ativada, a Aplicação envia consultas de pesquisa através do seu
           servidor LiteLLM para o fornecedor de pesquisa configurado nesse servidor (ex.: Brave, Tavily, DuckDuckGo). A
           Aplicação nunca contacta diretamente os fornecedores de pesquisa.</li>
@@ -66,6 +67,17 @@
         <li><strong>Spotlight:</strong> Os títulos de conversas e excertos de mensagens são indexados localmente no
           Spotlight para pesquisa rápida. Estes dados não saem do seu dispositivo.</li>
       </ul>
+
+      <h2>Modelos no dispositivo</h2>
+      <p>A Apple gere a disponibilidade da Apple Intelligence. Através da Aplicação, pode transferir os modelos
+        MLX suportados a partir da Hugging Face. A compatibilidade depende do seu dispositivo, da memória
+        disponível e do espaço de armazenamento disponível. Verifique o tamanho da transferência e consulte a
+        licença antes de instalar um modelo. Cada modelo está sujeito à sua própria licença, distinta da licença
+        open source da Aplicação.</p>
+      <p>As ferramentas do servidor estão desativadas por predefinição para os modelos no dispositivo. Se as
+        ativar para uma conversa, os modelos compatíveis podem enviar pedidos de utilização de ferramentas para
+        o servidor que configurou. Estes pedidos exigem uma ligação e podem implicar encargos cobrados por
+        terceiros. Para mais informações, consulte a <a href="privacy-app-pt.html">Política de privacidade</a>.</p>
 
       <h2>Resultados da IA</h2>
       <p>Os resultados da IA podem ser imprecisos, inventados, incompletos, ofensivos ou inseguros. Verifique de forma
@@ -80,27 +92,28 @@
         com base na sua utilização da API (tokens consumidos, imagens geradas, áudio transcrito, etc.). Estes custos são
         completamente independentes da Aplicação e o programador do OpenClient não tem visibilidade, controlo nem
         responsabilidade sobre eles.</p>
-      <p>Os modelos locais e auto-alojados (ex.: Ollama a correr no seu próprio hardware) geralmente não implicam custos
-        por pedido, mas é responsável pela infraestrutura que opera.</p>
+      <p>A geração de texto no seu dispositivo não implica custos de utilização de API. Se alojar o seu próprio
+        servidor (por exemplo, com o Ollama a correr no seu próprio hardware), é responsável pela infraestrutura
+        que gere.</p>
 
       <h2>Contribuições voluntárias e subscrições</h2>
       <p>Só pode efetuar e restaurar compras nas versões descarregadas da App Store.</p>
       <p>Pode apoiar o desenvolvimento com uma gorjeta pontual ou uma subscrição mensal ou anual. As
-        contribuições não desbloqueiam funcionalidades, não dão vantagens nem incluem créditos ou custos de API
-        de terceiros. O RevenueCat gere as compras e a Apple cobra o valor na sua conta da App Store. Antes de
+        contribuições não desbloqueiam funcionalidades, não conferem vantagens especiais nem cobrem créditos ou
+        custos de API de terceiros. O RevenueCat gere as compras e a Apple cobra o valor na sua conta da App Store. Antes de
         confirmar, verá o preço na sua moeda e, se aplicável, o período de faturação.</p>
       <p>As subscrições renovam-se automaticamente todos os meses ou todos os anos, conforme a opção escolhida,
         até serem canceladas. Pode <a href="https://support.apple.com/118428">gerir ou cancelar a subscrição na sua Conta Apple</a> antes da
         renovação. Desinstalar a aplicação não cancela a subscrição.</p>
       <p>Pode restaurar uma subscrição ativa com a mesma Conta Apple na opção de restauro de compras. As
         gorjetas são compras consumíveis e não podem ser restauradas após o consumo. Pode <a href="https://support.apple.com/118223">pedir um
-        reembolso à Apple</a> de acordo com as condições da Apple e a lei aplicável, sem prejuízo dos seus
-        direitos enquanto consumidor.</p>
+        reembolso à Apple</a> de acordo com as condições da Apple e a lei aplicável, sem prejuízo dos direitos
+        que a lei lhe confere enquanto consumidor.</p>
 
       <h2>As suas responsabilidades</h2>
       <ul>
         <li><strong>Servidor e infraestrutura:</strong> É responsável pela configuração, manutenção e segurança do seu
-          próprio servidor e de quaisquer fornecedores de LLM upstream a que se ligue.</li>
+          próprio servidor e de quaisquer fornecedores de LLM a montante aos quais esse servidor se ligue.</li>
         <li><strong>Chaves de API e custos:</strong> Quaisquer chaves de API que configure na Aplicação ou no seu
           servidor são da sua responsabilidade. Os custos incorridos através de fornecedores de LLM (OpenAI, Anthropic,
           Groq, Ollama, etc.) são inteiramente da sua responsabilidade como operador. O programador do OpenClient não
@@ -137,10 +150,10 @@
         <li>Modelos de prompts personalizados (via iCloud Drive)</li>
         <li>Metadados de eliminação e tombstone utilizados na sincronização</li>
       </ul>
-      <p>Controla se a sincronização do iCloud está ativa através das definições do iCloud do seu dispositivo. O
-        programador não acede a quaisquer dados armazenados na sua conta iCloud. Desativá-la interrompe futuras
-        sincronizações pela Aplicação, mas não elimina automaticamente os ficheiros já existentes no iCloud;
-        deve geri-los através do iCloud. Desativar o iCloud não impede os pedidos ao servidor, os envios
+      <p>Pode ativar ou desativar a sincronização com o iCloud nas definições do iCloud do seu dispositivo. O
+        programador não acede a quaisquer dados armazenados na sua conta iCloud. Desativar a sincronização impede
+        futuras sincronizações pela Aplicação, mas não elimina automaticamente os ficheiros já existentes no iCloud,
+        que gere através do iCloud. Desativar o iCloud não impede os pedidos ao servidor, os envios
         voluntários para o Votice nem as comunicações com o RevenueCat e a Apple para gerir compras e
         subscrições.</p>
 
@@ -154,9 +167,9 @@
       <p>O código-fonte da Aplicação está disponível sob a <a
           href="https://github.com/ArtCC/openclient-llm/blob/main/LICENSE"
           style="color: var(--accent); text-decoration: none;">GNU Affero General Public License v3.0</a>. Pode
-        inspecionar, modificar e
-        redistribuir o código nos termos dessa licença. A natureza open source do projeto permite-lhe verificar todas as
-        afirmações feitas nestes termos e na Política de privacidade.</p>
+        inspecionar, modificar e redistribuir o código nos termos dessa licença. A natureza open source do projeto
+        permite-lhe verificar todas as afirmações feitas nestes termos e na
+        <a href="privacy-app-pt.html">Política de privacidade</a>.</p>
 
       <h2>Sem garantia</h2>
       <p>A Aplicação é fornecida <strong>«tal como está»</strong> sem qualquer garantia, expressa ou implícita,
@@ -186,7 +199,7 @@
         o <a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a>. Não publique recibos, identificadores ou dados pessoais no GitHub.</p>
     </div>
 
-    <p class="legal-updated">Última atualização: 12 de dezembro de 2026</p>
+    <p class="legal-updated">Última atualização: 14 de dezembro de 2026</p>
   </div>
 </body>
 

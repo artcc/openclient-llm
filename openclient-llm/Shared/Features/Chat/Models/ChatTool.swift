@@ -20,12 +20,23 @@ nonisolated struct ToolExecutionResult: Sendable {
 
     let images: [GeneratedImage]
 
+    // Internal candidates only. Neither model output nor a restored transcript can populate this list.
+    let mcpMatches: [String]
+
     // MARK: - Init
 
-    init(text: String, searchResults: [LiteLLMSearchResult]? = nil, images: [GeneratedImage] = []) {
+    init(
+        text: String, searchResults: [LiteLLMSearchResult]? = nil,
+        images: [GeneratedImage] = [], mcpMatches: [String] = []
+    ) {
         self.text = text
         self.searchResults = searchResults
         self.images = images
+        self.mcpMatches = mcpMatches
+    }
+
+    func withText(_ text: String) -> Self {
+        Self(text: text, searchResults: searchResults, images: images, mcpMatches: mcpMatches)
     }
 }
 

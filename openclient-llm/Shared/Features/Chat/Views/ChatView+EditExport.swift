@@ -47,6 +47,11 @@ extension ChatView {
                 .padding(.top, 8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .navigationTitle(String(localized: "Edit Message"))
+                .safeAreaInset(edge: .bottom) {
+                    if case .loaded(let current) = viewModel.state {
+                        errorBanner(current.errorMessage)
+                    }
+                }
 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
 #endif
@@ -60,7 +65,9 @@ extension ChatView {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(String(localized: "Resend")) {
                             let content = editingMessageText.wrappedValue
+                            guard viewModel.activeAssistantMessageId == nil else { return }
                             viewModel.send(.editMessage(id: message.id, newContent: content))
+                            guard viewModel.activeAssistantMessageId != nil else { return }
                             editingMessage.wrappedValue = nil
                             editingMessageText.wrappedValue = ""
                         }

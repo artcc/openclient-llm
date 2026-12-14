@@ -16,6 +16,7 @@ final class MockTranscribeAudioUseCase: TranscribeAudioUseCaseProtocol {
     var result: Result<String, Error> = .success("Transcribed text")
     var executeCalled = false
     var executeCallCount = 0
+    private(set) var receivedModel: String?
     var executeHandler: (() async throws -> String)?
 
     // MARK: - Execute
@@ -23,6 +24,7 @@ final class MockTranscribeAudioUseCase: TranscribeAudioUseCaseProtocol {
     func execute(audioData: Data, model: String, language: String?, fileName: String) async throws -> String {
         executeCalled = true
         executeCallCount += 1
+        receivedModel = model
         if let executeHandler { return try await executeHandler() }
         return try result.get()
     }

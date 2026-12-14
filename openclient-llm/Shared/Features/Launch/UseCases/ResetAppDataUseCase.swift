@@ -53,6 +53,7 @@ struct ResetAppDataUseCase: ResetAppDataUseCaseProtocol {
                 try await self.memoryManager.validateLocalReset()
                 try await self.promptTemplateRepository.validateLocalReset()
 
+                try await DeviceModelManager.shared.reset()
                 try await self.conversationRepository.cancelSynchronizationAndDeleteAll()
                 try await self.userProfileManager.deleteLocalProfile()
                 try await self.memoryManager.deleteLocalData()

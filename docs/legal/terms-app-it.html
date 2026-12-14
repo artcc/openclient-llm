@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Termini di servizio — OpenClient</title>
   <meta name="description"
-    content="Termini di servizio di OpenClient, client Apple nativo per Ollama, LiteLLM e qualsiasi server compatibile con OpenAI.">
+    content="Termini di servizio di OpenClient, incluse le chat sul dispositivo, i modelli MLX scaricabili e le funzionalità facoltative del server.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
@@ -31,30 +31,31 @@
         utilizzare l'App.</p>
 
       <h2>Idoneità</h2>
-      <p>Devi avere la capacità giuridica prevista dalla legge applicabile per accettare questi termini. In caso
+      <p>Devi avere la capacità di agire prevista dalla legge applicabile per accettare questi termini. In caso
         contrario, puoi utilizzare l'App solo con il permesso di un genitore o tutore legale.</p>
 
       <h2>Cosa fa l'app</h2>
-      <p>OpenClient è un client Apple nativo per iOS, iPadOS e macOS che si connette a qualsiasi server compatibile con
-        OpenAI che fornisci — come
+      <p>OpenClient è un’app nativa per chattare con l’IA su iOS, iPadOS e macOS. Sui dispositivi compatibili
+        puoi chattare offline con Apple Intelligence o un modello MLX installato, senza configurare un server.
+        Puoi anche connetterti a
         <a href="https://ollama.com" style="color: var(--accent); text-decoration: none;">Ollama</a>,
-        <a href="https://docs.litellm.ai/" style="color: var(--accent); text-decoration: none;">LiteLLM</a> o qualsiasi
-        altro backend self-hosted o di terze parti che implementa l'API OpenAI. L'App consente conversazioni di testo,
-        analisi di immagini e documenti (Vision), trascrizione vocale (Speech-to-Text), riproduzione testo-parlato,
-        generazione di immagini, ricerca web e un ciclo agentico di chiamata agli strumenti. Le operazioni di IA basate
-        su server vengono inviate al server che configuri. A seconda dell'impostazione selezionata, la trascrizione vocale
-        può invece utilizzare il framework Speech di Apple; l'elaborazione segue quindi il comportamento e le
-        impostazioni della piattaforma Apple. L'App non ospita, gestisce né controlla alcun server LLM, modello AI o
-        provider di ricerca.
-      </p>
+        <a href="https://docs.litellm.ai/" style="color: var(--accent); text-decoration: none;">LiteLLM</a>,
+        <a href="https://lmstudio.ai/" style="color: var(--accent); text-decoration: none;">LM Studio</a>
+        o a un altro server compatibile con OpenAI.</p>
+      <p>A seconda del modello e dei servizi che configuri, l’App supporta anche l’analisi di immagini e
+        documenti, la trascrizione vocale, la lettura tramite sintesi vocale, la generazione di immagini,
+        la ricerca web e le chiamate agli strumenti. Le operazioni che richiedono un server vengono inviate
+        al server che configuri. La trascrizione vocale può invece utilizzare il framework Speech di Apple,
+        in base al funzionamento e alle impostazioni della piattaforma Apple. Lo sviluppatore non gestisce
+        né il tuo server di IA né il servizio del tuo provider di ricerca.</p>
       <p>Le funzionalità aggiuntive includono:</p>
       <ul>
         <li><strong>Sincronizzazione delle conversazioni:</strong> Le conversazioni vengono archiviate localmente sul
           tuo dispositivo e, se iCloud è attivo, sincronizzate tra i tuoi dispositivi Apple tramite iCloud Drive.</li>
         <li><strong>Memoria:</strong> Gli elementi di memoria persistenti vengono archiviati localmente in un file JSON
           e, quando la sincronizzazione iCloud è attiva, possono essere sincronizzati come file tramite iCloud Drive. I
-          modelli possono anche crearli autonomamente. I dati precedenti di UserDefaults e dell'archivio chiave-valore
-          iCloud possono essere migrati all'archiviazione basata su file.</li>
+          modelli possono anche crearli autonomamente durante una conversazione. I dati precedenti di UserDefaults
+          e dell’archivio chiave-valore di iCloud possono essere migrati all’archiviazione basata su file.</li>
         <li><strong>Ricerca web:</strong> Quando attivata, l'App invia query di ricerca tramite il tuo server LiteLLM al
           provider di ricerca configurato su quel server (es.: Brave, Tavily, DuckDuckGo). L'App non contatta mai
           direttamente i provider di ricerca.</li>
@@ -66,6 +67,17 @@
         <li><strong>Spotlight:</strong> I titoli delle conversazioni e gli estratti dei messaggi vengono indicizzati
           localmente in Spotlight per la ricerca rapida. Questi dati non lasciano il tuo dispositivo.</li>
       </ul>
+
+      <h2>Modelli sul dispositivo</h2>
+      <p>Apple gestisce la disponibilità di Apple Intelligence. Tramite l’App puoi scaricare da Hugging Face
+        i modelli MLX supportati. La compatibilità dipende dal dispositivo, dalla memoria disponibile e dallo
+        spazio di archiviazione disponibile. Prima di installare un modello, controlla le dimensioni del download
+        e consulta la licenza. Ogni modello è soggetto a una propria licenza, distinta dalla licenza open source
+        dell’App.</p>
+      <p>Per i modelli sul dispositivo, gli strumenti del server sono disattivati per impostazione predefinita.
+        Se li attivi per una chat, i modelli compatibili possono inviare richieste di utilizzo degli strumenti
+        al server che hai configurato. Per queste richieste è necessaria una connessione e possono esserci addebiti
+        da parte di terzi. Per i dettagli, consulta l’<a href="privacy-app-it.html">Informativa sulla privacy</a>.</p>
 
       <h2>Output dell'IA</h2>
       <p>L'output dell'IA può essere impreciso, inventato, incompleto, offensivo o non sicuro. Verifica in modo
@@ -80,13 +92,13 @@
         all'utilizzo dell'API (token consumati, immagini generate, audio trascritto, ecc.). Questi costi sono
         completamente indipendenti dall'App e lo sviluppatore di OpenClient non ha visibilità, controllo né
         responsabilità su di essi.</p>
-      <p>I modelli locali e self-hosted (es.: Ollama sul proprio hardware) generalmente non comportano costi per
-        richiesta, ma sei responsabile dell'infrastruttura che gestisci.</p>
+      <p>La generazione di testo sul tuo dispositivo non comporta costi per l’uso delle API. Se ospiti un tuo
+        server (ad esempio, eseguendo Ollama sul tuo hardware), sei responsabile dell’infrastruttura che gestisci.</p>
 
       <h2>Contributi volontari e abbonamenti</h2>
       <p>Puoi effettuare e ripristinare acquisti solo nelle versioni scaricate dall’App Store.</p>
       <p>Puoi sostenere lo sviluppo con una mancia una tantum o un abbonamento mensile o annuale. I contributi
-        non sbloccano funzioni, non offrono vantaggi e non includono crediti né coprono costi per API di terzi.
+        non sbloccano funzioni, non offrono vantaggi speciali e non coprono crediti né costi per le API di terzi.
         RevenueCat gestisce gli acquisti e Apple addebita l’importo sul tuo account App Store. Prima della
         conferma vedrai il prezzo nella tua valuta e l’eventuale periodo di fatturazione.</p>
       <p>Gli abbonamenti si rinnovano automaticamente ogni mese o ogni anno, in base alla scelta, fino alla
@@ -95,7 +107,7 @@
       <p>Puoi ripristinare un abbonamento attivo con lo stesso Apple Account tramite la funzione di ripristino
         degli acquisti. Le mance sono acquisti consumabili e non si possono ripristinare una volta consumate.
         Puoi <a href="https://support.apple.com/118223">richiedere un rimborso ad Apple</a> secondo le sue condizioni e la normativa applicabile,
-        fatti salvi i tuoi diritti di consumatore.</p>
+        fatti salvi i diritti che la legge ti riconosce in quanto consumatore.</p>
 
       <h2>Le tue responsabilità</h2>
       <ul>
@@ -137,10 +149,10 @@
         <li>Modelli di prompt personalizzati (tramite iCloud Drive)</li>
         <li>Metadati di eliminazione e tombstone usati per la sincronizzazione</li>
       </ul>
-      <p>Controlli se la sincronizzazione iCloud è attiva tramite le impostazioni iCloud del tuo dispositivo. Lo
-        sviluppatore non accede ad alcun dato archiviato nel tuo account iCloud. Disattivarla interrompe le
-        future sincronizzazioni dell'App, ma non elimina automaticamente i file già presenti in iCloud; devi
-        gestirli tramite iCloud. Disattivare iCloud non impedisce le richieste al server, gli invii volontari a
+      <p>Puoi attivare o disattivare la sincronizzazione con iCloud nelle impostazioni iCloud del tuo dispositivo.
+        Lo sviluppatore non accede ad alcun dato archiviato nel tuo account iCloud. Disattivare la sincronizzazione
+        interrompe le future sincronizzazioni dell’App, ma non elimina automaticamente i file già presenti in iCloud,
+        che gestisci tramite iCloud. Disattivare iCloud non impedisce le richieste al server, gli invii volontari a
         Votice o le comunicazioni con RevenueCat e Apple per gestire acquisti e abbonamenti.</p>
 
       <h2>Costi stimati</h2>
@@ -153,9 +165,9 @@
       <p>Il codice sorgente dell'App è disponibile sotto la <a
           href="https://github.com/ArtCC/openclient-llm/blob/main/LICENSE"
           style="color: var(--accent); text-decoration: none;">GNU Affero General Public License v3.0</a>. Puoi
-        ispezionare, modificare e
-        ridistribuire il codice nei termini di tale licenza. La natura open source del progetto ti consente di
-        verificare tutte le affermazioni contenute in questi termini e nell'Informativa sulla privacy.</p>
+        ispezionare, modificare e ridistribuire il codice nei termini di tale licenza. La natura open source del
+        progetto ti consente di verificare tutte le affermazioni contenute in questi termini e
+        nell’<a href="privacy-app-it.html">Informativa sulla privacy</a>.</p>
 
       <h2>Nessuna garanzia</h2>
       <p>L'App viene fornita <strong>«così com'è»</strong> senza alcuna garanzia di alcun tipo, espressa o implicita,
@@ -185,7 +197,7 @@
         <a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a>. Non pubblicare ricevute, identificativi o dati personali su GitHub.</p>
     </div>
 
-    <p class="legal-updated">Ultimo aggiornamento: 12 dicembre 2026</p>
+    <p class="legal-updated">Ultimo aggiornamento: 14 dicembre 2026</p>
   </div>
 </body>
 

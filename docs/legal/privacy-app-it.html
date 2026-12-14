@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Informativa sulla privacy — OpenClient</title>
   <meta name="description"
-    content="Informativa sulla privacy di OpenClient, client Apple nativo per Ollama, LiteLLM e qualsiasi server compatibile con OpenAI.">
+    content="Come OpenClient gestisce le chat sul dispositivo, il download dei modelli MLX, le connessioni facoltative ai server e la sincronizzazione con iCloud.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
@@ -27,25 +27,27 @@
   <div class="container legal">
     <div class="legal-content">
       <h2>Riepilogo</h2>
-      <p>OpenClient funziona principalmente sul tuo dispositivo. A seconda della configurazione, può contattare
-        il tuo server e i suoi fornitori, Apple Speech, iCloud, Votice e RevenueCat. Se RevenueCat è
-        configurato, l’app lo contatta all’avvio anche se non effettui acquisti.</p>
+      <p>Puoi chattare offline su un dispositivo compatibile o connetterti al tuo server. A seconda delle
+        funzionalità che usi, OpenClient può contattare Hugging Face, il tuo server e i suoi fornitori,
+        Apple Speech, iCloud, Votice e RevenueCat. Se RevenueCat è configurato, l’app lo contatta all’avvio
+        anche se non effettui acquisti.</p>
 
       <h2>Servizi dello sviluppatore</h2>
-      <p>OpenClient non usa un backend dello sviluppatore per conversazioni, analisi, telemetria, tracciamento o report
-        di crash. La configurazione, apertura o uso della bacheca di feedback può contattare il servizio Votice gestito
-        dallo sviluppatore, come descritto sotto.</p>
+      <p>OpenClient non usa un backend gestito dallo sviluppatore per conversazioni, analisi, telemetria,
+        monitoraggio dell’utilizzo o segnalazione di arresti anomali. Quando configuri, apri o usi la bacheca
+        di feedback, l’app può contattare il servizio Votice gestito dallo sviluppatore, come descritto di seguito.</p>
 
       <h2>Archiviazione locale e iCloud</h2>
       <p>Ad eccezione delle trasmissioni descritte di seguito, i dati gestiti dall'app vengono archiviati sul tuo
-        dispositivo o nel tuo account iCloud personale. Lo sviluppatore non accede a tali dati archiviati. Nello specifico:</p>
+        dispositivo o nel tuo account iCloud personale. Lo sviluppatore non ha accesso a tali dati archiviati.
+        Nello specifico:</p>
       <ul>
         <li><strong>Contenuti</strong> — sono archiviati localmente conversazioni; file binari separati degli allegati,
           inclusi documenti e immagini generate; profilo JSON; memoria JSON, inclusa quella creata dai modelli; modelli
           di prompt personalizzati; e metadati di eliminazione o tombstone.</li>
         <li><strong>Sincronizzazione iCloud</strong> — questi contenuti si sincronizzano solo se iCloud è disponibile e
-          l'impostazione iCloud dell'app è attiva. Disattivarla ferma le future sincronizzazioni dell'app, ma non rimuove
-          automaticamente i file già presenti in iCloud.</li>
+          l’impostazione di sincronizzazione con iCloud dell’app è attiva. Disattivarla interrompe le future
+          sincronizzazioni dell’app, ma non rimuove automaticamente i file già presenti in iCloud.</li>
         <li><strong>Impostazioni</strong> — restano sul dispositivo.</li>
         <li><strong>Chiavi API e URL del server</strong> — archiviate esclusivamente nel Portachiavi del dispositivo
           tramite il framework Security di iOS/macOS. Non vengono mai trasmesse allo sviluppatore.</li>
@@ -58,17 +60,36 @@
           dispositivo e sono condivisi solo tra l'app principale e le sue estensioni.</li>
       </ul>
 
+      <h2>Chat sul dispositivo e download dei modelli</h2>
+      <p>Quando selezioni Apple Intelligence o un modello MLX installato, OpenClient genera le risposte testuali
+        e i riepiloghi delle conversazioni sul tuo dispositivo. Anche a queste chat si applicano le tue impostazioni
+        di sincronizzazione con iCloud. I file dei modelli scaricati restano sul dispositivo e non vengono
+        sincronizzati tramite iCloud. Se rimuovi un modello, le tue chat vengono conservate.</p>
+      <p>Quando controlli le dimensioni del download e la licenza di un modello MLX, OpenClient richiede a
+        Hugging Face i dettagli della versione del modello. Se confermi, l’app scarica e verifica i file del
+        modello prima di installarlo. Hugging Face e i suoi fornitori di servizi di download possono vedere il
+        tuo indirizzo IP e i file richiesti. Queste richieste non includono le tue conversazioni né le credenziali
+        di accesso al server. Consulta l’<a href="https://huggingface.co/privacy">informativa sulla privacy di
+        Hugging Face</a>.</p>
+      <p>Nelle chat sul dispositivo, gli strumenti del server sono disattivati per impostazione predefinita.
+        Se li attivi per una chat, uno strumento può inviare al tuo server dettagli della conversazione, query
+        di ricerca, prompt o immagini selezionate. Il modello continua a generare la risposta sul tuo dispositivo.
+        Se passi a un modello sul server, OpenClient ti chiede conferma perché le richieste successive possono
+        includere messaggi e allegati precedenti.</p>
+
       <h2>Comunicazione con il server</h2>
-      <p>L'app invia richieste all'URL fornito: un'istanza Ollama, un proxy LiteLLM o un altro backend compatibile con
-        OpenAI. In base alla configurazione, il server può inoltrare contenuti a provider di modelli o ricerca a monte,
-        che possono registrarli, conservarli o elaborarli secondo le proprie informative.</p>
+      <p>Quando usi le funzionalità del server, l’app invia richieste all’URL del server che hai indicato:
+        un’istanza Ollama, un proxy LiteLLM o un altro backend compatibile con OpenAI. In base alla configurazione,
+        il server può inoltrare contenuti a provider di modelli o di ricerca a monte, che possono registrarli,
+        conservarli o elaborarli secondo le proprie informative. Le richieste possono includere:</p>
       <ul>
-        <li>Messaggi e contesto; per le chat non private, il contesto effettivo può includere profilo e memoria</li>
-        <li>Immagini e documenti allegati ai messaggi (Vision)</li>
+        <li>Messaggi della chat e contesto della conversazione. Per le chat non private, il contesto effettivo
+          può includere dati del profilo e della memoria.</li>
+        <li>Immagini e documenti che alleghi ai messaggi (Vision)</li>
         <li>Dati audio per la trascrizione vocale: a seconda dell'impostazione di trascrizione selezionata, l'audio
           viene inviato al server configurato tramite <code>/v1/audio/transcriptions</code> oppure elaborato con il
-          framework Speech di Apple. Apple Speech può elaborarlo secondo comportamento e impostazioni Apple, senza
-          garanzia che l'elaborazione avvenga sul dispositivo.</li>
+          framework Speech di Apple. Apple Speech può elaborare l’audio in base al funzionamento e alle impostazioni
+          della piattaforma Apple, senza garanzia che l’elaborazione avvenga sul dispositivo.</li>
         <li>Testo per la sintesi vocale (Text-to-Speech tramite <code>/v1/audio/speech</code>)</li>
         <li>Prompt per la generazione di immagini; le immagini generate arrivano in risposte chat completion compatibili</li>
         <li>Query di ricerca web, che il tuo server LiteLLM invia al provider di ricerca che hai configurato lato server
@@ -79,7 +100,7 @@
 
       <h2>Contenuto condiviso e importato</h2>
       <p>Il contenuto ricevuto tramite l'estensione Condivisione, lo schema URL personalizzato
-        (<code>openclient://</code>), il trascinamento o i Comandi rapidi Apple viene elaborato interamente sul tuo
+        (<code>openclient://</code>), il trascinamento o i Comandi rapidi Apple viene elaborato sul tuo
         dispositivo e può essere inviato al server configurato e ai suoi provider a monte quando lo usi in una
         richiesta. Lo sviluppatore non lo riceve altrimenti.</p>
 
@@ -88,19 +109,20 @@
         cronologia e le statistiche degli acquisti in RevenueCat. OpenClient non analizza le conversazioni a
         fini statistici e non ti traccia per scopi pubblicitari. SwiftLint viene usato solo durante la
         compilazione.</p>
-      <p>VoticeSDK fornisce la bacheca facoltativa di feedback. Puoi inviare feedback anonimo senza account o nome
-        obbligatorio. Configurare, aprire o usare la bacheca può inviare un identificatore casuale persistente del
-        dispositivo e dati tecnici come piattaforma, lingua e versione/build, per gestire suggerimenti, commenti e voti
-        ed evitare duplicati. L'identificatore non contiene direttamente nome, email, credenziali API o conversazioni.
-        Testo, immagini e nickname facoltativi sono inviati solo se li fornisci. Feedback e commenti possono essere
-        visibili ad altri utenti.</p>
+      <p>VoticeSDK fornisce la bacheca facoltativa di feedback nelle Impostazioni. Puoi inviare feedback in modo
+        anonimo, senza un account e senza dover indicare il tuo nome. Quando configuri, apri o usi la bacheca,
+        l’app può inviare un identificativo casuale persistente del dispositivo e dati tecnici come piattaforma,
+        lingua, versione e numero di build dell’app per gestire suggerimenti, commenti e voti ed evitare duplicati.
+        L’identificativo casuale non contiene direttamente il tuo nome, la tua email, le credenziali API o il
+        contenuto delle tue conversazioni. Testo, immagini e nickname facoltativi vengono inviati solo se scegli
+        di fornirli. Feedback e commenti possono essere visibili ad altri utenti.</p>
 
       <h2>Acquisti e abbonamenti con RevenueCat</h2>
       <p>Apple elabora i pagamenti sull’App Store. Né OpenClient né RevenueCat ricevono i dati della tua carta.
         RevenueCat, Inc. tratta per conto dello sviluppatore un identificativo pseudonimo generato dal suo SDK e
-        dati tecnici come indirizzo IP, piattaforma, versione e impostazioni locali. In caso di acquisto,
-        ripristino o sincronizzazione di acquisti precedenti dopo un aggiornamento, può anche trattare ricevute,
-        identificativi di transazioni e prodotti, prezzi, valuta, date e stato dell’abbonamento.</p>
+        dati tecnici come indirizzo IP, piattaforma, versione e impostazioni della lingua e dell’area geografica.
+        In caso di acquisto, ripristino o sincronizzazione di acquisti precedenti dopo un aggiornamento, può
+        anche trattare ricevute, identificativi di transazioni e prodotti, prezzi, valuta, date e stato dell’abbonamento.</p>
       <p>OpenClient disattiva la raccolta automatica degli identificativi del dispositivo in RevenueCat. Non
         comunica a RevenueCat nome, email, conversazioni, allegati, profilo, memoria, chiavi API o
         configurazione del server.</p>
@@ -110,9 +132,10 @@
         analizzare i contributi. I documenti obbligatori vengono conservati per adempiere agli obblighi di
         legge.</p>
       <p>I dati vengono conservati per il tempo necessario a gestire e ripristinare gli acquisti, risolvere
-        controversie e rispettare i termini di legge. Eliminare l’app non cancella questi dati. RevenueCat
-        tratta dati negli Stati Uniti. Il suo <a href="https://www.revenuecat.com/dpa/">accordo sul trattamento dei dati</a> prevede, ove necessario,
-        le clausole contrattuali tipo dell’UE. Consulta anche la sua <a href="https://www.revenuecat.com/privacy/">informativa sulla privacy</a>.</p>
+        controversie e rispettare i periodi di conservazione previsti dalla legge. Eliminare l’app non cancella
+        questi dati. RevenueCat tratta dati negli Stati Uniti. Il suo <a href="https://www.revenuecat.com/dpa/">accordo
+        sul trattamento dei dati</a> prevede, ove necessario, le clausole contrattuali tipo dell’UE. Consulta
+        anche la sua <a href="https://www.revenuecat.com/privacy/">informativa sulla privacy</a>.</p>
 
       <h2>Open source e verificabile</h2>
       <p>OpenClient è completamente open source con GNU Affero General Public License v3.0. Puoi ispezionare,
@@ -136,7 +159,7 @@
         <a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a>. Non pubblicare ricevute, identificativi o dati personali su GitHub.</p>
     </div>
 
-    <p class="legal-updated">Ultimo aggiornamento: 12 dicembre 2026</p>
+    <p class="legal-updated">Ultimo aggiornamento: 14 dicembre 2026</p>
   </div>
 </body>
 

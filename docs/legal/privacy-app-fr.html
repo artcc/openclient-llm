@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Politique de confidentialité — OpenClient</title>
   <meta name="description"
-    content="Politique de confidentialité d'OpenClient, client Apple natif pour Ollama, LiteLLM et tout serveur compatible OpenAI.">
+    content="Comment OpenClient gère les conversations sur l’appareil, le téléchargement de modèles MLX, les connexions facultatives à un serveur et la synchronisation iCloud.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
@@ -27,26 +27,28 @@
   <div class="container legal">
     <div class="legal-content">
       <h2>Résumé</h2>
-      <p>OpenClient fonctionne principalement sur votre appareil. Selon la configuration, l’application peut
-        contacter votre serveur et ses fournisseurs, Apple Speech, iCloud, Votice et RevenueCat. Lorsque
-        RevenueCat est configuré, l’application le contacte au démarrage, même si vous n’effectuez aucun
-        achat.</p>
+      <p>Vous pouvez discuter hors ligne sur un appareil compatible ou vous connecter à votre propre serveur.
+        Selon les fonctionnalités que vous utilisez, OpenClient peut contacter Hugging Face, votre serveur et
+        ses fournisseurs, Apple Speech, iCloud, Votice et RevenueCat. Lorsque RevenueCat est configuré,
+        l’application le contacte au démarrage, même si vous n’effectuez aucun achat.</p>
 
       <h2>Services du développeur</h2>
-      <p>OpenClient n'utilise pas de backend du développeur pour les conversations, analyses, télémétrie, suivi
-        d'utilisation ou rapports de crash. Configurer, ouvrir ou utiliser le tableau de retours peut contacter le
-        service Votice exploité par le développeur, comme indiqué ci-dessous.</p>
+      <p>OpenClient n’utilise aucun backend exploité par le développeur pour les conversations, les analyses,
+        la télémétrie, le suivi de l’utilisation ou les rapports de plantage. Lorsque vous configurez, ouvrez ou
+        utilisez le tableau de retours, l’application peut contacter le service Votice exploité par le développeur,
+        comme indiqué ci-dessous.</p>
 
       <h2>Stockage local et iCloud</h2>
       <p>À l'exception des transmissions décrites ci-dessous, les données gérées par l'application sont stockées sur
-        votre appareil ou dans votre compte iCloud personnel. Le développeur n'accède pas à ces données stockées. En particulier :</p>
+        votre appareil ou dans votre compte iCloud personnel. Le développeur n’a pas accès à ces données stockées.
+        En particulier :</p>
       <ul>
         <li><strong>Contenu</strong> — sont stockés localement : conversations ; fichiers binaires séparés des pièces
           jointes, dont des documents et des images générées ; profil JSON ; mémoire JSON, dont celle créée par les modèles ;
-          modèles d'invites personnalisés ; et métadonnées de suppression.</li>
+          modèles d'invites personnalisés ; et métadonnées de suppression ou marqueurs de suppression.</li>
         <li><strong>Synchronisation iCloud</strong> — ce contenu n'est synchronisé que si iCloud est disponible et si le
-          réglage iCloud de l'application est activé. Le désactiver arrête les futures synchronisations de l'application,
-          sans supprimer automatiquement les fichiers déjà présents dans iCloud.</li>
+          réglage de synchronisation iCloud de l’application est activé. Le désactiver arrête les futures
+          synchronisations de l’application sans supprimer automatiquement les fichiers déjà présents dans iCloud.</li>
         <li><strong>Réglages</strong> — restent sur l'appareil.</li>
         <li><strong>Clés API et URL du serveur</strong> — stockées exclusivement dans le Trousseau de l'appareil via le
           framework Security d'iOS/macOS. Jamais transmises au développeur.</li>
@@ -59,17 +61,37 @@
           sur l'appareil et ne sont partagées qu'entre l'application principale et ses extensions.</li>
       </ul>
 
+      <h2>Conversations sur l’appareil et téléchargement de modèles</h2>
+      <p>Lorsque vous sélectionnez Apple Intelligence ou un modèle MLX installé, OpenClient génère les réponses
+        textuelles et les résumés des conversations sur votre appareil. Vos réglages de synchronisation iCloud
+        continuent de s’appliquer à ces conversations. Les fichiers des modèles téléchargés restent sur
+        l’appareil et ne sont pas synchronisés via iCloud. Supprimer un modèle ne supprime pas vos conversations.</p>
+      <p>Lorsque vous consultez la taille du téléchargement et la licence d’un modèle MLX, OpenClient demande à
+        Hugging Face des informations sur la version du modèle. Si vous confirmez, l’application télécharge et
+        vérifie les fichiers du modèle avant de l’installer. Hugging Face et ses prestataires de téléchargement
+        peuvent voir votre adresse IP et les fichiers demandés. Ces requêtes ne contiennent ni vos conversations
+        ni vos identifiants de connexion au serveur. Consultez la
+        <a href="https://huggingface.co/privacy">politique de confidentialité de Hugging Face</a>.</p>
+      <p>Les outils du serveur sont désactivés par défaut pour les conversations sur l’appareil. Si vous les
+        activez pour une conversation, un outil peut envoyer à votre serveur des éléments de la conversation,
+        des requêtes de recherche, des invites ou des images sélectionnées. Le modèle continue de générer sa
+        réponse sur votre appareil. Si vous passez à un modèle hébergé sur un serveur, OpenClient vous demande
+        confirmation, car les requêtes ultérieures peuvent inclure des messages et des pièces jointes antérieurs.</p>
+
       <h2>Communication avec le serveur</h2>
-      <p>L'application envoie les requêtes à l'URL fournie : instance Ollama, proxy LiteLLM ou autre backend compatible
-        OpenAI. Selon sa configuration, ce serveur peut transmettre le contenu à des fournisseurs de modèles ou de
-        recherche en amont, qui peuvent le journaliser, le conserver ou le traiter selon leurs propres politiques.</p>
+      <p>Lorsque vous utilisez les fonctionnalités du serveur, l’application envoie des requêtes à l’URL du
+        serveur que vous indiquez : une instance Ollama, un proxy LiteLLM ou un autre backend compatible OpenAI.
+        Selon sa configuration, ce serveur peut transmettre le contenu à des fournisseurs de modèles ou de
+        recherche en amont, qui peuvent le journaliser, le conserver ou le traiter selon leurs propres politiques.
+        Les requêtes peuvent inclure :</p>
       <ul>
-        <li>Messages et contexte ; pour les chats non privés, le contexte effectif peut inclure profil et mémoire</li>
-        <li>Images et documents joints aux messages (Vision)</li>
+        <li>Messages et contexte de la conversation. Pour les conversations non privées, le contexte effectif
+          peut inclure des données du profil et de la mémoire.</li>
+        <li>Images et documents que vous joignez aux messages (Vision)</li>
         <li>Données audio pour la transcription vocale : selon le réglage de transcription sélectionné, l'audio est
           envoyé à votre serveur configuré via <code>/v1/audio/transcriptions</code> ou traité avec le framework Speech
-          d'Apple. Apple Speech peut traiter l'audio selon le comportement et les réglages d'Apple, sans garantie d'un
-          traitement sur l'appareil.</li>
+          d’Apple. Apple Speech peut traiter l’audio selon le fonctionnement et les réglages de la plateforme
+          Apple, sans garantie de traitement sur l’appareil.</li>
         <li>Texte pour la synthèse vocale (Text-to-Speech via <code>/v1/audio/speech</code>)</li>
         <li>Invites pour la génération d'images ; les images générées arrivent dans des réponses de chat completions compatibles</li>
         <li>Requêtes de recherche web, que votre serveur LiteLLM transmet au fournisseur de recherche que vous avez
@@ -81,9 +103,9 @@
 
       <h2>Contenu partagé et importé</h2>
       <p>Le contenu reçu via l'extension de partage, le schéma d'URL personnalisé (<code>openclient://</code>), le
-        glisser-déposer ou les Raccourcis Apple est traité entièrement sur votre appareil et envoyé uniquement à votre
-        serveur configuré et à ses fournisseurs en amont lorsque vous l'utilisez dans une requête. Le développeur ne le
-        reçoit pas autrement.</p>
+        glisser-déposer ou les Raccourcis Apple est traité sur votre appareil et peut être envoyé au serveur que
+        vous avez configuré et à ses fournisseurs en amont lorsque vous l’utilisez dans une requête. Le développeur
+        ne le reçoit pas autrement.</p>
 
       <h2>Dépendances tierces et analyses</h2>
       <p>OpenClient intègre VoticeSDK, ConfettiSwiftUI et RevenueCat. Le développeur peut consulter l’historique
@@ -91,11 +113,13 @@
         statistiques et ne vous suit pas à des fins publicitaires. SwiftLint sert uniquement lors de la
         compilation.</p>
       <p>VoticeSDK fournit le tableau de retours facultatif dans Réglages. Un retour peut être envoyé anonymement, sans
-        compte ni nom obligatoire. Configurer, ouvrir ou utiliser le tableau peut envoyer un identifiant d'appareil
-        aléatoire persistant et des données techniques comme la plateforme, la langue et la version/build, afin de gérer
-        suggestions, commentaires et votes et d'éviter les doublons. L'identifiant ne contient pas directement votre
-        nom, e-mail, identifiants API ou conversations. Texte, images et pseudonyme facultatifs ne sont envoyés que si
-        vous les fournissez. Les retours et commentaires peuvent être visibles par d'autres utilisateurs.</p>
+        compte ni nom obligatoire. Lorsque vous configurez, ouvrez ou utilisez le tableau, l’application peut
+        envoyer un identifiant d’appareil aléatoire persistant et des données techniques comme la plateforme,
+        la langue, la version et le numéro de build de l’application afin de gérer les suggestions, les commentaires
+        et les votes et d’éviter les doublons. L’identifiant aléatoire ne contient directement ni votre nom,
+        ni votre adresse électronique, ni vos identifiants d’API, ni le contenu de vos conversations. Le texte,
+        les images et le pseudonyme facultatifs ne sont envoyés que si vous choisissez de les fournir. Les retours
+        et les commentaires peuvent être visibles par d’autres utilisateurs.</p>
 
       <h2>Achats et abonnements avec RevenueCat</h2>
       <p>Apple traite les paiements sur l’App Store. Ni OpenClient ni RevenueCat ne reçoivent les données de
@@ -113,9 +137,10 @@
         analyser les contributions. Les documents exigés par la loi sont conservés au titre des obligations
         légales.</p>
       <p>Les données sont conservées le temps nécessaire pour gérer et restaurer les achats, régler les litiges
-        et respecter les délais légaux. Supprimer l’application n’efface pas ces données. RevenueCat traite des
-        données aux États-Unis. Son <a href="https://www.revenuecat.com/dpa/">accord de traitement</a> prévoit les clauses contractuelles types de
-        l’UE lorsque celles-ci sont requises. Consultez aussi sa <a href="https://www.revenuecat.com/privacy/">politique de confidentialité</a>.</p>
+        et respecter les délais légaux de conservation. Supprimer l’application n’efface pas ces données.
+        RevenueCat traite des données aux États-Unis. Son <a href="https://www.revenuecat.com/dpa/">accord de
+        traitement des données</a> prévoit les clauses contractuelles types de l’UE lorsque celles-ci sont requises.
+        Consultez aussi sa <a href="https://www.revenuecat.com/privacy/">politique de confidentialité</a>.</p>
 
       <h2>Open source et vérifiable</h2>
       <p>OpenClient est entièrement open source sous la GNU Affero General Public License v3.0. Vous pouvez inspecter,
@@ -140,7 +165,7 @@
         utilisez <a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a>. N’y publiez ni reçus, ni identifiants, ni données personnelles.</p>
     </div>
 
-    <p class="legal-updated">Dernière mise à jour : 12 décembre 2026</p>
+    <p class="legal-updated">Dernière mise à jour : 14 décembre 2026</p>
   </div>
 </body>
 

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Términos de servicio — OpenClient</title>
   <meta name="description"
-    content="Términos de servicio de OpenClient, cliente nativo de Apple para Ollama, LiteLLM y cualquier servidor compatible con OpenAI.">
+    content="Términos de servicio de OpenClient, incluidos el chat en el dispositivo, los modelos MLX descargables y las funciones opcionales del servidor.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
@@ -35,18 +35,18 @@
         puedes usar la Aplicación con el permiso de tu padre, madre o tutor legal.</p>
 
       <h2>Qué hace la aplicación</h2>
-      <p>OpenClient es un cliente nativo de Apple para iOS, iPadOS y macOS que se conecta a cualquier servidor
-        compatible con OpenAI que tú proporciones — como
+      <p>OpenClient es una aplicación nativa de chat con IA para iOS, iPadOS y macOS. En dispositivos compatibles,
+        puedes chatear sin conexión con Apple Intelligence o con un modelo MLX instalado sin necesidad de configurar
+        un servidor. También puedes conectarte a
         <a href="https://ollama.com" style="color: var(--accent); text-decoration: none;">Ollama</a>,
-        <a href="https://docs.litellm.ai/" style="color: var(--accent); text-decoration: none;">LiteLLM</a> u otro
-        backend autoalojado o de terceros que implemente la API de OpenAI. La Aplicación permite conversaciones de
-        texto, análisis de imágenes y documentos (Vision), transcripción de voz (Speech-to-Text), reproducción de texto
-        a voz, generación de imágenes, búsqueda web y un bucle de llamadas a herramientas agéntico. Las operaciones de
-        IA respaldadas por servidor se envían al servidor que configures. Según el ajuste seleccionado, la transcripción
-        de voz puede usar en su lugar el framework Speech de Apple; el tratamiento seguirá entonces el comportamiento y
-        los ajustes de la plataforma de Apple. La Aplicación no aloja, opera ni controla ningún servidor LLM, modelo de
-        IA ni proveedor de búsqueda.
-      </p>
+        <a href="https://docs.litellm.ai/" style="color: var(--accent); text-decoration: none;">LiteLLM</a>,
+        <a href="https://lmstudio.ai/" style="color: var(--accent); text-decoration: none;">LM Studio</a>
+        u otro servidor compatible con OpenAI.</p>
+      <p>Según el modelo y los servicios que configures, la Aplicación también permite analizar imágenes y documentos,
+        transcribir voz, leer texto en voz alta, generar imágenes, buscar en la web y usar herramientas.
+        Las operaciones que requieren un servidor se envían al que hayas configurado. Para transcribir
+        voz, puede usar en su lugar el framework Speech de Apple, de acuerdo con el funcionamiento y los ajustes
+        de la plataforma de Apple. El desarrollador no gestiona tu servidor de IA ni tu proveedor de búsqueda.</p>
       <p>Las capacidades adicionales incluyen:</p>
       <ul>
         <li><strong>Sincronización de conversaciones:</strong> Las conversaciones se almacenan localmente en tu
@@ -54,8 +54,8 @@
         </li>
         <li><strong>Memoria:</strong> Los elementos de memoria persistentes se almacenan localmente en un archivo JSON
           y, cuando la sincronización con iCloud está activada, pueden sincronizarse como archivo mediante iCloud Drive.
-          Los modelos también pueden crearlos de forma autónoma. Los datos antiguos de UserDefaults y del almacén de
-          clave-valor de iCloud pueden migrarse al almacenamiento basado en archivos.</li>
+          Los modelos también pueden crearlos de forma autónoma durante una conversación. Los datos antiguos de
+          UserDefaults y del almacén de clave-valor de iCloud pueden migrarse al almacenamiento basado en archivos.</li>
         <li><strong>Búsqueda web:</strong> Cuando está activada, la Aplicación envía consultas de búsqueda a través de
           tu servidor LiteLLM al proveedor de búsqueda configurado en ese servidor (p. ej., Brave, Tavily, DuckDuckGo).
           La Aplicación nunca contacta directamente con los proveedores de búsqueda.</li>
@@ -68,6 +68,16 @@
         <li><strong>Spotlight:</strong> Los títulos de conversaciones y fragmentos de mensajes se indexan localmente en
           Spotlight para búsqueda rápida. Estos datos no abandonan tu dispositivo.</li>
       </ul>
+
+      <h2>Modelos en el dispositivo</h2>
+      <p>Apple gestiona la disponibilidad de Apple Intelligence. Puedes descargar modelos MLX compatibles desde
+        Hugging Face a través de la Aplicación. La compatibilidad depende de tu dispositivo, de la memoria disponible
+        y del espacio de almacenamiento libre. Consulta el tamaño de la descarga y la licencia antes de instalar un
+        modelo. Cada modelo tiene su propia licencia, independiente de la licencia de código abierto de la Aplicación.</p>
+      <p>Las herramientas del servidor están desactivadas por defecto para los modelos del dispositivo. Si las
+        activas para un chat, los modelos compatibles pueden enviar solicitudes de herramientas al servidor que
+        hayas configurado. Estas solicitudes requieren conexión y pueden generar cargos de terceros. Para más
+        información, consulta la <a href="privacy-app-es.html">Política de privacidad</a>.</p>
 
       <h2>Resultados de la IA</h2>
       <p>Los resultados de la IA pueden ser inexactos, inventados, incompletos, ofensivos o inseguros. Verifica de forma
@@ -82,8 +92,8 @@
         del uso de la API (tokens consumidos, imágenes generadas, audio transcrito, etc.). Estos costes son
         completamente independientes de la Aplicación y el desarrollador de OpenClient no tiene visibilidad, control ni
         responsabilidad sobre ellos.</p>
-      <p>Los modelos locales y autoalojados (p. ej., Ollama ejecutándose en tu propio hardware) generalmente no implican
-        costes por solicitud, pero eres responsable de la infraestructura que operas.</p>
+      <p>Generar texto en tu dispositivo no conlleva costes de API. Si alojas tu propio servidor
+        (por ejemplo, con Ollama en tu equipo), eres responsable de la infraestructura que utilizas.</p>
 
       <h2>Aportaciones voluntarias y suscripciones</h2>
       <p>Solo puedes realizar y restaurar compras en las versiones descargadas del App Store.</p>
@@ -159,7 +169,8 @@
           style="color: var(--accent); text-decoration: none;">GNU Affero General Public License v3.0</a>. Puedes
         inspeccionar, modificar y
         redistribuir el código bajo los términos de esa licencia. La naturaleza de código abierto del proyecto te
-        permite verificar todas las afirmaciones realizadas en estos términos y en la Política de privacidad.</p>
+        permite verificar todas las afirmaciones realizadas en estos términos y en la
+        <a href="privacy-app-es.html">Política de privacidad</a>.</p>
 
       <h2>Sin garantía</h2>
       <p>La Aplicación se proporciona <strong>«tal cual»</strong> sin garantía de ningún tipo, expresa o implícita,
@@ -189,7 +200,7 @@
         usar <a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a>. No publiques allí recibos, identificadores ni datos personales.</p>
     </div>
 
-    <p class="legal-updated">Última actualización: 12 de diciembre de 2026</p>
+    <p class="legal-updated">Última actualización: 14 de diciembre de 2026</p>
   </div>
 </body>
 

@@ -22,6 +22,7 @@ final class ChatViewModel {
         case stopStreamingTapped
         case suggestionTapped(String)
         case modelSelected(LLMModel)
+        case serverToolsChanged(DeviceToolConsent?)
         case systemPromptChanged(String)
         case attachmentAdded(data: Data, fileName: String, type: ChatMessage.AttachmentType)
         case attachmentRemoved(UUID)
@@ -65,7 +66,10 @@ final class ChatViewModel {
     @ObservationIgnored var pendingDrafts: [UUID: PendingDraft] = [:]
     @ObservationIgnored var draftSaveTask: Task<Void, Never>?
 
-    private let fetchModelsUseCase: FetchModelsUseCaseProtocol
+    let fetchModelsUseCase: FetchModelsUseCaseProtocol
+    let deviceModels: any DeviceChatModels
+    @ObservationIgnored var deviceObservationTask: Task<Void, Never>?
+    @ObservationIgnored var deviceResetObserver: NSObjectProtocol?
     let prepareImageAttachmentUseCase: PrepareImageAttachmentUseCaseProtocol
     let attachmentRepository: AttachmentRepositoryProtocol
     let streamMessageUseCase: StreamMessageUseCaseProtocol?
@@ -105,7 +109,8 @@ final class ChatViewModel {
     var queuedPersistenceConversation: Conversation?
     var persistenceGeneration = 0
     var persistenceResetGeneration = 0
-    private var loadTask: Task<Void, Never>?
+    var loadTask: Task<Void, Never>?
+    @ObservationIgnored var deviceTurn: DeviceTurn?
     var activeAssistantMessageId: UUID?
     var activeModelConfiguration: ChatModelConfiguration?
     var modelConfigurationObservationTask: Task<Void, Never>?
@@ -122,7 +127,7 @@ final class ChatViewModel {
     var builtInToolSettingsObservationTask: Task<Void, Never>?
     var mcpDiscoveryTask: Task<Void, Never>?
     var mcpDiscoveryGeneration = 0
-    var observedMCPAuthorizationScope: String
+    var observedMCPAuthorizationScope: String?
     var pendingConversation: Conversation?
     @ObservationIgnored var initialFolderID: UUID?
     var isPreparingAppHandoff = false
@@ -139,6 +144,7 @@ final class ChatViewModel {
         draftStore: ChatDraftStore = .shared,
         state: State = .loading,
         fetchModelsUseCase: FetchModelsUseCaseProtocol = FetchModelsUseCase(),
+        deviceModels: any DeviceChatModels = DeviceModelManager.shared,
         prepareImageAttachmentUseCase: PrepareImageAttachmentUseCaseProtocol = PrepareImageAttachmentUseCase(),
         attachmentRepository: AttachmentRepositoryProtocol = AttachmentRepository(),
         streamMessageUseCase: StreamMessageUseCaseProtocol? = nil,
@@ -174,12 +180,13 @@ final class ChatViewModel {
         self.pendingConversation = conversation
         self.initialFolderID = isPrivateChat ? nil : initialFolderID
         self.persistenceBase = conversation
-        if case .loaded(let loadedState) = state, let existing = loadedState.conversation {
+        if case .loaded(let loaded) = state, let existing = loaded.conversation {
             self.persistenceBase = existing
         }
         self.isPrivateChat = isPrivateChat
         self.draftStore = draftStore
         self.fetchModelsUseCase = fetchModelsUseCase
+        self.deviceModels = deviceModels
         self.prepareImageAttachmentUseCase = prepareImageAttachmentUseCase
         self.attachmentRepository = attachmentRepository
         self.streamMessageUseCase = streamMessageUseCase
@@ -198,7 +205,6 @@ final class ChatViewModel {
         self.setWebSearchEnabledUseCase = setWebSearchEnabledUseCase
         self.fetchMCPToolsUseCase = fetchMCPToolsUseCase
         self.settingsManager = settingsManager
-        self.observedMCPAuthorizationScope = settingsManager.getMCPAuthorizationScope()
         self.mcpAuthorizationCoordinator = mcpAuthorizationCoordinator
             ?? MCPToolAuthorizationCoordinator(settingsManager: settingsManager)
         self.resolveAudioModelIdsUseCase = resolveAudioModelIdsUseCase
@@ -216,10 +222,15 @@ final class ChatViewModel {
         self.streamingBackgroundUseCase = streamingBackgroundUseCase
         self.notifyStreamingCompletedUseCase = notifyStreamingCompletedUseCase
         self.compactConversationUseCase = compactConversationUseCase
+        startObservingChanges()
+    }
+
+    private func startObservingChanges() {
         observeAppDataReset()
         observeMCPToolSettingsChanges()
         observeBuiltInToolSettingsChanges()
         observeModelConfigurationChanges()
+        observeDeviceModels()
     }
 
     isolated deinit {
@@ -239,6 +250,11 @@ final class ChatViewModel {
         mcpSettingsObservationTask?.cancel()
         builtInToolSettingsObservationTask?.cancel()
         modelConfigurationObservationTask?.cancel()
+        deviceObservationTask?.cancel()
+        if let deviceResetObserver {
+            NotificationCenter.default.removeObserver(deviceResetObserver)
+        }
+        loadTask?.cancel()
         mcpDiscoveryTask?.cancel()
     }
 }
@@ -250,10 +266,12 @@ extension ChatViewModel {
         guard !isPreparingAppHandoff else { return }
         if case .viewDisappeared = event {
             stopSpeaking()
-            flushDraft()
             cancelRecording()
             cancelAttachmentPreparation()
             stopStreaming()
+            flushDraft()
+            setServerTools(nil)
+            cancelMCPDiscovery()
             loadTask?.cancel()
             loadTask = nil
             return
@@ -307,6 +325,8 @@ extension ChatViewModel {
             handlePhase6Event(event)
         case .webSearchToggled:
             toggleWebSearch()
+        case .serverToolsChanged(let consent):
+            setServerTools(consent)
         case .mcpButtonTapped, .mcpToolsRefreshed, .mcpToolToggled, .mcpToolsToggled,
              .mcpToolPermissionChanged, .mcpToolsPermissionChanged,
              .mcpAuthorizationDecision, .mcpAuthorizationSubmitted, .mcpAuthorizationDismissed:
@@ -346,13 +366,43 @@ private extension ChatViewModel {
         cancelRecording()
         cancelAttachmentPreparation()
         cancelActiveStreaming()
+        cancelMCPDiscovery()
         loadTask?.cancel()
         state = .loading
         loadTask = Task { await fetchAndBuildInitialState() }
     }
 
     func fetchAndBuildInitialState() async {
+        guard !Task.isCancelled else { return }
+        Task { [deviceModels] in await deviceModels.refresh() }
+        publishLocalCatalogIfReady()
+        await Task.yield()
+        guard !Task.isCancelled else { return }
+        await fetchAndBuildServerCatalog()
+    }
+
+}
+
+extension ChatViewModel {
+    func publishLocalCatalogIfReady() {
+        guard case .loading = state, loadTask != nil else { return }
+        let saved = pendingConversation?.modelId ?? ""
+        let preferred = saved.isEmpty ? getChatPreferencesUseCase.getSelectedModelId() ?? "" : saved
+        let local = deviceModels.readyModels
+        let awaitingSelection = saved.isEmpty && settingsManager.requiresModelSelection
+        if !local.isEmpty || LLMModel.isDeviceID(preferred) || awaitingSelection {
+            publishInitialState(models: local, localOnly: true)
+        }
+    }
+
+    func fetchAndBuildServerCatalog() async {
+        guard fetchModelsUseCase.isConfigured else {
+            if case .loading = state { publishInitialState(models: deviceModels.readyModels, localOnly: true) }
+            loadTask = nil
+            return
+        }
         let catalogScope = settingsManager.getMCPAuthorizationScope()
+        observedMCPAuthorizationScope = catalogScope
         var resolvedModels: [LLMModel] = []
         var modelError: String?
 
@@ -364,23 +414,20 @@ private extension ChatViewModel {
 
         guard !Task.isCancelled else { return }
         guard catalogScope == settingsManager.getMCPAuthorizationScope() else {
-            loadInitialData()
+            loadTask = Task { await fetchAndBuildServerCatalog() }
             return
         }
-        let pending = pendingConversation
-        pendingConversation = nil
-        var loadedState = makeLoadedState(
-            models: resolvedModels,
-            pending: pending,
-            errorMessage: modelError
-        )
-        restoreDraft(in: &loadedState)
-        state = .loaded(loadedState)
-        loadTask = nil
-        if modelError != nil {
-            scheduleErrorDismiss()
-        }
+        finishServerCatalog(resolvedModels, scope: catalogScope, error: modelError)
+    }
 
+    func finishServerCatalog(_ models: [LLMModel], scope: String, error: String?) {
+        if case .loaded(var current) = state {
+            mergeServerCatalog(models, scope: scope, error: error, into: &current)
+            state = .loaded(current)
+        } else {
+            publishInitialState(models: models + deviceModels.readyModels, error: error)
+        }
+        loadTask = nil
         refreshMCPTools()
     }
 
@@ -402,6 +449,17 @@ private extension ChatViewModel {
 
     func selectModel(_ model: LLMModel) {
         guard case .loaded(var loadedState) = state else { return }
+        let deviceChange = model.isOnDevice || loadedState.isDeviceChat
+        if deviceChange {
+            guard !loadedState.isStreaming, !loadedState.isRecording, !loadedState.isStartingRecording,
+                  !loadedState.isTranscribing, loadedState.availableModels.contains(model) else { return }
+            cancelMCPDiscovery()
+            loadedState.deviceToolConsent = nil
+            loadedState.unavailableDeviceID = nil
+            loadedState.awaitingDeviceReplacement = false
+            loadedState.isLoadingMCPTools = false
+            clearMCPTools(scope: "", in: &loadedState)
+        }
         LogManager.info("selectModel id=\(model.id)")
         loadedState.selectedModel = model
         refreshContextUsage(in: &loadedState)
@@ -412,6 +470,7 @@ private extension ChatViewModel {
             state = .loaded(loadedState)
             scheduleConversationPersistence()
         }
+        if deviceChange { refreshToolsAfterModelChange(in: loadedState) }
     }
 
     func updateSystemPrompt(_ prompt: String) {
@@ -423,14 +482,6 @@ private extension ChatViewModel {
         refreshContextUsage(in: &loadedState)
         state = .loaded(loadedState)
         scheduleConversationPersistence()
-    }
-
-    func updateModelParameters(_ parameters: ModelParameters) {
-        guard case .loaded(let loadedState) = state else { return }
-        updateModelConfiguration(ChatModelConfiguration(
-            parameters: parameters,
-            contextWindowTokens: loadedState.contextWindowTokens
-        ))
     }
 
     func observeAppDataReset() {

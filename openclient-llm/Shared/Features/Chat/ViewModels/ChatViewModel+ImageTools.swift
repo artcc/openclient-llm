@@ -214,13 +214,14 @@ extension ChatViewModel {
             // Definitions are also estimated while the initial loaded state is being constructed.
             guard let self else { return false }
             guard case .loaded(let current) = self.state else { return true }
-            guard current.modelCatalogScope == scope,
+            guard self.allowsServerTools(in: current), current.modelCatalogScope == scope,
                   (current.conversation?.id ?? current.pendingSessionId) == conversationId,
                   current.selectedModel?.id == principal.id,
                   current.selectedModel?.capabilities.contains(.functionCalling) == true,
                   let available = current.availableModels.first(where: { $0.id == model.id }) else { return false }
             return vision
                 ? available.isVisionSpecialist && current.selectedModel?.supportsNativeVision == false
+                    && settingsManager.getIsBuiltInToolEnabled(.analyzeImages)
                 : available.isImageGenerationSpecialist && current.selectedModel?.supportsNativeImageGeneration == false
         }
     }

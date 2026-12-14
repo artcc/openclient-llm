@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>利用規約 — OpenClient</title>
-  <meta name="description" content="OpenClientの利用規約。Ollama、LiteLLM、OpenAI互換サーバー対応のネイティブAppleクライアントです。">
+  <meta name="description" content="デバイス上でのチャット、ダウンロード可能なMLXモデル、任意で利用できるサーバー機能を含むOpenClientの利用規約です。">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
@@ -29,19 +29,19 @@
       <p>OpenClient（「本アプリ」）をダウンロード、インストール、または使用することで、これらの規約に同意したものとみなされます。同意しない場合は、本アプリを使用しないでください。</p>
 
       <h2>利用資格</h2>
-      <p>本規約に同意するには、適用法上の法的能力が必要です。法的能力がない場合は、親または法定後見人の許可を得た場合に限り、本アプリを使用できます。</p>
+      <p>本規約に同意するには、適用法で定められた行為能力が必要です。その能力がない場合は、親または法定後見人の許可を得た場合に限り、本アプリを使用できます。</p>
 
       <h2>アプリの機能</h2>
-      <p>OpenClientは、iOS、iPadOS、macOS向けのネイティブAppleクライアントで、お客様が提供するOpenAI互換サーバー（
+      <p>OpenClientは、iOS、iPadOS、macOS向けのネイティブAIチャットアプリです。対応デバイスでは、サーバーを設定しなくても、Apple Intelligenceまたはインストール済みのMLXモデルを使ってオフラインでチャットできます。また、
         <a href="https://ollama.com" style="color: var(--accent); text-decoration: none;">Ollama</a>、
-        <a href="https://docs.litellm.ai/" style="color: var(--accent); text-decoration: none;">LiteLLM</a>、またはOpenAI
-        APIを実装したその他のセルフホストもしくはサードパーティのバックエンド）に接続します。本アプリでは、テキスト会話、画像・ドキュメント解析（Vision）、音声文字起こし（Speech-to-Text）、テキスト読み上げ、画像生成、ウェブ検索、エージェントツール呼び出しループが利用できます。サーバーを利用するAI処理は、設定したサーバーに送信されます。選択した設定によっては、音声文字起こしにAppleのSpeechフレームワークが使用される場合があり、その処理にはAppleプラットフォームの動作と設定が適用されます。本アプリはLLMサーバー、AIモデル、検索プロバイダーをホスト、運営、制御しません。
-      </p>
+        <a href="https://docs.litellm.ai/" style="color: var(--accent); text-decoration: none;">LiteLLM</a>、
+        <a href="https://lmstudio.ai/" style="color: var(--accent); text-decoration: none;">LM Studio</a>、その他のOpenAI互換サーバーにも接続できます。</p>
+      <p>設定したモデルやサービスに応じて、本アプリでは画像やドキュメントの解析、音声の文字起こし、テキストの読み上げ、画像生成、ウェブ検索、ツールの呼び出しも利用できます。サーバーでの処理が必要なリクエストは、設定したサーバーに送信されます。音声の文字起こしには、サーバーの代わりにAppleのSpeechフレームワークが使用される場合があり、その処理はAppleのプラットフォームの動作と設定に従います。開発者は、お客様が利用するAIサーバーや検索サービスを運営していません。</p>
       <p>追加機能には以下が含まれます：</p>
       <ul>
         <li><strong>会話の同期：</strong>会話はデバイスにローカル保存され、iCloudが有効な場合はiCloud Driveを通じてAppleデバイス間で同期されます。</li>
         <li><strong>メモリ：</strong>永続的なメモリアイテムはローカルのJSONファイルに保存され、iCloud同期が有効な場合はiCloud
-          Driveを通じてファイルとして同期されることがあります。モデルが自律的に作成する場合もあります。従来のUserDefaultsおよびiCloud Key-Value Storeのデータは、ファイルベースの保存方式へ移行される場合があります。</li>
+          Driveを通じてファイルとして同期されることがあります。会話中にモデルが自律的にメモリアイテムを作成する場合もあります。従来のUserDefaultsおよびiCloud Key-Value Storeのデータは、ファイルベースの保存方式へ移行される場合があります。</li>
         <li>
           <strong>ウェブ検索：</strong>有効な場合、本アプリはLiteLLMサーバーを経由して、そのサーバーで設定された検索プロバイダー（Brave、Tavily、DuckDuckGoなど）に検索クエリを送信します。本アプリが検索プロバイダーに直接接続することはありません。
         </li>
@@ -53,15 +53,19 @@
         </li>
       </ul>
 
+      <h2>デバイス上で動作するモデル</h2>
+      <p>Apple Intelligenceの提供状況はAppleが管理しています。本アプリを通じて、対応するMLXモデルをHugging Faceからダウンロードできます。モデルを利用できるかどうかは、お使いのデバイス、利用可能なメモリ、ストレージの空き容量によって異なります。モデルをインストールする前に、ダウンロードサイズとライセンスをご確認ください。各モデルには、本アプリのオープンソースライセンスとは別に、モデル固有のライセンスが適用されます。</p>
+      <p>デバイス上で動作するモデルでは、サーバーツールはデフォルトで無効です。チャットでサーバーツールを有効にすると、対応モデルは設定済みのサーバーにツールの実行リクエストを送信できます。これらのリクエストにはネットワーク接続が必要で、サードパーティから料金を請求される場合があります。詳しくは<a href="privacy-app-ja.html">プライバシーポリシー</a>をご覧ください。</p>
+
       <h2>AIの出力</h2>
       <p>AIの出力は、不正確、捏造、不完全、不快、または危険な場合があります。重要な情報は独自に確認してください。出力は、医療、法律、金融、または安全に関する専門的な助言ではありません。</p>
 
       <h2>無料アプリ、サードパーティAPIコスト</h2>
       <p>OpenClientのダウンロードと利用は<strong>無料</strong>です。どの機能にも購入やサブスクリプションは必要ありません。</p>
       <p>
-        ただし、OpenAI、Anthropic、Groqなどの有料LLMプロバイダーに本アプリを接続すると、<strong>そのプロバイダーからAPI使用量（消費トークン数、生成画像、文字起こし音声など）に基づいて直接請求が発生する場合があります</strong>。これらのコストは本アプリとは完全に独立しており、OpenClientの開発者はそれらに対して可視性、管理、責任を持ちません。
+        ただし、OpenAI、Anthropic、Groq、その他のクラウドサービスなどの有料LLMプロバイダーに本アプリを接続すると、API使用量（消費したトークン、生成した画像、文字起こしを行った音声など）に応じて、<strong>そのプロバイダーから直接料金を請求される場合があります</strong>。これらの料金は本アプリとは完全に独立しており、OpenClientの開発者は料金を確認することも管理することもできず、料金について責任を負いません。
       </p>
-      <p>ローカルおよびセルフホストモデル（例：自分のハードウェアで動作するOllama）は通常リクエストごとのコストが発生しませんが、運営するインフラに対する責任はお客様にあります。</p>
+      <p>デバイス上でのテキスト生成にはAPI利用料はかかりません。ご自身でサーバーをホストする場合（ご自身のハードウェアでOllamaを実行する場合など）、そのインフラの運用はお客様の責任です。</p>
 
       <h2>任意の支援とサブスクリプション</h2>
       <p>購入と購入の復元は、App Storeからダウンロードしたバージョンでのみ利用できます。</p>
@@ -71,7 +75,7 @@
 
       <h2>お客様の責任</h2>
       <ul>
-        <li><strong>サーバーとインフラ：</strong>ご自身のサーバーおよび接続する上流LLMプロバイダーの設定、保守、セキュリティはお客様の責任です。</li>
+        <li><strong>サーバーとインフラ：</strong>ご自身のサーバーと、そのサーバーが接続するすべての上流LLMプロバイダーの設定、保守、セキュリティの確保はお客様の責任です。</li>
         <li>
           <strong>APIキーとコスト：</strong>本アプリまたはサーバーに設定するAPIキーはお客様の責任です。LLMプロバイダー（OpenAI、Anthropic、Groq、Ollamaなど）を通じて発生するコストは、オペレーターとして完全にお客様の責任です。OpenClientの開発者はサードパーティサービスの料金に対して関与や責任を持ちません。
         </li>
@@ -85,7 +89,7 @@
         <li>
           <strong>共有・インポートされたコンテンツ：</strong>共有拡張機能、URLスキーム、ドラッグ＆ドロップ、またはAppleショートカットを通じて本アプリに送信されるコンテンツについてはお客様が責任を負います。
         </li>
-        <li><strong>コンプライアンス：</strong>適用されるすべての法律および接続するLLMや検索プロバイダーの利用規約に従って本アプリを使用することに同意します。</li>
+        <li><strong>コンプライアンス：</strong>適用されるすべての法律および接続先のすべてのLLMプロバイダーや検索プロバイダーの利用規約に従って本アプリを使用することに同意します。</li>
       </ul>
 
       <h2>Voticeによるフィードバック</h2>
@@ -110,7 +114,7 @@
       <h2>オープンソースライセンス</h2>
       <p>本アプリのソースコードは<a href="https://github.com/ArtCC/openclient-llm/blob/main/LICENSE"
           style="color: var(--accent); text-decoration: none;">GNU Affero General Public License
-          v3.0</a>の下で利用可能です。そのライセンスの条件に従ってコードを検査、変更、再配布できます。プロジェクトのオープンソースの性質により、これらの規約とプライバシーポリシーのすべての主張を確認できます。
+          v3.0</a>の下で利用可能です。そのライセンスの条件に従ってコードを検査、変更、再配布できます。このプロジェクトはオープンソースのため、本規約と<a href="privacy-app-ja.html">プライバシーポリシー</a>のすべての記載内容を検証できます。
       </p>
 
       <h2>保証なし</h2>
@@ -125,17 +129,17 @@
 
       <h2>提携なし</h2>
       <p>
-        OpenClientは独立したオープンソースプロジェクトです。LiteLLM、OpenAI、Anthropic、Ollama、Groq、Brave、Tavily、Apple、またはアプリやドキュメントに記載されているその他の企業やサービスとは提携、承認、スポンサー関係にありません。
+        OpenClientは独立したオープンソースプロジェクトです。LiteLLM、OpenAI、Anthropic、Ollama、Groq、Brave、Tavily、Apple、その他本アプリやドキュメントに記載されているいかなる企業やサービスとも提携しておらず、それらの推奨や協賛も受けていません。
       </p>
 
       <h2>規約の変更</h2>
       <p>これらの規約は随時更新される場合があります。変更は更新された改訂日とともにこのページに掲載されます。変更後も本アプリを継続して使用することは、新しい規約への同意を意味します。</p>
 
       <h2>お問い合わせ</h2>
-      <p>個別のお問い合わせや権利の行使については、<a href="mailto:contacto@arturocarreterocalvo.com">contacto@arturocarreterocalvo.com</a>までご連絡ください。一般的なご質問には<a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a>をご利用ください。レシート、識別子、個人情報は公開しないでください。</p>
+      <p>個別のお問い合わせや権利の行使については、<a href="mailto:contacto@arturocarreterocalvo.com">contacto@arturocarreterocalvo.com</a>までご連絡ください。一般的なご質問には<a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a>をご利用ください。GitHubにはレシート、識別子、個人データを投稿しないでください。</p>
     </div>
 
-    <p class="legal-updated">最終更新日：2026年12月12日</p>
+    <p class="legal-updated">最終更新日：2026年12月14日</p>
   </div>
 </body>
 

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Privacybeleid — OpenClient</title>
   <meta name="description"
-    content="Privacybeleid van OpenClient, een native Apple-client voor Ollama, LiteLLM en elke OpenAI-compatibele server.">
+    content="Hoe OpenClient omgaat met chats op uw apparaat, downloads van MLX-modellen, optionele serververbindingen en iCloud-synchronisatie.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
@@ -27,9 +27,10 @@
   <div class="container legal">
     <div class="legal-content">
       <h2>Samenvatting</h2>
-      <p>OpenClient werkt voornamelijk op uw apparaat. Afhankelijk van de configuratie kan de app contact maken
-        met uw server en de bijbehorende aanbieders, Apple Speech, iCloud, Votice en RevenueCat. Als RevenueCat
-        is ingesteld, maakt de app bij het opstarten verbinding met deze dienst, ook als u niets koopt.</p>
+      <p>U kunt offline chatten op een compatibel apparaat of verbinding maken met uw eigen server. Afhankelijk
+        van de functies die u gebruikt, kan OpenClient contact maken met Hugging Face, uw server en de bijbehorende
+        aanbieders, Apple Speech, iCloud, Votice en RevenueCat. Als RevenueCat is ingesteld, maakt de app bij het
+        opstarten verbinding met deze dienst, ook als u nooit iets koopt.</p>
 
       <h2>Diensten van de ontwikkelaar</h2>
       <p>OpenClient gebruikt geen backend van de ontwikkelaar voor gesprekken, analyses, telemetrie, gebruiksregistratie
@@ -44,7 +45,7 @@
           afbeeldingen; profiel-JSON; geheugen-JSON, ook door modellen gemaakt geheugen; aangepaste promptsjablonen; en
           verwijderings- of tombstonemetadata worden lokaal opgeslagen.</li>
         <li><strong>iCloud-synchronisatie</strong> — deze inhoud wordt alleen gesynchroniseerd als iCloud beschikbaar is
-          en de iCloud-instelling van de app aanstaat. Uitschakelen stopt toekomstige appsynchronisatie, maar verwijdert
+          en iCloud-synchronisatie in de app aanstaat. Uitschakelen stopt toekomstige appsynchronisatie, maar verwijdert
           niet automatisch bestanden die al in iCloud staan.</li>
         <li><strong>Instellingen</strong> — blijven op het apparaat.</li>
         <li><strong>API-sleutels en server-URL</strong> — uitsluitend opgeslagen in de Sleutelhanger van het apparaat
@@ -57,13 +58,31 @@
           alleen gedeeld tussen de hoofdapp en de bijbehorende extensies.</li>
       </ul>
 
+      <h2>Chatten op uw apparaat en modellen downloaden</h2>
+      <p>Als u Apple Intelligence of een geïnstalleerd MLX-model selecteert, genereert OpenClient tekstantwoorden
+        en samenvattingen van gesprekken op uw apparaat. Uw instellingen voor iCloud-synchronisatie gelden ook voor
+        deze chats. Gedownloade modelbestanden blijven op het apparaat en worden niet via iCloud gesynchroniseerd.
+        Als u een model verwijdert, blijven uw chats bewaard.</p>
+      <p>Wanneer u de downloadgrootte en de licentie van een MLX-model bekijkt, vraagt OpenClient bij Hugging Face
+        informatie over de modelversie op. Na uw bevestiging downloadt OpenClient de modelbestanden en controleert
+        ze vóór de installatie. Hugging Face en de aanbieders die de downloads verzorgen, kunnen uw IP-adres en de
+        opgevraagde bestanden zien. Deze verzoeken bevatten geen gesprekken of inloggegevens voor uw server.
+        Zie het <a href="https://huggingface.co/privacy">privacybeleid van Hugging Face</a>.</p>
+      <p>Servertools zijn standaard uitgeschakeld voor chats op uw apparaat. Als u ze voor een chat inschakelt,
+        kan een tool gegevens uit het gesprek, zoekopdrachten, prompts of geselecteerde afbeeldingen naar uw server
+        sturen. Het model genereert het antwoord nog steeds op uw apparaat. Als u overschakelt naar een model op
+        een server, vraagt OpenClient om bevestiging omdat toekomstige verzoeken eerdere berichten en bijlagen
+        kunnen bevatten.</p>
+
       <h2>Communicatie met de server</h2>
-      <p>De app stuurt verzoeken naar de opgegeven URL: een Ollama-instantie, LiteLLM-proxy of andere
-        OpenAI-compatibele backend. Afhankelijk van de configuratie kan die server inhoud doorsturen naar achterliggende
-        model- of zoekproviders, die deze volgens hun eigen beleid kunnen loggen, bewaren of verwerken.</p>
+      <p>Als u serverfuncties gebruikt, stuurt de app verzoeken naar de server-URL die u opgeeft: een
+        Ollama-instantie, een LiteLLM-proxy of een andere OpenAI-compatibele backend. Afhankelijk van de configuratie
+        kan die server inhoud doorsturen naar achterliggende model- of zoekproviders, die deze volgens hun eigen
+        beleid kunnen loggen, bewaren of verwerken. Verzoeken kunnen het volgende bevatten:</p>
       <ul>
-        <li>Chatberichten en context; bij niet-privéchats kan de effectieve context profiel en geheugen bevatten</li>
-        <li>Afbeeldingen en documenten die aan berichten zijn toegevoegd (Vision)</li>
+        <li>Chatberichten en gesprekscontext. Bij niet-privéchats kan de gebruikte context gegevens uit uw profiel
+          en het geheugen bevatten.</li>
+        <li>Afbeeldingen en documenten die u aan berichten toevoegt (Vision)</li>
         <li>Audiogegevens voor spraakomzetting naar tekst: afhankelijk van de geselecteerde transcriptie-instelling
           wordt audio via <code>/v1/audio/transcriptions</code> naar uw geconfigureerde server gestuurd of met Apple's
           Speech-framework verwerkt. Apple Speech kan audio volgens Apples platformgedrag en instellingen verwerken;
@@ -73,14 +92,14 @@
         <li>Webzoekopdrachten, die uw LiteLLM-server doorstuurt naar de zoekprovider die u aan de serverzijde hebt
           geconfigureerd (bijv. Brave, Tavily, DuckDuckGo). De app neemt nooit rechtstreeks contact op met
           zoekproviders.</li>
-        <li>In- en uitvoer van gereedschapsoproepen wanneer de agentmodus actief is</li>
+        <li>In- en uitvoer van toolaanroepen wanneer de agentmodus actief is</li>
       </ul>
       <p>De ontwikkelaar ontvangt deze communicatie niet, tenzij deze de ingestelde server of provider beheert.</p>
 
       <h2>Gedeelde en geïmporteerde inhoud</h2>
-      <p>Inhoud die wordt ontvangen via de Deel-extensie, het aangepaste URL-schema (<code>openclient://</code>), slepen
-        en neerzetten of Apple-snelkoppelingen wordt volledig op uw apparaat verwerkt en alleen naar de geconfigureerde
-        apparaat verwerkt en kan bij een verzoek naar de ingestelde server en achterliggende providers worden gestuurd.
+      <p>De app verwerkt inhoud die ze via de Deel-extensie, het aangepaste URL-schema (<code>openclient://</code>),
+        slepen en neerzetten of de Opdrachten-app van Apple ontvangt op uw apparaat. Als u deze inhoud in een
+        verzoek gebruikt, kan die naar de door u ingestelde server en de achterliggende providers worden gestuurd.
         De ontwikkelaar ontvangt deze inhoud niet op een andere manier.</p>
 
       <h2>Afhankelijkheden van derden en analyses</h2>
@@ -88,8 +107,9 @@
         en aankoopstatistieken in RevenueCat bekijken. OpenClient analyseert uw gesprekken niet voor
         statistische doeleinden en volgt u niet voor reclame. SwiftLint wordt alleen gebruikt bij het bouwen van
         de app.</p>
-      <p>VoticeSDK biedt het optionele feedbackbord. Feedback kan anoniem worden ingediend, zonder account of verplichte
-        naam. Bij instellen, openen of gebruiken kunnen een willekeurige blijvende apparaat-ID en technische gegevens
+      <p>VoticeSDK biedt het optionele feedbackbord in Instellingen. U kunt anoniem feedback geven zonder account
+        of verplichte naamsvermelding. Bij het instellen, openen of gebruiken van het bord kunnen een willekeurig
+        gegenereerde, blijvende apparaat-ID en technische gegevens
         zoals platform, taal en appversie/build worden verzonden om suggesties, opmerkingen en stemmen te beheren en
         duplicaten te voorkomen. De ID bevat niet rechtstreeks naam, e-mail, API-inloggegevens of gesprekken. Optionele
         tekst, afbeeldingen en bijnaam worden alleen verzonden als u ze verstrekt. Feedback en opmerkingen kunnen voor
@@ -123,7 +143,7 @@
          Deze transparantie stelt u in staat de gegevensverwerking van de app te beoordelen.</p>
 
       <h2>Privacy van kinderen</h2>
-      <p>De app vraagt niet bewust om persoonlijke informatie van kinderen jonger dan 13 jaar. Dien geen gegevens van
+      <p>De app vraagt niet bewust om persoonsgegevens van kinderen jonger dan 13 jaar. Dien geen persoonsgegevens van
         een kind in via chats, bijlagen, spraak, zoekopdrachten of feedback tenzij u daartoe wettelijk bevoegd bent.</p>
 
       <h2>Wijzigingen in dit beleid</h2>
@@ -139,7 +159,7 @@
         persoonsgegevens.</p>
     </div>
 
-    <p class="legal-updated">Laatst bijgewerkt: 12 december 2026</p>
+    <p class="legal-updated">Laatst bijgewerkt: 14 december 2026</p>
   </div>
 </body>
 

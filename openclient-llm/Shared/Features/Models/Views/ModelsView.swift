@@ -6,6 +6,7 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
 import SwiftUI
 #if os(iOS)
 import UIKit
@@ -15,6 +16,7 @@ struct ModelsView: View {
     // MARK: - Properties
 
     @State private var viewModel = ModelsViewModel()
+    @State private var isPullRefreshing = false
     @State private var ttsCustomVoiceTexts: [String: String] = [:]
     @State private var ttsCustomModeActive: Set<String> = []
     @State private var modelForDetail: ModelDetailSelection?
@@ -23,9 +25,7 @@ struct ModelsView: View {
 
     var body: some View {
 #if os(iOS)
-        NavigationStack {
-            content
-        }
+        NavigationStack { content }
 #else
         content
 #endif
@@ -36,17 +36,7 @@ struct ModelsView: View {
 
 private extension ModelsView {
     var content: some View {
-        Group {
-            switch viewModel.state {
-            case .loading:
-                ProgressView()
-                    .accessibilityLabel(String(localized: "Loading models..."))
-                    .tint(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            case .loaded(let loadedState):
-                loadedView(loadedState)
-            }
-        }
+        modelsList(viewModel.state)
 #if os(iOS)
         .background {
             if UIDevice.current.userInterfaceIdiom == .pad {
@@ -58,61 +48,79 @@ private extension ModelsView {
         .navigationTitle(String(localized: "Models"))
         .toolbar {
             ToolbarItem(placement: .automatic) {
-                Button {
+                let showsProgress = viewModel.state != .loading && viewModel.isLoadingModels && !isPullRefreshing
+                ToolbarRefreshButton(isRefreshing: showsProgress) {
                     viewModel.send(.refreshTapped)
-                } label: {
-                    Image(systemName: "arrow.clockwise")
                 }
-                .accessibilityLabel(String(localized: "Refresh"))
+                .disabled(viewModel.state == .loading || isPullRefreshing)
             }
         }
         .task {
+            guard ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" else { return }
             viewModel.send(.viewAppeared)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .appDataDidReset)) { _ in
+            modelForDetail = nil
+            ttsCustomVoiceTexts.removeAll()
+            ttsCustomModeActive.removeAll()
+        }
+        .onChange(of: viewModel.deviceModels.isResetting) { _, resetting in
+            if resetting, case .device? = modelForDetail { modelForDetail = nil }
+        }
         .sheet(item: $modelForDetail) { selection in
-            ModelDetailView(model: selection.model) { capabilities in
-                viewModel.send(.modelCapabilitiesChanged(
-                    selection.model.id, capabilities, serverBaseURL: selection.serverBaseURL
-                ))
-            }
-        }
-    }
-
-    func loadedView(_ loadedState: ModelsViewModel.LoadedState) -> some View {
-        Group {
-            if let errorMessage = loadedState.errorMessage, loadedState.models.isEmpty {
-                ContentUnavailableView {
-                    Label(String(localized: "Unable to Load Models"), systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(errorMessage)
-                } actions: {
-                    Button(String(localized: "Retry")) {
-                        viewModel.send(.refreshTapped)
-                    }
+            switch selection {
+            case .device(let modelID):
+                DeviceModelDetailView(viewModel: viewModel, modelID: modelID)
+            case .server(let model, let serverBaseURL):
+                ModelDetailView(model: model) { capabilities in
+                    viewModel.send(.modelCapabilitiesChanged(model.id, capabilities, serverBaseURL: serverBaseURL))
                 }
-            } else {
-                modelsList(loadedState)
             }
         }
     }
 
-    func modelsList(_ loadedState: ModelsViewModel.LoadedState) -> some View {
+    func modelsList(_ state: ModelsViewModel.State) -> some View {
 #if os(iOS)
-        List {
-            modelSections(loadedState)
-        }
-        .refreshable {
-            await viewModel.refreshAsync()
-        }
-        .frame(maxWidth: 900)
-        .frame(maxWidth: .infinity)
+        List { sections(state) }
+            .refreshable {
+                isPullRefreshing = true
+                defer { isPullRefreshing = false }
+                await viewModel.refreshAsync()
+            }
+            .frame(maxWidth: 900)
+            .frame(maxWidth: .infinity)
 #else
-        Form {
-            modelSections(loadedState)
-        }
-        .formStyle(.grouped)
-        .frame(maxWidth: .infinity)
+        Form { sections(state) }
+            .formStyle(.grouped)
+            .frame(maxWidth: .infinity)
 #endif
+    }
+
+    @ViewBuilder
+    func sections(_ state: ModelsViewModel.State) -> some View {
+        DeviceModelsSection(
+            viewModel: viewModel,
+            showsServerProgress: state == .loading && !isPullRefreshing
+        ) { modelID in
+            modelForDetail = .device(modelID: modelID)
+        }
+        if case .loaded(let loaded) = state {
+            if let error = loaded.errorMessage {
+                Section("Server") {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                    Button("Retry") { viewModel.send(.refreshTapped) }
+                }
+            } else if !loaded.isServerConfigured {
+                Section("Server") {
+                    Text("Add a server in Settings to use server models.").foregroundStyle(.secondary)
+                }
+            } else if !loaded.isRefreshing && !loaded.models.contains(where: { !$0.isAppleNative }) {
+                Section("Server") {
+                    Text("The server returned no models.").foregroundStyle(.secondary)
+                }
+            }
+            if !loaded.models.isEmpty { modelSections(loaded) }
+        }
     }
 
     @ViewBuilder
@@ -224,9 +232,9 @@ private extension ModelsView {
             } label: {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 12) {
-                        providerLogo(model)
+                        ModelProviderLogo(model: model)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(model.id)
+                            Text(model.displayName)
                                 .font(.body.weight(.medium))
                                 .foregroundStyle(.primary)
                                 .multilineTextAlignment(.leading)
@@ -270,16 +278,17 @@ private extension ModelsView {
 
     func modelInfoButton(_ model: LLMModel, serverBaseURL: String) -> some View {
         Button {
-            modelForDetail = ModelDetailSelection(model: model, serverBaseURL: serverBaseURL)
+            modelForDetail = .server(model: model, serverBaseURL: serverBaseURL)
         } label: {
             Image(systemName: "info.circle")
                 .foregroundStyle(.secondary)
                 .font(.body)
 #if os(iOS)
-                .frame(width: 44, height: 44)
+                .frame(width: 50, height: 50)
 #else
-                .frame(width: 24, height: 24)
+                .frame(width: 30, height: 30)
 #endif
+                .contentShape(Rectangle())
         }
 #if os(iOS)
         .buttonStyle(.plain)
@@ -288,24 +297,6 @@ private extension ModelsView {
 #endif
         .padding(.leading, 4)
         .accessibilityLabel(String(localized: "Model Info"))
-    }
-
-    func providerLogo(_ model: LLMModel) -> some View {
-        Group {
-            if let imageName = model.logoImageName {
-                Image(imageName)
-                    .resizable()
-                    .scaledToFit()
-            } else {
-                Image(systemName: model.provider.genericLogoSystemName)
-                    .resizable()
-                    .scaledToFit()
-                    .padding(6)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(width: 32, height: 32)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     func capabilityTags(_ capabilities: [LLMModel.Capability]) -> some View {
@@ -352,9 +343,9 @@ private extension ModelsView {
 
         return Button(action: onSelect) {
             HStack(spacing: 12) {
-                providerLogo(model)
+                ModelProviderLogo(model: model)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(model.id)
+                    Text(model.displayName)
                         .font(.body.weight(.medium))
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.leading)
@@ -473,16 +464,14 @@ private extension ModelsView {
     }
 }
 
-#Preview {
-    ModelsView()
-}
+#Preview { ModelsView() }
 
 #Preview("Realtime") {
-    ModelsView().modelsList(.init(
+    ModelsView().modelsList(.loaded(.init(
         models: [
             LLMModel(id: "voice-a", mode: .realtime, providerName: "OpenAI"),
             LLMModel(id: "voice-b", mode: .realtime, providerName: "Azure")
         ],
         selectedRealtimeModelId: "voice-b"
-    ))
+    )))
 }

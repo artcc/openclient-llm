@@ -8,6 +8,9 @@
 
 import SwiftUI
 import TipKit
+#if os(macOS)
+import AppKit
+#endif
 
 struct ChatInputBarView: View {
     // MARK: - Properties
@@ -155,7 +158,7 @@ private extension ChatInputBarView {
     var normalBar: some View {
         ChatInputLayout(minimumEntryWidth: minimumEntryWidth) {
             HStack(spacing: 5) {
-                if state.canAttachImages {
+                if state.canAttachImages || state.canUseChatActions {
                     Group {
                         actionsToggleButton
 
@@ -163,7 +166,7 @@ private extension ChatInputBarView {
                             attachmentMenu
                                 .transition(.scale.combined(with: .opacity))
 
-                            if state.canUseChatActions {
+                            if state.canUseChatActions && state.showsServerTools {
                                 webSearchButton
                                     .transition(.scale.combined(with: .opacity))
 
@@ -188,6 +191,13 @@ private extension ChatInputBarView {
                 .lineLimit(1...5)
 #if os(iOS)
                 .submitLabel(.send)
+#elseif os(macOS)
+                .onKeyPress(keys: [.return]) { press in
+                    guard press.modifiers == .shift else { return .ignored }
+                    let newline = #selector(NSStandardKeyBindingResponding.insertNewlineIgnoringFieldEditor(_:))
+                    NSApp.sendAction(newline, to: nil, from: nil)
+                    return .handled
+                }
 #endif
                 .onSubmit(onSend)
                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -280,22 +290,24 @@ private extension ChatInputBarView {
     @ViewBuilder
     var attachmentMenu: some View {
         Menu {
+            if state.canAttachImages {
 #if os(iOS)
-            Button {
-                AppTips.chatAttachments.invalidate(reason: .actionPerformed)
-                showCameraPicker = true
-            } label: {
-                Label(String(localized: "Camera"), systemImage: "camera")
-            }
+                Button {
+                    AppTips.chatAttachments.invalidate(reason: .actionPerformed)
+                    showCameraPicker = true
+                } label: {
+                    Label(String(localized: "Camera"), systemImage: "camera")
+                }
 #endif
 #if os(macOS)
-            Button {
-                AppTips.chatAttachments.invalidate(reason: .actionPerformed)
-                showImageFilePicker = true
-            } label: {
-                Label(String(localized: "Image File..."), systemImage: "photo.badge.plus")
-            }
+                Button {
+                    AppTips.chatAttachments.invalidate(reason: .actionPerformed)
+                    showImageFilePicker = true
+                } label: {
+                    Label(String(localized: "Image File..."), systemImage: "photo.badge.plus")
+                }
 #endif
+            }
             if state.canUseChatActions {
                 Button {
                     AppTips.chatAttachments.invalidate(reason: .actionPerformed)
@@ -305,11 +317,13 @@ private extension ChatInputBarView {
                 }
             }
 
-            Button {
-                AppTips.chatAttachments.invalidate(reason: .actionPerformed)
-                showImagePicker = true
-            } label: {
-                Label(String(localized: "Photo Library"), systemImage: "photo.on.rectangle")
+            if state.canAttachImages {
+                Button {
+                    AppTips.chatAttachments.invalidate(reason: .actionPerformed)
+                    showImagePicker = true
+                } label: {
+                    Label(String(localized: "Photo Library"), systemImage: "photo.on.rectangle")
+                }
             }
         } label: {
             Image(systemName: "plus.circle.fill")
@@ -398,7 +412,7 @@ private extension ChatInputBarView {
                 .frame(minWidth: 44, minHeight: 44)
                 .accessibilityLabel(String(localized: "Preparing image"))
         } else if state.isStreaming {
-            if (hasText || hasAttachments) && hasModel {
+            if (hasText || hasAttachments) && hasModel && state.selectedModel?.isOnDevice != true {
                 sendButton
             } else {
                 stopStreamingButton

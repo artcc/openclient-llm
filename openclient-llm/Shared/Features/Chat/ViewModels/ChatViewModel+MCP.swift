@@ -13,24 +13,17 @@ extension ChatViewModel {
         models: [LLMModel],
         mcpResult: MCPDiscoveryResult? = nil,
         pending: Conversation?,
-        errorMessage: String? = nil
+        errorMessage: String? = nil,
+        localOnly: Bool = false
     ) -> LoadedState {
         let mcpTools = mcpResult?.tools ?? []
         let mcpServers = mcpResult?.servers ?? []
-        let chatModels = models.filter {
-            [.chat, .completion, .unknown, .imageGeneration].contains($0.mode)
-        }
-        let savedModelID = getChatPreferencesUseCase.getSelectedModelId()
-        let selectedModel = chatModels.first(where: { $0.id == pending?.modelId })
-            ?? chatModels.first(where: { $0.id == savedModelID })
-            ?? chatModels.first
         let audioModelIDs = resolveAudioModelIdsUseCase.execute(from: models)
         var loadedState = LoadedState(
             conversation: pending,
             messages: pending?.messages ?? [],
-            selectedModel: selectedModel,
-            availableModels: chatModels,
-            modelCatalogScope: settingsManager.getMCPAuthorizationScope(),
+            availableModels: models.filter(\.isChatChoice),
+            modelCatalogScope: localOnly ? nil : settingsManager.getMCPAuthorizationScope(),
             conversationStarters: (pending?.messages ?? []).isEmpty
                 ? getConversationStartersUseCase.execute(count: 4)
                 : [],
@@ -53,6 +46,7 @@ extension ChatViewModel {
             ),
             mcpToolPermissions: mcpToolPermissions(for: mcpTools)
         )
+        resolveInitialSelection(in: &loadedState)
         refreshContextUsage(in: &loadedState)
         return loadedState
     }
@@ -81,8 +75,23 @@ extension ChatViewModel {
         }
     }
 
+    func cancelMCPDiscovery() {
+        mcpDiscoveryTask?.cancel()
+        finishMCPDiscovery(generation: mcpDiscoveryGeneration)
+        mcpDiscoveryGeneration += 1
+    }
+
+    private func finishMCPDiscovery(generation: Int) {
+        guard generation == mcpDiscoveryGeneration else { return }
+        mcpDiscoveryTask = nil
+        guard case .loaded(var current) = state, current.isLoadingMCPTools else { return }
+        current.isLoadingMCPTools = false
+        state = .loaded(current)
+    }
+
     func refreshMCPTools(replacingCurrent: Bool = false) {
-        guard case .loaded(let loadedState) = state else { return }
+        guard case .loaded(let loadedState) = state, allowsServerTools(in: loadedState),
+              fetchModelsUseCase.isConfigured else { return }
         guard !loadedState.isLoadingMCPTools || replacingCurrent else { return }
         mcpDiscoveryTask?.cancel()
         mcpDiscoveryGeneration += 1
@@ -109,6 +118,8 @@ extension ChatViewModel {
         let fetchUseCase = fetchMCPToolsUseCase
 
         mcpDiscoveryTask = Task { [weak self] in
+            defer { self?.finishMCPDiscovery(generation: generation) }
+            guard self?.validatedMCPDiscoveryState(generation: generation, scope: discoveryScope) != nil else { return }
             let result = await fetchUseCase.execute()
             self?.receiveMCPDiscovery(
                 result,
@@ -119,23 +130,23 @@ extension ChatViewModel {
         }
     }
 
+    private func validatedMCPDiscoveryState(generation: Int, scope: String) -> LoadedState? {
+        guard !Task.isCancelled, generation == mcpDiscoveryGeneration,
+              case .loaded(let current) = state, allowsServerTools(in: current) else { return nil }
+        guard scope == settingsManager.getMCPAuthorizationScope() else {
+            refreshMCPTools(replacingCurrent: true)
+            return nil
+        }
+        return current
+    }
+
     func receiveMCPDiscovery(
         _ result: MCPDiscoveryResult,
         generation: Int,
         scope: String,
         revision: Int
     ) {
-        defer {
-            if mcpDiscoveryGeneration == generation { mcpDiscoveryTask = nil }
-        }
-        guard !Task.isCancelled, generation == mcpDiscoveryGeneration else { return }
-        guard case .loaded(var currentState) = state else { return }
-        guard scope == settingsManager.getMCPAuthorizationScope() else {
-            currentState.isLoadingMCPTools = false
-            state = .loaded(currentState)
-            refreshMCPTools(replacingCurrent: true)
-            return
-        }
+        guard var currentState = validatedMCPDiscoveryState(generation: generation, scope: scope) else { return }
         let canRetainPreviousTools = currentState.mcpDiscoveryScope == scope
         if result.errorMessage != nil && result.servers.isEmpty {
             let didPublishFailure = settingsManager.publishMCPToolDiscoveryFailure(revision: revision)
@@ -248,6 +259,7 @@ extension ChatViewModel {
         for tool in tools {
             loadedState.mcpToolPermissions[tool.id] = permission
         }
+        refreshContextUsage(in: &loadedState)
         state = .loaded(loadedState)
     }
 
@@ -299,7 +311,12 @@ extension ChatViewModel {
                 let currentScope = settingsManager.getMCPAuthorizationScope()
                 let scopeChanged = currentScope != observedMCPAuthorizationScope
                 observedMCPAuthorizationScope = currentScope
-                if scopeChanged { cancelActiveStreaming() }
+                if case .loaded(let current) = state, current.isDeviceChat {
+                    if scopeChanged { reloadServerCatalogForDeviceChat() }
+                    guard allowsServerTools(in: current) && !scopeChanged else { continue }
+                } else if scopeChanged {
+                    cancelActiveStreaming()
+                }
                 let needsRefresh = scopeChanged || mcpConfigurationNeedsRefresh()
                 if needsRefresh {
                     refreshMCPTools(replacingCurrent: true)

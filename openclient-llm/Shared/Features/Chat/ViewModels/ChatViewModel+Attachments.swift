@@ -64,7 +64,20 @@ extension ChatViewModel {
         })
     }
 
-    func prepareAttachments(_ inputs: [AttachmentInput]) {
+    func prepareSharedAttachments(
+        _ attachments: [ShareExtensionItem.Attachment],
+        loadData: (ShareExtensionItem.Attachment) -> Data?
+    ) {
+        // Take ownership of the bytes before the share inbox is cleared.
+        let inputs = attachments.compactMap { attachment -> AttachmentInput? in
+            guard let data = loadData(attachment) else { return nil }
+            let type: ChatMessage.AttachmentType = attachment.mimeType.hasPrefix("image/") ? .image : .pdf
+            return AttachmentInput { .file(data, attachment.fileName, type) }
+        }
+        prepareAttachments(inputs, fromShare: true)
+    }
+
+    func prepareAttachments(_ inputs: [AttachmentInput], fromShare: Bool = false) {
         guard !inputs.isEmpty, case .loaded(var loadedState) = state else { return }
         let contextId = loadedState.conversation?.id ?? loadedState.pendingSessionId
         let generation = attachmentPreparationGeneration
@@ -90,7 +103,7 @@ extension ChatViewModel {
                     let prepared = try await Self.prepareInput(value, using: prepareImageAttachmentUseCase)
                     try Task.checkCancellation()
                     guard self?.isCurrentAttachmentContext(contextId, generation: generation) == true else { return }
-                    self?.applyPreparedInput(prepared)
+                    self?.applyPreparedInput(prepared, fromShare: fromShare)
                 } catch {
                     guard !Task.isCancelled, !(error is CancellationError) else { return }
                     self?.reportAttachmentPreparationError(contextId: contextId, generation: generation)
@@ -129,12 +142,12 @@ private extension ChatViewModel {
         }
     }
 
-    private func applyPreparedInput(_ input: PreparedInput) {
+    private func applyPreparedInput(_ input: PreparedInput, fromShare: Bool) {
         switch input {
         case .text(let text):
             if !text.isEmpty { send(.inputChanged(text)) }
         case .file(let data, let fileName, let type, let mimeType):
-            storeAttachment(data: data, fileName: fileName, type: type, mimeType: mimeType)
+            storeAttachment(data: data, fileName: fileName, type: type, mimeType: mimeType, fromShare: fromShare)
         }
     }
 
@@ -150,7 +163,8 @@ private extension ChatViewModel {
         data: Data,
         fileName: String,
         type: ChatMessage.AttachmentType,
-        mimeType: String
+        mimeType: String,
+        fromShare: Bool = false
     ) {
         guard case .loaded(var loadedState) = state else { return }
         let attachment = ChatMessage.Attachment(
@@ -160,6 +174,11 @@ private extension ChatViewModel {
             fileRelativePath: "",
             transientData: data
         )
+        if !validateDeviceImages([attachment], in: loadedState) {
+            // A consumed share cannot be picked again. Keep it in the draft; send rechecks eligibility.
+            guard fromShare, case .loaded(let warned) = state else { return }
+            loadedState = warned
+        }
         loadedState.pendingAttachments.append(attachment)
         state = .loaded(loadedState)
     }

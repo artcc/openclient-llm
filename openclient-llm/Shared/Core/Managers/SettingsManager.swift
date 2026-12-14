@@ -15,7 +15,6 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
 
     private enum Keys {
         static let isOnboardingCompleted = "isOnboardingCompleted"
-        static let selectedModelId = "selectedModelId"
         static let isCloudSyncEnabled = "isCloudSyncEnabled"
         static let lastSuccessfulCloudSyncDate = "lastSuccessfulCloudSyncDate"
         static let acceptedCloudAccountFingerprint = "acceptedCloudAccountFingerprint"
@@ -45,7 +44,7 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         static let freshInstallVersion = "freshInstallVersion"
 
         static func ttsVoiceKey(forModelId modelId: String) -> String {
-            ttsVoicePrefix + modelId
+            ttsVoicePrefix + LLMModel.serverWireID(for: modelId)
         }
     }
 
@@ -78,12 +77,9 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         defaults.set(value, forKey: Keys.isOnboardingCompleted)
     }
 
-    func getSelectedModelId() -> String? {
-        defaults.string(forKey: Keys.selectedModelId)
-    }
-
-    func setSelectedModelId(_ value: String?) {
-        defaults.set(value, forKey: Keys.selectedModelId)
+    // Server preferences predate the catalog namespace and store literal wire IDs.
+    func serverSelection(forKey key: String) -> String? {
+        defaults.string(forKey: key).map(LLMModel.serverCatalogID)
     }
 
     func getIsCloudSyncEnabled() -> Bool {
@@ -133,11 +129,11 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     }
 
     func getSelectedTTSModelId() -> String? {
-        defaults.string(forKey: Keys.selectedTTSModelId)
+        serverSelection(forKey: Keys.selectedTTSModelId)
     }
 
     func setSelectedTTSModelId(_ value: String?) {
-        defaults.set(value, forKey: Keys.selectedTTSModelId)
+        defaults.set(value.map(LLMModel.serverWireID), forKey: Keys.selectedTTSModelId)
     }
 
     func getSelectedTTSVoice(forModelId modelId: String) -> String {
@@ -157,35 +153,39 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     }
 
     func getSelectedSTTModelId() -> String? {
-        defaults.string(forKey: Keys.selectedSTTModelId)
+        serverSelection(forKey: Keys.selectedSTTModelId)
     }
 
     func setSelectedSTTModelId(_ value: String?) {
-        defaults.set(value, forKey: Keys.selectedSTTModelId)
+        defaults.set(value.map(LLMModel.serverWireID), forKey: Keys.selectedSTTModelId)
     }
 
     func getSelectedRealtimeModelId() -> String? {
-        defaults.string(forKey: Keys.selectedRealtimeModelId)
+        serverSelection(forKey: Keys.selectedRealtimeModelId)
     }
 
     func setSelectedRealtimeModelId(_ value: String?) {
-        defaults.set(value, forKey: Keys.selectedRealtimeModelId)
+        defaults.set(value.map(LLMModel.serverWireID), forKey: Keys.selectedRealtimeModelId)
     }
 
     func getSelectedVisionModelId() -> String? {
-        defaults.string(forKey: Keys.selectedVisionModelId)
+        serverSelection(forKey: Keys.selectedVisionModelId)
     }
 
     func setSelectedVisionModelId(_ value: String?) {
-        defaults.set(value, forKey: Keys.selectedVisionModelId)
+        guard getSelectedVisionModelId() != value else { return }
+        defaults.set(value.map(LLMModel.serverWireID), forKey: Keys.selectedVisionModelId)
+        NotificationCenter.default.post(name: .builtInToolSettingsDidChange, object: nil)
     }
 
     func getSelectedImageGenerationModelId() -> String? {
-        defaults.string(forKey: Keys.selectedImageGenerationModelId)
+        serverSelection(forKey: Keys.selectedImageGenerationModelId)
     }
 
     func setSelectedImageGenerationModelId(_ value: String?) {
-        defaults.set(value, forKey: Keys.selectedImageGenerationModelId)
+        guard getSelectedImageGenerationModelId() != value else { return }
+        defaults.set(value.map(LLMModel.serverWireID), forKey: Keys.selectedImageGenerationModelId)
+        NotificationCenter.default.post(name: .builtInToolSettingsDidChange, object: nil)
     }
 
     func getWebSearchToolName() -> String {
@@ -193,7 +193,9 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     }
 
     func setWebSearchToolName(_ value: String) {
+        guard getWebSearchToolName() != value else { return }
         defaults.set(value, forKey: Keys.webSearchToolName)
+        NotificationCenter.default.post(name: .builtInToolSettingsDidChange, object: nil)
     }
 
     func getWebSearchMaxResults() -> Int {
@@ -256,7 +258,7 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     func deleteAll() {
         let wasCloudSyncEnabled = getIsCloudSyncEnabled()
         defaults.removeObject(forKey: Keys.isOnboardingCompleted)
-        defaults.removeObject(forKey: Keys.selectedModelId)
+        resetSelectedModel()
         defaults.removeObject(forKey: Keys.isCloudSyncEnabled)
         defaults.removeObject(forKey: Keys.lastSuccessfulCloudSyncDate)
         defaults.removeObject(forKey: Keys.acceptedCloudAccountFingerprint)

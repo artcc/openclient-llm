@@ -412,7 +412,7 @@ private extension ConversationRepository {
             WidgetConversation(
                 id: conversation.id,
                 title: conversation.title.isEmpty ? String(localized: "New Chat") : conversation.title,
-                modelId: conversation.modelId,
+                modelId: LLMModel.serverWireID(for: conversation.modelId),
                 lastMessagePreview: conversation.messages.last?.content
                     .trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
                 updatedAt: conversation.updatedAt,

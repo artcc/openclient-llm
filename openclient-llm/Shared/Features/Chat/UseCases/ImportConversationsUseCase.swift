@@ -287,7 +287,8 @@ private extension ImportConversationsUseCase {
             isFavourite: message.isFavourite,
             imageGenerationAttempted: message.imageGenerationAttempted,
             imageOperationAttempted: message.imageOperationAttempted,
-            responseInterruption: message.responseInterruption
+            responseInterruption: message.responseInterruption,
+            generatedOnDevice: message.generatedOnDevice
         )
     }
 

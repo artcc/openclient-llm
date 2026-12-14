@@ -19,10 +19,15 @@ extension ChatViewModel {
         var messages: [ChatMessage] = []
         var inputText: String = ""
         var inputRevision = 0
+        var rejectedEdit: RejectedEdit?
         var isStreaming: Bool = false
         var responseRevision = 0
         var streamingRevision = 0
         var selectedModel: LLMModel?
+        var unavailableDeviceID: String?
+        var awaitingDeviceReplacement = false
+        var deviceToolConsent: DeviceToolConsent?
+        var deviceImageInputAllowed = false
         var availableModels: [LLMModel] = []
         var modelCatalogScope: String?
         var conversationStarters: [ConversationStarter] = []
@@ -42,6 +47,7 @@ extension ChatViewModel {
         var speakingMessageId: UUID? { speechPlayback.messageID }
         var isRecording: Bool = false
         var isStartingRecording: Bool = false
+        var recordingConsent: VoiceConsent?
         var recordingDuration: TimeInterval = 0
         var isTranscribing: Bool = false
         var showTokenUsage: Bool = true
@@ -74,16 +80,17 @@ extension ChatViewModel {
     }
 
     func loadConversation(_ conversation: Conversation) {
-        flushDraft()
         cancelRecording()
         cancelAttachmentPreparation()
         cancelActiveStreaming()
+        flushDraft()
         initialFolderID = nil
         guard case .loaded(var loadedState) = state else {
             pendingConversation = conversation
             return
         }
         persistenceBase = conversation
+        let refreshingDeviceChat = loadedState.isDeviceChat && loadedState.chatID == conversation.id
         if loadedState.chatID != conversation.id {
             cancelSpeech(in: &loadedState)
         }
@@ -93,15 +100,32 @@ extension ChatViewModel {
         loadedState.systemPrompt = conversation.systemPrompt
         loadedState.modelParameters = conversation.modelParameters
         loadedState.contextWindowTokens = conversation.contextWindowTokens
-        let selectedModel = loadedState.availableModels.first(where: { $0.id == conversation.modelId })
-            ?? loadedState.selectedModel
-        loadedState.selectedModel = selectedModel
-        loadedState.pendingAttachments = []
-        loadedState.inputText = ""
+        let wasDevice = loadedState.isDeviceChat
+        if refreshingDeviceChat && !LLMModel.isDeviceID(conversation.modelId) {
+            reconcilePersistedModel(in: &loadedState)
+        } else if conversation.modelId.isEmpty && settingsManager.requiresModelSelection {
+            loadedState.resolveSelection(preferred: nil, requiresSelection: true)
+        } else if LLMModel.isDeviceID(conversation.modelId) || wasDevice {
+            loadedState.resolveSelection(preferred: nil)
+        } else if let model = loadedState.availableModels.first(where: { $0.id == conversation.modelId }) {
+            loadedState.selectedModel = model
+        }
+        if wasDevice || loadedState.isDeviceChat {
+            cancelMCPDiscovery()
+            loadedState.deviceToolConsent = nil
+            loadedState.isLoadingMCPTools = false
+            clearMCPTools(scope: "", in: &loadedState)
+        }
         loadedState.errorMessage = nil
-        restoreDraft(in: &loadedState)
+        if !refreshingDeviceChat {
+            loadedState.pendingAttachments = []
+            loadedState.rejectedEdit = nil
+            loadedState.inputText = ""
+            restoreDraft(in: &loadedState)
+        }
         loadedState.inputRevision += 1
         refreshContextUsage(in: &loadedState)
         state = .loaded(loadedState)
+        if wasDevice || loadedState.isDeviceChat { refreshToolsAfterModelChange(in: loadedState) }
     }
 }

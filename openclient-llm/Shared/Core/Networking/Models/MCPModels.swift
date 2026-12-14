@@ -230,6 +230,8 @@ nonisolated struct MCPToolInfo: Codable, Equatable, Identifiable, Sendable {
         if let properties = schema.properties,
            !properties.values.allSatisfy({ isSupportedSchema($0, depth: depth + 1) }) { return false }
         if let items = schema.items, !isSupportedSchema(items, depth: depth + 1) { return false }
+        if let choices = schema.anyOf,
+           choices.isEmpty || !choices.allSatisfy({ isSupportedSchema($0, depth: depth + 1) }) { return false }
         if case .schema(let additionalSchema)? = schema.additionalProperties {
             return isSupportedSchema(additionalSchema, depth: depth + 1)
         }
@@ -262,6 +264,7 @@ nonisolated final class MCPJSONSchema: Codable, Equatable, @unchecked Sendable {
     let required: [String]?
     let description: String?
     let items: MCPJSONSchema?
+    let anyOf: [MCPJSONSchema]?
     let `enum`: [String]?
     let additionalProperties: MCPAdditionalProperties?
 
@@ -272,13 +275,15 @@ nonisolated final class MCPJSONSchema: Codable, Equatable, @unchecked Sendable {
         description: String?,
         items: MCPJSONSchema?,
         `enum`: [String]?,
-        additionalProperties: MCPAdditionalProperties? = nil
+        additionalProperties: MCPAdditionalProperties? = nil,
+        anyOf: [MCPJSONSchema]? = nil
     ) {
         self.type = type
         self.properties = properties
         self.required = required
         self.description = description
         self.items = items
+        self.anyOf = anyOf
         self.enum = `enum`
         self.additionalProperties = additionalProperties
     }
@@ -289,6 +294,7 @@ nonisolated final class MCPJSONSchema: Codable, Equatable, @unchecked Sendable {
             && lhs.required == rhs.required
             && lhs.description == rhs.description
             && lhs.items == rhs.items
+            && lhs.anyOf == rhs.anyOf
             && lhs.`enum` == rhs.`enum`
             && lhs.additionalProperties == rhs.additionalProperties
     }

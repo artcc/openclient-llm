@@ -30,13 +30,14 @@ struct ImageGenerationRepository: ImageGenerationRepositoryProtocol {
         model: String,
         images: [PreparedImageAttachment]
     ) async throws -> GeneratedImage {
+        let wireID = LLMModel.serverWireID(for: model)
         let response: ImageGenerationResponse
         if images.isEmpty {
-            response = try await generateImageResponse(prompt: prompt, model: model)
+            response = try await generateImageResponse(prompt: prompt, model: wireID)
         } else {
             response = try await apiClient.multipartRequest(
                 endpoint: "images/edits",
-                fields: ["model": model, "prompt": prompt, "n": "1"],
+                fields: ["model": wireID, "prompt": prompt, "n": "1"],
                 files: images.map {
                     MultipartFileData(field: "image", data: $0.data, fileName: $0.fileName, mimeType: $0.mimeType)
                 },

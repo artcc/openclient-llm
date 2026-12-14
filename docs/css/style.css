@@ -514,13 +514,24 @@ h1 {
   text-align: left;
 }
 
+@media (min-width: 861px) {
+  .feature:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 16px;
+  }
+
+  .feature:last-child:nth-child(3n + 1) .feature-icon-wrap {
+    grid-row: span 2;
+    align-self: center;
+    margin-bottom: 0;
+  }
+}
+
 @media (max-width: 860px) {
   .features {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .feature:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
   }
 }
 
@@ -645,54 +656,26 @@ h1 {
 }
 
 /* ============================================================
-   Getting Started steps
+   Getting Started
    ============================================================ */
 
-.steps {
+.setup-options {
   list-style: none;
-  counter-reset: steps;
-  display: inline-block;
-  max-width: 570px;
-  text-align: left;
-  margin-bottom: 20px;
-}
-
-.steps li {
-  counter-increment: steps;
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  align-items: start;
-  gap: 12px;
-  font-size: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 28px;
+  text-align: left;
+  margin-bottom: 32px;
   color: var(--muted);
-  margin-bottom: 12px;
+  text-wrap: pretty;
 }
 
-.steps li::before {
-  content: counter(steps);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  height: 24px;
-  background: var(--button-bg);
-  color: #fff;
-  border-radius: 50%;
-  font-size: 0.75rem;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.steps li > span {
-  min-width: 0;
-  padding-top: 1px;
-}
-
-.steps strong {
+.setup-options h3 {
   color: var(--text);
+  margin-bottom: 8px;
 }
 
-.steps a {
+.setup-options a {
   color: var(--accent);
 }
 

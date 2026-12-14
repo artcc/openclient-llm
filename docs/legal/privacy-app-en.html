@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Privacy Policy — OpenClient</title>
   <meta name="description"
-    content="Privacy Policy for OpenClient, a native Apple client for Ollama, LiteLLM, and any OpenAI-compatible server.">
+    content="How OpenClient handles on-device chat, MLX model downloads, optional server connections and iCloud sync.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
@@ -27,9 +27,9 @@
   <div class="container legal">
     <div class="legal-content">
       <h2>Summary</h2>
-      <p>OpenClient runs mainly on your device. Depending on the configuration, it may contact your server and
-        its providers, Apple Speech, iCloud, Votice, and RevenueCat. When configured, RevenueCat is contacted at
-        launch even if you never make a purchase.</p>
+      <p>You can chat offline on a compatible device or connect to your own server. Depending on the features you
+        use, OpenClient may contact Hugging Face, your server and its providers, Apple Speech, iCloud, Votice,
+        and RevenueCat. When configured, RevenueCat is contacted at launch even if you never make a purchase.</p>
 
       <h2>Developer Services</h2>
       <p>OpenClient does not use a developer-operated backend for conversations, analytics, telemetry, usage tracking,
@@ -57,10 +57,25 @@
           main app and its extensions.</li>
       </ul>
 
+      <h2>On-Device Chat &amp; Model Downloads</h2>
+      <p>When you select Apple Intelligence or an installed MLX model, OpenClient generates text replies and
+        conversation summaries on your device. These chats still follow your iCloud sync settings. Downloaded
+        model files stay on the device and do not sync through iCloud. Removing a model keeps your chats.</p>
+      <p>When you check an MLX model's download size and license, OpenClient requests release details from
+        Hugging Face. If you confirm, it downloads and verifies the model files before installation. Hugging Face
+        and its download providers can see your IP address and the files requested. These requests do not include
+        your conversations or server credentials. See the <a href="https://huggingface.co/privacy">Hugging Face
+        Privacy Policy</a>.</p>
+      <p>Server tools are off by default in on-device chats. If you enable them for a chat, a tool may send
+        conversation details, search queries, prompts, or selected images to your server. The model still generates
+        its reply on your device. If you switch to a server model, OpenClient asks you to confirm because future
+        requests may include earlier messages and attachments.</p>
+
       <h2>Server Communication</h2>
-      <p>The app sends requests to the server URL you provide: an Ollama instance, a LiteLLM proxy, or another
-        OpenAI-compatible backend. Depending on its configuration, that server may forward content to upstream model or
-        search providers, which may log, retain, or process it under their own policies. Requests can include:</p>
+      <p>When you use server features, the app sends requests to the server URL you provide: an Ollama instance,
+        a LiteLLM proxy, or another OpenAI-compatible backend. Depending on its configuration, that server may
+        forward content to upstream model or search providers, which may log, retain, or process it under their
+        own policies. Requests can include:</p>
       <ul>
         <li>Chat messages and conversation context. For non-private chats, the effective context may include profile
           and memory data.</li>
@@ -132,7 +147,7 @@
         <a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a>. Do not post receipts, identifiers, or personal data there.</p>
     </div>
 
-    <p class="legal-updated">Last updated: December 12, 2026</p>
+    <p class="legal-updated">Last updated: December 14, 2026</p>
   </div>
 </body>
 

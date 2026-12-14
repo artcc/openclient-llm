@@ -29,6 +29,7 @@ struct ChatView: View {
     @State private var showImageFilePicker: Bool = false
     @State var showMCPSheet: Bool = false
     @State var showActions: Bool = false
+    @State var serverAction: ServerAction?
     @State var editingMessage: ChatMessage?
     @State var editingMessageText: String = ""
 
@@ -311,40 +312,9 @@ private extension ChatView {
         _ loadedState: ChatViewModel.LoadedState
     ) -> some View {
         let listState = ChatMessageListState(loadedState: loadedState, activeID: viewModel.activeAssistantMessageId)
-        let inputBarState = ChatInputBarState(loadedState: loadedState)
-        let errorMessage = loadedState.errorMessage
-        let pendingAttachments = loadedState.pendingAttachments
         return messagesScrollView(listState)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 0) {
-                    errorBanner(errorMessage)
-                    attachmentPreview(pendingAttachments, send: { viewModel.send($0) })
-                    ChatInputBarView(
-                        showImagePicker: $showImagePicker,
-                        showDocumentPicker: $showDocumentPicker,
-                        showCameraPicker: $showCameraPicker,
-                        state: inputBarState,
-                        inputText: Binding(
-                            get: { viewModel.composerText },
-                            set: { [chatID = loadedState.chatID] in viewModel.editComposerText($0, for: chatID) }
-                        ),
-                        onSend: handleSend,
-                        onStopStreaming: { viewModel.send(.stopStreamingTapped) },
-                        onStartRecording: { viewModel.send(.startRecordingTapped) },
-                        onStopRecording: { viewModel.send(.stopRecordingTapped) },
-                        onCancelRecording: { viewModel.send(.cancelRecordingTapped) },
-                        onWebSearchToggled: { viewModel.send(.webSearchToggled) },
-                        onMCPButtonTapped: {
-                            showMCPSheet = true
-                            viewModel.send(.mcpButtonTapped)
-                            showActions = false
-                        },
-                        showActions: $showActions,
-                        showImageFilePicker: $showImageFilePicker
-                    )
-                }
-                .frame(maxWidth: 800)
-                .frame(maxWidth: .infinity)
+                composer(loadedState)
             }
             .modifier(ChatDropModifier(
                 onItems: {
@@ -352,6 +322,16 @@ private extension ChatView {
                     viewModel.send(.itemsDropped($0))
                 }
             ))
+            .alert(
+                String(localized: "Allow remote processing?"),
+                isPresented: Binding(get: { serverAction != nil }, set: { if !$0 { serverAction = nil } }),
+                presenting: serverAction
+            ) { action in
+                Button(String(localized: "Continue")) { confirmServerAction(action) }
+                Button(String(localized: "Cancel"), role: .cancel) {}
+            } message: { action in
+                Text(action.explanation)
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { viewModel.flushDraft() }
             }
@@ -360,6 +340,40 @@ private extension ChatView {
             ) { notification in
                 viewModel.refreshDraft(for: notification.object as? UUID)
             }
+    }
+
+    func composer(_ loadedState: ChatViewModel.LoadedState) -> some View {
+        VStack(spacing: 0) {
+            if isMenuBarPresentation { modelSelector(using: viewModel) }
+            deviceStatus(loadedState)
+            errorBanner(loadedState.errorMessage)
+            attachmentPreview(loadedState.pendingAttachments, send: { viewModel.send($0) })
+            ChatInputBarView(
+                showImagePicker: $showImagePicker,
+                showDocumentPicker: $showDocumentPicker,
+                showCameraPicker: $showCameraPicker,
+                state: ChatInputBarState(loadedState: loadedState),
+                inputText: Binding(
+                    get: { viewModel.composerText },
+                    set: { [chatID = loadedState.chatID] in viewModel.editComposerText($0, for: chatID) }
+                ),
+                onSend: handleSend,
+                onStopStreaming: { viewModel.send(.stopStreamingTapped) },
+                onStartRecording: { requestRecording(in: loadedState) },
+                onStopRecording: { viewModel.send(.stopRecordingTapped) },
+                onCancelRecording: { viewModel.send(.cancelRecordingTapped) },
+                onWebSearchToggled: { viewModel.send(.webSearchToggled) },
+                onMCPButtonTapped: {
+                    showMCPSheet = true
+                    viewModel.send(.mcpButtonTapped)
+                    showActions = false
+                },
+                showActions: $showActions,
+                showImageFilePicker: $showImageFilePicker
+            )
+        }
+        .frame(maxWidth: 800)
+        .frame(maxWidth: .infinity)
     }
 
     func handleViewDisappeared() {

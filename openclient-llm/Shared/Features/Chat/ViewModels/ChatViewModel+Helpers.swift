@@ -66,6 +66,7 @@ extension ChatViewModel {
         guard isActiveStream(assistantMessageId) else { return }
         stopBackgroundPersistenceCheckpoints()
         resetStreamingTextUpdates()
+        deviceTurn = nil
         activeAssistantMessageId = nil
         streamTask = nil
         finishModelConfiguration()
@@ -108,13 +109,16 @@ extension ChatViewModel {
     }
 
     func refreshContextUsage(in loadedState: inout LoadedState, calibratedPromptTokens: Int? = nil) {
+        loadedState.deviceImageInputAllowed = canUseDeviceImages(in: loadedState)
+        let tools = contextTools(for: loadedState)
         loadedState.isBuiltInWebSearchEnabled = settingsManager.getIsBuiltInToolEnabled(.webSearch)
         let profileContext = isPrivateChat ? "" : getUserProfileContextUseCase?.execute() ?? ""
         let memoryContext = isPrivateChat ? "" : getMemoryContextUseCase?.execute() ?? ""
         let requestPrompt = requestSystemPrompt(
             loadedState.systemPrompt,
             modelCapabilities: loadedState.selectedModel?.capabilities ?? [],
-            webSearchEnabled: loadedState.isWebSearchEnabled
+            webSearchEnabled: loadedState.effectiveSearch,
+            deviceTools: loadedState.isDeviceChat ? tools : nil
         )
         let systemPrompt = buildEffectiveSystemPrompt(
             profileContext: profileContext,
@@ -126,7 +130,6 @@ extension ChatViewModel {
             summary: loadedState.conversation?.contextSummary,
             cursorMessageId: loadedState.conversation?.contextSummaryCursorMessageId
         )
-        let tools = contextTools(for: loadedState)
         let messages = loadedState.selectedModel.map {
             ImageAttachmentContext.messagesForModel(partition.messages, model: $0)
         } ?? partition.messages
@@ -195,11 +198,12 @@ extension ChatViewModel {
     }
 
     func parametersCappedToModelOutput(_ parameters: ModelParameters, model: LLMModel?) -> ModelParameters {
-        guard let maxOutputTokens = model?.maxOutputTokens,
-              let requestedMaxTokens = parameters.maxTokens else { return parameters }
+        guard let maxOutputTokens = model?.maxOutputTokens, let requested = parameters.maxTokens else {
+            return parameters
+        }
         return ModelParameters(
             temperature: parameters.temperature,
-            maxTokens: min(requestedMaxTokens, maxOutputTokens),
+            maxTokens: min(requested, maxOutputTokens),
             topP: parameters.topP
         )
     }
@@ -212,6 +216,8 @@ extension ChatViewModel {
 
     @discardableResult
     func scheduleConversationPersistence() -> Task<PersistenceResult, Never>? {
+        // A favourite or settings change must not persist a provisional edit or truncated transcript.
+        guard deviceTurn == nil else { return nil }
         guard let snapshot = conversationForPersistence() else { return nil }
         return enqueuePersistence(of: snapshot)
     }
@@ -240,7 +246,9 @@ extension ChatViewModel {
         conversation.modelParameters = loadedState.modelParameters
         conversation.contextWindowTokens = loadedState.contextWindowTokens
         conversation.updatedAt = Date()
-        if let model = loadedState.selectedModel {
+        if LLMModel.isDeviceID(conversation.modelId), loadedState.selectedModel?.id != conversation.modelId {
+            reconcilePersistedModel(in: &loadedState)
+        } else if let model = loadedState.selectedModel {
             conversation.modelId = model.id
         }
         loadedState.conversation = conversation
@@ -344,7 +352,7 @@ extension ChatViewModel {
         desiredConversation.systemPrompt = loadedState.systemPrompt
         desiredConversation.modelParameters = loadedState.modelParameters
         desiredConversation.contextWindowTokens = loadedState.contextWindowTokens
-        if let selectedModel = loadedState.selectedModel {
+        if let selectedModel = loadedState.selectedModel, !LLMModel.isDeviceID(desiredConversation.modelId) {
             desiredConversation.modelId = selectedModel.id
         }
         guard var mergedConversation = try? rebasePersistenceConversation(
@@ -373,9 +381,7 @@ extension ChatViewModel {
         loadedState.systemPrompt = mergedConversation.systemPrompt
         loadedState.modelParameters = mergedConversation.modelParameters
         loadedState.contextWindowTokens = mergedConversation.contextWindowTokens
-        if let model = loadedState.availableModels.first(where: { $0.id == mergedConversation.modelId }) {
-            loadedState.selectedModel = model
-        }
+        reconcilePersistedModel(in: &loadedState)
         if retainsContextUsage {
             loadedState.contextUsage = contextUsage
         } else {

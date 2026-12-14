@@ -21,6 +21,7 @@ protocol SettingsManagerProtocol: Sendable {
         serverBaseURL: String, apiKey: String, customHeaders: [ServerHTTPHeader], chatIDHeaderName: String?
     ) -> Bool
     func getMCPAuthorizationScope() -> String
+    var requiresModelSelection: Bool { get }
     func getSelectedModelId() -> String?
     func setSelectedModelId(_ value: String?)
     func getModelCapabilityOverride(for modelId: String, serverBaseURL: String) -> [LLMModel.Capability]?

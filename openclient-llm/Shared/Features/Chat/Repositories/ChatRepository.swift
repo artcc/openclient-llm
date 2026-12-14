@@ -9,6 +9,8 @@
 import Foundation
 
 protocol ChatRepositoryProtocol: Sendable {
+    var checksTokenizedPrompt: Bool { get }
+
     func sendMessage(
         messages: [ChatMessage],
         model: String,
@@ -31,6 +33,10 @@ protocol ChatRepositoryProtocol: Sendable {
         parameters: ModelParameters,
         tools: [ToolDefinition]?
     ) -> AsyncThrowingStream<AgentCompletionEvent, Error>
+}
+
+extension ChatRepositoryProtocol {
+    var checksTokenizedPrompt: Bool { false }
 }
 
 enum StreamChunk: Sendable {
@@ -71,7 +77,7 @@ struct ChatRepository: ChatRepositoryProtocol {
     ) async throws -> (String, TokenUsage?) {
         LogManager.info("sendMessage model=\(model) messages=\(messages.count)")
         let request = ChatCompletionRequest(
-            model: model,
+            model: LLMModel.serverWireID(for: model),
             messages: buildCompletionMessages(messages),
             stream: false,
             temperature: parameters.temperature,
@@ -112,7 +118,7 @@ struct ChatRepository: ChatRepositoryProtocol {
     ) -> AsyncThrowingStream<StreamChunk, Error> {
         LogManager.info("streamMessage model=\(model) messages=\(messages.count)")
         let request = ChatCompletionRequest(
-            model: model,
+            model: LLMModel.serverWireID(for: model),
             messages: buildCompletionMessages(messages),
             stream: true,
             temperature: parameters.temperature,
@@ -146,7 +152,7 @@ struct ChatRepository: ChatRepositoryProtocol {
     ) async throws -> ChatCompletionResponse {
         LogManager.info("agentCompletion model=\(model) messages=\(messages.count) tools=\(tools?.count ?? 0)")
         let request = ChatCompletionRequest(
-            model: model,
+            model: LLMModel.serverWireID(for: model),
             messages: buildCompletionMessages(messages),
             stream: false,
             temperature: parameters.temperature,

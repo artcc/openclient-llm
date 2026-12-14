@@ -6,6 +6,7 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
 import Foundation
 
 @Observable
@@ -43,6 +44,7 @@ final class ModelsViewModel {
         var selectedTTSVoices: [String: String] = [:]
         var errorMessage: String?
         var isRefreshing: Bool = false
+        var isServerConfigured = true
 
         var visionModels: [LLMModel] {
             models.filter(\.isVisionSpecialist)
@@ -75,10 +77,25 @@ final class ModelsViewModel {
     }
 
     private(set) var state: State
+    let deviceModels: DeviceModelManager
+
+    var isLoadingModels: Bool {
+        guard case .loaded(let loaded) = state else { return true }
+        return loaded.isRefreshing || deviceTask != nil
+    }
+
+    var selectedModelID: String? {
+        guard case .loaded(let loaded) = state else { return loadingSelection }
+        return loaded.selectedModelId
+    }
 
     private let fetchModelsUseCase: FetchModelsUseCaseProtocol
     private let settingsManager: SettingsManagerProtocol
-    private var errorDismissTask: Task<Void, Never>?
+    private var loadingSelection: String?
+    @ObservationIgnored private var serverTask: Task<Void, Never>?
+    private var deviceTask: Task<Void, Never>?
+    @ObservationIgnored private var configurationChanges: AnyCancellable?
+    @ObservationIgnored private var modelRemovals: AnyCancellable?
     private var hasStartedInitialLoad = false
 
     // MARK: - Init
@@ -86,22 +103,38 @@ final class ModelsViewModel {
     init(
         state: State = .loading,
         fetchModelsUseCase: FetchModelsUseCaseProtocol = FetchModelsUseCase(),
-        settingsManager: SettingsManagerProtocol = SettingsManager()
+        settingsManager: SettingsManagerProtocol = SettingsManager(),
+        deviceModels: DeviceModelManager = .shared
     ) {
         self.state = state
         self.fetchModelsUseCase = fetchModelsUseCase
         self.settingsManager = settingsManager
-        observeAppDataReset()
+        self.deviceModels = deviceModels
+        modelRemovals = deviceModels.modelRemovals.sink { [weak self] id in
+            guard let self, self.selectedModelID == id else { return }
+            self.reloadSelection()
+        }
+        configurationChanges = NotificationCenter.default.publisher(for: .serverConfigurationDidChange)
+            .merge(with: NotificationCenter.default.publisher(for: .appDataDidReset))
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, self.hasStartedInitialLoad else { return }
+                self.refreshDeviceModels()
+                self.loadModels()
+            }
+    }
+
+    isolated deinit {
+        serverTask?.cancel()
+        deviceTask?.cancel()
     }
 
     // MARK: - Input functions
 
     func send(_ event: Event) {
         switch event {
-        case .viewAppeared:
-            loadModels()
-        case .refreshTapped:
-            refreshModels()
+        case .viewAppeared, .refreshTapped:
+            refreshModels(for: event)
         case .modelTapped(let model):
             selectModel(model)
         case .ttsModelTapped(let model):
@@ -122,57 +155,86 @@ final class ModelsViewModel {
     }
 
     func refreshAsync() async {
-        guard case .loaded(var loadedState) = state else { return }
-        loadedState.isRefreshing = true
-        loadedState.errorMessage = nil
-        state = .loaded(loadedState)
-        await performRefresh()
+        if serverTask == nil { send(.refreshTapped) }
+        let server = serverTask
+        await deviceTask?.value
+        await server?.value
     }
 }
 
 // MARK: - Private
 
 private extension ModelsViewModel {
-    func loadModels() {
-        guard !hasStartedInitialLoad else { return }
-        hasStartedInitialLoad = true
-        state = .loading
-
-        Task {
-            do {
-                let serverBaseURL = settingsManager.getServerBaseURL()
-                let models = try await fetchModelsUseCase.execute()
-                state = .loaded(loadedState(from: models, serverBaseURL: serverBaseURL))
-            } catch {
-                state = .loaded(LoadedState(
-                    selectedVisionModelId: settingsManager.getSelectedVisionModelId(),
-                    selectedImageGenerationModelId: settingsManager.getSelectedImageGenerationModelId(),
-                    errorMessage: error.localizedDescription
-                ))
-                scheduleErrorDismiss()
-            }
+    func refreshModels(for event: Event) {
+        refreshDeviceModels()
+        if case .refreshTapped = event {
+            refreshServer()
+        } else if !hasStartedInitialLoad {
+            loadModels()
+        } else {
+            reloadSelection()
         }
     }
 
-    func refreshModels() {
-        guard case .loaded(var loadedState) = state else { return }
-        loadedState.isRefreshing = true
-        loadedState.errorMessage = nil
-        state = .loaded(loadedState)
+    func reloadSelection() {
+        switch state {
+        case .loading:
+            loadingSelection = settingsManager.getSelectedModelId()
+        case .loaded(var loaded):
+            loaded.selectedModelId = settingsManager.getSelectedModelId()
+            state = .loaded(loaded)
+        }
+    }
 
-        Task {
-            await performRefresh()
+    func refreshDeviceModels() {
+        deviceTask?.cancel()
+        deviceTask = Task { [weak self, deviceModels] in
+            guard !Task.isCancelled else { return }
+            await deviceModels.refresh()
+            guard !Task.isCancelled else { return }
+            self?.deviceTask = nil
+        }
+    }
+
+    func loadModels() {
+        hasStartedInitialLoad = true
+        loadingSelection = settingsManager.getSelectedModelId()
+        state = .loading
+        refreshServer()
+    }
+
+    func refreshServer() {
+        if case .loaded(var loadedState) = state {
+            loadedState.isRefreshing = true
+            loadedState.errorMessage = nil
+            state = .loaded(loadedState)
+        }
+        serverTask?.cancel()
+        serverTask = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            await self?.performRefresh()
+            guard !Task.isCancelled else { return }
+            self?.serverTask = nil
         }
     }
 
     func selectModel(_ model: LLMModel) {
-        guard case .loaded(var loadedState) = state else { return }
-        loadedState.selectedModelId = model.id
-        state = .loaded(loadedState)
+        if LLMModel.isDeviceID(model.id) {
+            guard model.isOnDevice, deviceModels.readyModels.contains(model) else { return }
+        }
+        switch state {
+        case .loading:
+            guard model.isOnDevice else { return }
+            loadingSelection = model.id
+        case .loaded(var loadedState):
+            loadedState.selectedModelId = model.id
+            state = .loaded(loadedState)
+        }
         settingsManager.setSelectedModelId(model.id)
     }
 
     func updateModelCapabilities(_ capabilities: [LLMModel.Capability]?, for modelId: String, serverBaseURL: String) {
+        guard !LLMModel.isDeviceID(modelId) else { return }
         settingsManager.setModelCapabilityOverride(capabilities, for: modelId, serverBaseURL: serverBaseURL)
         guard case .loaded(var loadedState) = state,
               MCPToolInfo.normalizedServerURL(loadedState.serverBaseURL)
@@ -233,16 +295,31 @@ private extension ModelsViewModel {
     }
 
     func performRefresh() async {
+        guard fetchModelsUseCase.isConfigured else {
+            state = .loaded(LoadedState(
+                selectedModelId: settingsManager.getSelectedModelId(), isServerConfigured: false
+            ))
+            return
+        }
+        let serverBaseURL = settingsManager.getServerBaseURL()
         do {
-            let serverBaseURL = settingsManager.getServerBaseURL()
             let models = try await fetchModelsUseCase.execute()
+            guard !Task.isCancelled, settingsManager.getServerBaseURL() == serverBaseURL else { return }
             state = .loaded(loadedState(from: models, serverBaseURL: serverBaseURL))
         } catch {
-            guard case .loaded(var currentState) = state else { return }
-            currentState.isRefreshing = false
-            currentState.errorMessage = error.localizedDescription
-            state = .loaded(currentState)
-            scheduleErrorDismiss()
+            guard !Task.isCancelled, settingsManager.getServerBaseURL() == serverBaseURL else { return }
+            var failed = LoadedState(
+                serverBaseURL: serverBaseURL,
+                selectedModelId: settingsManager.getSelectedModelId(),
+                selectedVisionModelId: settingsManager.getSelectedVisionModelId(),
+                selectedImageGenerationModelId: settingsManager.getSelectedImageGenerationModelId()
+            )
+            if case .loaded(let current) = state, current.serverBaseURL == serverBaseURL {
+                failed = current
+            }
+            failed.isRefreshing = false
+            failed.errorMessage = String(localized: "Could not load server models. Check your connection and settings.")
+            state = .loaded(failed)
         }
     }
 
@@ -297,29 +374,5 @@ private extension ModelsViewModel {
             voices[model.id] = settingsManager.getSelectedTTSVoice(forModelId: model.id)
         }
         return voices
-    }
-
-    func scheduleErrorDismiss() {
-        errorDismissTask?.cancel()
-        errorDismissTask = Task {
-            try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled, case .loaded(var currentState) = state else { return }
-            currentState.errorMessage = nil
-            state = .loaded(currentState)
-        }
-    }
-
-    func observeAppDataReset() {
-        Task { [weak self] in
-            let notifications = NotificationCenter.default
-                .notifications(named: .appDataDidReset)
-            for await _ in notifications {
-                guard let self else { return }
-                await MainActor.run {
-                    self.hasStartedInitialLoad = false
-                    self.loadModels()
-                }
-            }
-        }
     }
 }

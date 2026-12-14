@@ -173,6 +173,30 @@ extension ChatViewModelTests {
         await assertPrefetchCancelled(replacement: nil)
     }
 
+    func test_speakMessage_deviceChatScopeChangesAtPlayback_doesNotSendNextClip() async throws {
+        let settings = MockSettingsManager()
+        settings.setServerBaseURL("https://first.test")
+        let message = longSpeechMessage()
+        let synthesis = configureSpeech(messages: [message], settings: settings)
+        var current = try audioState()
+        current.selectedModel = .appleDeviceModel(contextSize: 4_096)
+        current.modelCatalogScope = settings.getMCPAuthorizationScope()
+        sut.state = .loaded(current)
+        let consent = try XCTUnwrap(sut.voiceOffer(for: .speak, in: current))
+        mockPlayAudio.playHandler = { _, onStarted in
+            settings.setServerBaseURL("https://second.test")
+            onStarted()
+        }
+
+        sut.speakMessage(message, consent: consent)
+        await awaitSpeechCompletion(sut.speechTask)
+
+        XCTAssertEqual(synthesis.texts.count, 1)
+        XCTAssertNotEqual(synthesis.texts.first, message.content)
+        XCTAssertEqual(mockPlayAudio.playedMessageIds, [message.id])
+        assertSpeechIdle()
+    }
+
     func test_send_readAnotherMessageDuringPrefetch_cancelsPendingSynthesisAndIgnoresLateFailure() async {
         await assertPrefetchCancelled(replacement: ChatMessage(role: .assistant, content: "Read this instead."))
     }

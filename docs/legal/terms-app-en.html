@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Terms of Service — OpenClient</title>
   <meta name="description"
-    content="Terms of Service for OpenClient, a native Apple client for Ollama, LiteLLM, and any OpenAI-compatible server.">
+    content="Terms of Service for OpenClient, including on-device chat, downloadable MLX models and optional server features.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
@@ -35,17 +35,18 @@
         only with permission from a parent or legal guardian.</p>
 
       <h2>What the App Does</h2>
-      <p>OpenClient is a native Apple client for iOS, iPadOS, and macOS that connects to any OpenAI-compatible server
-        you provide — such as
+      <p>OpenClient is a native AI chat app for iOS, iPadOS, and macOS. On compatible devices, you can chat
+        offline using Apple Intelligence or an installed MLX model without setting up a server. You can also
+        connect to
         <a href="https://ollama.com" style="color: var(--accent); text-decoration: none;">Ollama</a>,
-        <a href="https://docs.litellm.ai/" style="color: var(--accent); text-decoration: none;">LiteLLM</a>, or any
-        other self-hosted or third-party backend that implements the OpenAI API. The App enables text conversations,
-        image and document analysis (Vision), voice transcription (Speech-to-Text), text-to-speech playback, image
-        generation, web search, and an agentic tool-calling loop. Server-backed AI operations are sent to the server you
-        configure. Depending on the selected setting, speech transcription may instead use Apple's Speech framework;
-        processing then follows Apple's platform behavior and settings. The App does not host, operate, or control any
-        LLM server, AI model, or search provider.
-      </p>
+        <a href="https://docs.litellm.ai/" style="color: var(--accent); text-decoration: none;">LiteLLM</a>,
+        <a href="https://lmstudio.ai/" style="color: var(--accent); text-decoration: none;">LM Studio</a>,
+        or another OpenAI-compatible server.</p>
+      <p>Depending on the model and services you configure, the App also supports image and document analysis,
+        voice transcription, text-to-speech playback, image generation, web search, and tool calls.
+        Server-backed operations go to the server you configure. Speech transcription may instead use Apple's
+        Speech framework, subject to Apple's platform behavior and settings. The developer does not operate
+        your AI server or search provider.</p>
       <p>Additional capabilities include:</p>
       <ul>
         <li><strong>Conversation sync:</strong> Conversations are stored locally on your device and, if iCloud is
@@ -65,6 +66,15 @@
           quick search. This data does not leave your device.</li>
       </ul>
 
+      <h2>On-Device Models</h2>
+      <p>Apple manages the availability of Apple Intelligence. You can download supported MLX models from
+        Hugging Face through the App. Compatibility depends on your device, available memory, and storage.
+        Review the download size and license before installing a model. Each model is subject to its own
+        license, separate from the App's open-source license.</p>
+      <p>Server tools are off by default for on-device models. If you enable them for a chat, compatible
+        models can send tool requests to your configured server. These requests require a connection and
+        may incur third-party charges. See the <a href="privacy-app-en.html">Privacy Policy</a> for details.</p>
+
       <h2>AI Output</h2>
       <p>AI output can be inaccurate, fabricated, incomplete, offensive, or unsafe. Independently verify important
         information. Output is not professional medical, legal, financial, or safety advice.</p>
@@ -76,8 +86,8 @@
         cloud-based service — <strong>may incur charges billed directly by that provider</strong> based on your API
         usage (tokens consumed, images generated, audio transcribed, etc.). These costs are entirely independent of the
         App and the developer of OpenClient has no visibility into, control over, or liability for them.</p>
-      <p>Local and self-hosted models (e.g., Ollama running on your own hardware) generally involve no per-request
-        cost, but you are responsible for the infrastructure you operate.</p>
+      <p>Generating text on your device does not incur API charges. If you host your own server
+        (e.g., Ollama running on your own hardware), you are responsible for the infrastructure you operate.</p>
 
       <h2>Voluntary support and subscriptions</h2>
       <p>Purchases and restoration are available only in versions downloaded from the App Store.</p>
@@ -148,7 +158,7 @@
           style="color: var(--accent); text-decoration: none;">GNU Affero General Public License v3.0</a>. You may
         inspect, modify, and
         redistribute the code under the terms of that license. The open-source nature of the project allows you to
-        verify all claims made in these terms and in the Privacy Policy.</p>
+        verify all claims made in these terms and in the <a href="privacy-app-en.html">Privacy Policy</a>.</p>
 
       <h2>No Warranty</h2>
       <p>The App is provided <strong>"as is"</strong> without warranty of any kind, express or implied, including but
@@ -177,7 +187,7 @@
         <a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a>. Do not post receipts, identifiers, or personal data there.</p>
     </div>
 
-    <p class="legal-updated">Last updated: December 12, 2026</p>
+    <p class="legal-updated">Last updated: December 14, 2026</p>
   </div>
 </body>
 

@@ -108,7 +108,9 @@ extension ConversationListView {
     }
 
     func modelBadge(_ modelId: String) -> some View {
-        let name = modelId.split(separator: "/").last.map(String.init) ?? modelId
+        let name = modelId == LLMModel.appleDeviceID
+            ? String(localized: "Apple Intelligence")
+            : LLMModel.serverWireID(for: modelId).split(separator: "/").last.map(String.init) ?? modelId
         return Text(name)
             .font(.caption2)
             .fontWeight(.medium)

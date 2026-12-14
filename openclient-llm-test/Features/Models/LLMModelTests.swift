@@ -6,6 +6,7 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import UIKit
 import XCTest
 @testable import openclient_llm
 
@@ -225,9 +226,42 @@ final class LLMModelTests: XCTestCase {
         XCTAssertEqual(model.logoImageName, "deepseek")
     }
 
+    func test_logoImageName_kimiAndMoonshotProviders_useKimiLogo() {
+        for provider in ["kimi", "moonshot", "MoonshotAI"] {
+            let name = LLMModel.Provider.displayName(from: provider)
+            let model = LLMModel(id: "custom-model", providerName: name)
+            XCTAssertEqual(model.logoImageName, "kimi", provider)
+        }
+    }
+
+    func test_logoImageName_qwenHostedByOllama_usesServingProviderLogo() {
+        let qwen = LLMModel(id: "qwen3", providerName: LLMModel.Provider.displayName(from: "qwen"))
+        let hosted = LLMModel(id: "qwen3", providerName: "Ollama")
+
+        XCTAssertEqual(qwen.logoImageName, "qwen")
+        XCTAssertEqual(hosted.logoImageName, "ollama")
+    }
+
     func test_logoImageName_vllm_returnsExpected() {
         let model = LLMModel(id: "vllm-model", providerName: "vLLM")
         XCTAssertEqual(model.logoImageName, "vllm")
+    }
+
+    func test_logoImageName_vectorProviders_loadBundledArtworkWithExpectedRenderingMode() throws {
+        func assertLogo(_ provider: String, asset: String, mode: UIImage.RenderingMode) throws {
+            let name = LLMModel.Provider.displayName(from: provider)
+            let model = LLMModel(id: "custom-model", providerName: name)
+            let imageName = try XCTUnwrap(model.logoImageName, provider)
+            XCTAssertEqual(imageName, asset, provider)
+            let image = try XCTUnwrap(UIImage(named: imageName), provider)
+            XCTAssertEqual(image.renderingMode, mode, provider)
+        }
+
+        try assertLogo("mistral", asset: "mistral", mode: .alwaysOriginal)
+        try assertLogo("groq", asset: "groq", mode: .alwaysTemplate)
+        try assertLogo("xai", asset: "xai", mode: .alwaysTemplate)
+        try assertLogo("lm_studio", asset: "lmstudio", mode: .alwaysTemplate)
+        try assertLogo("perplexity", asset: "perplexity", mode: .alwaysOriginal)
     }
 
     func test_logoImageName_unknown_returnsNil() {

@@ -27,6 +27,7 @@ nonisolated struct ChatMessage: Identifiable, Equatable, Sendable, Codable {
     var imageGenerationAttempted: Bool?
     var imageOperationAttempted: ImageOperation?
     var responseInterruption: ResponseInterruption?
+    let generatedOnDevice: Bool?
 
     enum ResponseInterruption: String, Sendable, Codable {
         case backgroundTaskEnded
@@ -67,7 +68,8 @@ nonisolated struct ChatMessage: Identifiable, Equatable, Sendable, Codable {
         isFavourite: Bool = false,
         imageGenerationAttempted: Bool? = nil,
         imageOperationAttempted: ImageOperation? = nil,
-        responseInterruption: ResponseInterruption? = nil
+        responseInterruption: ResponseInterruption? = nil,
+        generatedOnDevice: Bool? = nil
     ) {
         self.id = id
         self.role = role
@@ -84,6 +86,7 @@ nonisolated struct ChatMessage: Identifiable, Equatable, Sendable, Codable {
         self.imageGenerationAttempted = imageGenerationAttempted
         self.imageOperationAttempted = imageOperationAttempted
         self.responseInterruption = responseInterruption
+        self.generatedOnDevice = generatedOnDevice
     }
 
     func hasSameRequestContent(as other: ChatMessage) -> Bool {
@@ -123,6 +126,7 @@ nonisolated struct ChatMessage: Identifiable, Equatable, Sendable, Codable {
             .map { ImageOperation(rawValue: $0) ?? .unknown }
         responseInterruption = try container.decodeIfPresent(String.self, forKey: .responseInterruption)
             .map { ResponseInterruption(rawValue: $0) ?? .unknown }
+        generatedOnDevice = try container.decodeIfPresent(Bool.self, forKey: .generatedOnDevice)
     }
 }
 
@@ -246,5 +250,6 @@ private extension ChatMessage {
         case imageGenerationAttempted
         case imageOperationAttempted
         case responseInterruption
+        case generatedOnDevice
     }
 }

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Datenschutzerklärung — OpenClient</title>
   <meta name="description"
-    content="Datenschutzerklärung von OpenClient, nativer Apple-Client für Ollama, LiteLLM und jeden OpenAI-kompatiblen Server.">
+    content="Wie OpenClient Chats auf dem Gerät, Downloads von MLX-Modellen, optionale Serververbindungen und die iCloud-Synchronisierung handhabt.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
@@ -27,9 +27,10 @@
   <div class="container legal">
     <div class="legal-content">
       <h2>Zusammenfassung</h2>
-      <p>OpenClient läuft hauptsächlich auf Ihrem Gerät. Je nach Konfiguration kann die App Ihren Server und
+      <p>Sie können auf einem kompatiblen Gerät offline chatten oder eine Verbindung zu Ihrem eigenen Server
+        herstellen. Je nachdem, welche Funktionen Sie nutzen, kann OpenClient Hugging Face, Ihren Server und
         dessen Anbieter, Apple Speech, iCloud, Votice und RevenueCat kontaktieren. Ist RevenueCat eingerichtet,
-        nimmt die App beim Start auch dann Kontakt auf, wenn Sie nichts kaufen.</p>
+        nimmt die App beim Start auch dann Kontakt zu RevenueCat auf, wenn Sie nie etwas kaufen.</p>
 
       <h2>Entwicklerdienste</h2>
       <p>OpenClient nutzt kein Entwickler-Backend für Gespräche, Analysen, Telemetrie, Nutzungsverfolgung oder
@@ -44,8 +45,8 @@
           generierten Bildern; Profil-JSON; Speicher-JSON einschließlich modellgeneriertem Speicher; eigene Prompt-Vorlagen;
           sowie Lösch- oder Tombstone-Metadaten werden lokal gespeichert.</li>
         <li><strong>iCloud-Synchronisierung</strong> — diese Inhalte werden nur synchronisiert, wenn iCloud verfügbar und
-          die iCloud-Einstellung der App aktiviert ist. Das Deaktivieren stoppt künftige App-Synchronisierungen, entfernt
-          aber nicht automatisch bereits in iCloud gespeicherte Dateien.</li>
+          die iCloud-Synchronisierung in der App aktiviert ist. Das Deaktivieren stoppt künftige Synchronisierungen
+          durch die App, entfernt aber nicht automatisch bereits in iCloud gespeicherte Dateien.</li>
         <li><strong>Einstellungen</strong> — bleiben auf dem Gerät.</li>
         <li><strong>API-Schlüssel und Server-URL</strong> — ausschließlich im Geräteschlüsselbund über das iOS/macOS
           Security-Framework gespeichert. Werden niemals an den Entwickler übertragen.</li>
@@ -57,37 +58,55 @@
           dem Gerät und werden nur zwischen der Haupt-App und ihren Erweiterungen geteilt.</li>
       </ul>
 
+      <h2>Chats auf dem Gerät und Modelldownloads</h2>
+      <p>Wenn Sie Apple Intelligence oder ein installiertes MLX-Modell auswählen, erstellt OpenClient Textantworten
+        und Gesprächszusammenfassungen auf Ihrem Gerät. Ihre Einstellungen für die iCloud-Synchronisierung gelten
+        auch für diese Chats. Heruntergeladene Modelldateien bleiben auf dem Gerät und werden nicht über iCloud
+        synchronisiert. Wenn Sie ein Modell entfernen, bleiben Ihre Chats erhalten.</p>
+      <p>Wenn Sie die Downloadgröße und die Lizenz eines MLX-Modells prüfen, ruft OpenClient bei Hugging Face
+        Informationen zur Modellversion ab. Nach Ihrer Bestätigung lädt OpenClient die Modelldateien herunter und
+        überprüft sie vor der Installation. Hugging Face und die beteiligten Downloadanbieter können Ihre IP-Adresse
+        und die angeforderten Dateien sehen. Diese Anfragen enthalten weder Ihre Gespräche noch Ihre
+        Serverzugangsdaten. Siehe die <a href="https://huggingface.co/privacy">Datenschutzerklärung von Hugging Face</a>.</p>
+      <p>Servertools sind bei Chats auf dem Gerät standardmäßig deaktiviert. Wenn Sie sie für einen Chat aktivieren,
+        kann ein Tool Gesprächsdetails, Suchanfragen, Prompts oder ausgewählte Bilder an Ihren Server senden.
+        Das Modell erstellt seine Antwort weiterhin auf Ihrem Gerät. Wenn Sie zu einem Servermodell wechseln,
+        bittet OpenClient Sie um Bestätigung, da künftige Anfragen frühere Nachrichten und Anhänge enthalten können.</p>
+
       <h2>Serverkommunikation</h2>
-      <p>Die App sendet Anfragen an die angegebene URL: eine Ollama-Instanz, einen LiteLLM-Proxy oder ein anderes
-        OpenAI-kompatibles Backend. Je nach Konfiguration kann dieser Server Inhalte an vorgeschaltete Modell- oder
-        Suchanbieter weiterleiten, die sie nach eigenen Richtlinien protokollieren, speichern oder verarbeiten können.</p>
+      <p>Wenn Sie Serverfunktionen nutzen, sendet die App Anfragen an die von Ihnen angegebene Server-URL:
+        eine Ollama-Instanz, einen LiteLLM-Proxy oder ein anderes OpenAI-kompatibles Backend. Je nach Konfiguration
+        kann dieser Server Inhalte an vorgeschaltete Modell- oder Suchanbieter weiterleiten, die sie nach eigenen
+        Richtlinien protokollieren, speichern oder verarbeiten können. Anfragen können Folgendes enthalten:</p>
       <ul>
-        <li>Chat-Nachrichten und Kontext; bei nicht privaten Chats kann der effektive Kontext Profil und Speicher enthalten</li>
-        <li>Bilder und Dokumente, die Nachrichten angehängt werden (Vision)</li>
+        <li>Chatnachrichten und Gesprächskontext. Bei nicht privaten Chats kann der tatsächlich verwendete Kontext
+          Daten aus Ihrem Profil und dem Speicher enthalten.</li>
+        <li>Bilder und Dokumente, die Sie an Nachrichten anhängen (Vision)</li>
         <li>Audiodaten für die Sprachtranskription: Je nach ausgewählter Transkriptionseinstellung werden Audiodaten
           entweder über <code>/v1/audio/transcriptions</code> an Ihren konfigurierten Server gesendet oder mit Apples
           Speech-Framework verarbeitet. Apple Speech kann Audio gemäß Apples Plattformverhalten und Einstellungen
           verarbeiten; eine Verarbeitung auf dem Gerät ist nicht garantiert.</li>
         <li>Text für die Sprachsynthese (Text-to-Speech über <code>/v1/audio/speech</code>)</li>
         <li>Eingabeaufforderungen für die Bildgenerierung; generierte Bilder kommen in kompatiblen Chat-Completion-Antworten an</li>
-        <li>Websuchanfragen, die Ihr LiteLLM-Server an den serverseitig konfigurierten Suchanbieter weiterleitet (z. B.
-          Brave, Tavily, DuckDuckGo). Die App kontaktiert Suchanbieter niemals direkt.</li>
+        <li>Websuchanfragen, die Ihr LiteLLM-Server an den von Ihnen auf dem Server konfigurierten Suchanbieter
+          weiterleitet (z. B. Brave, Tavily, DuckDuckGo). Die App kontaktiert Suchanbieter niemals direkt.</li>
         <li>Tool-Call-Eingaben und -Ausgaben, wenn der Agentenmodus aktiv ist</li>
       </ul>
       <p>Der Entwickler erhält diese Kommunikation nicht, außer er betreibt den von Ihnen konfigurierten Server oder Anbieter.</p>
 
       <h2>Geteilte und importierte Inhalte</h2>
-      <p>Inhalte, die über die Erweiterung „Teilen", das benutzerdefinierte URL-Schema (<code>openclient://</code>),
-        Drag &amp; Drop oder Apple Kurzbefehle empfangen werden, werden vollständig auf Ihrem Gerät verarbeitet und nur
-        auf Ihrem Gerät verarbeitet und können bei einer Anfrage an den konfigurierten Server und dessen vorgeschaltete
-        Anbieter gesendet werden. Der Entwickler erhält sie ansonsten nicht.</p>
+      <p>Die App verarbeitet Inhalte, die sie über die Teilen-Erweiterung, das benutzerdefinierte URL-Schema
+        (<code>openclient://</code>), Drag &amp; Drop oder Apple Kurzbefehle erhält, auf Ihrem Gerät. Wenn Sie
+        diese Inhalte in einer Anfrage verwenden, können sie an den von Ihnen konfigurierten Server und dessen
+        vorgeschaltete Anbieter gesendet werden. Der Entwickler erhält sie ansonsten nicht.</p>
 
       <h2>Drittanbieter-Abhängigkeiten und Analysen</h2>
       <p>OpenClient enthält VoticeSDK, ConfettiSwiftUI und RevenueCat. Der Entwickler kann in RevenueCat den
         Kaufverlauf und Kaufstatistiken einsehen. OpenClient wertet Ihre Gespräche nicht für Statistiken aus und
         verfolgt Sie nicht zu Werbezwecken. SwiftLint wird nur beim Erstellen der App verwendet.</p>
-      <p>VoticeSDK stellt das optionale Feedback-Board bereit. Feedback kann anonym, ohne Konto oder Pflichtnamen,
-        eingereicht werden. Beim Konfigurieren, Öffnen oder Nutzen können eine zufällige dauerhafte Gerätekennung und
+      <p>VoticeSDK stellt in den Einstellungen das optionale Feedback-Board bereit. Sie können Feedback anonym
+        einreichen, ohne ein Konto anzulegen oder einen Namen anzugeben. Beim Konfigurieren, Öffnen oder Nutzen
+        des Boards können eine zufällig erzeugte dauerhafte Gerätekennung und
         technische Daten wie Plattform, Sprache und App-Version/Build übertragen werden, um Vorschläge, Kommentare und
         Stimmen zu verwalten und Duplikate zu verhindern. Die Kennung enthält nicht direkt Name, E-Mail, API-Zugangsdaten
         oder Gespräche. Optionaler Text, Bilder und Spitzname werden nur auf Ihre Entscheidung gesendet. Feedback und
@@ -121,8 +140,9 @@
          Diese Transparenz ermöglicht es Ihnen, den Umgang der App mit Daten zu prüfen.</p>
 
       <h2>Datenschutz für Kinder</h2>
-      <p>Die App fordert wissentlich keine personenbezogenen Daten von Kindern unter 13 Jahren an. Übermitteln Sie Daten
-        eines Kindes nicht über Chats, Anhänge, Sprache, Suchen oder Feedback, sofern Sie nicht rechtlich befugt sind.</p>
+      <p>Die App fordert wissentlich keine personenbezogenen Daten von Kindern unter 13 Jahren an. Übermitteln Sie
+        personenbezogene Daten eines Kindes nur dann über Chats, Anhänge, Sprache, Suchanfragen oder Feedback,
+        wenn Sie rechtlich dazu befugt sind.</p>
 
       <h2>Änderungen dieser Richtlinie</h2>
       <p>Wenn diese Richtlinie aktualisiert wird, werden die Änderungen auf dieser Seite mit einem aktualisierten
@@ -137,7 +157,7 @@
         personenbezogenen Daten.</p>
     </div>
 
-    <p class="legal-updated">Zuletzt aktualisiert: 12. Dezember 2026</p>
+    <p class="legal-updated">Zuletzt aktualisiert: 14. Dezember 2026</p>
   </div>
 </body>
 

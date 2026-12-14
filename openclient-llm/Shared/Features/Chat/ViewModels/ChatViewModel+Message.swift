@@ -29,6 +29,16 @@ extension ChatViewModel {
     }
 
     func streamWithWebSearch(_ context: SendMessageContext) async {
+        await runTurn(context)
+        guard context.selectedModel.isOnDevice else { return }
+        if context.modelId != LLMModel.appleDeviceID {
+            await MLXChatRuntime.shared.waitForGeneration()
+        }
+        deviceModels.endUse(context.modelId)
+        updateDeviceModels()
+    }
+
+    private func runTurn(_ context: SendMessageContext) async {
         guard !Task.isCancelled, isActiveStream(context.assistantId),
               case .loaded(let loadedState) = state, loadedState.chatID == context.chatID else { return }
         if context.selectedModel.mode == .imageGeneration {
@@ -57,6 +67,8 @@ extension ChatViewModel {
             model: model
         ) else { return }
 
+        guard validateDeviceImages(loadedState.pendingAttachments, in: loadedState),
+              reserveModel(model, in: loadedState, sendingDraft: true) else { return }
         if activeAssistantMessageId != nil {
             cancelActiveStreaming()
             guard case .loaded(var loadedState) = state else { return }
@@ -85,7 +97,9 @@ extension ChatViewModel {
         loadedState.pendingAttachments = []
         loadedState.isStreaming = true
         loadedState.errorMessage = nil
-        let assistantMessage = ChatMessage(role: .assistant, content: "")
+        let assistantMessage = ChatMessage(
+            role: .assistant, content: "", generatedOnDevice: model.isOnDevice ? true : nil
+        )
         loadedState.messages.append(assistantMessage)
         loadedState.responseRevision += 1
         refreshContextUsage(in: &loadedState)
@@ -110,7 +124,7 @@ extension ChatViewModel {
         let currentMessages = loadedState.messages.filter { $0.id != assistantId }
         let systemPrompt = loadedState.systemPrompt
         let parameters = configuration.parameters
-        let webSearchEnabled = loadedState.isWebSearchEnabled
+        let webSearchEnabled = loadedState.effectiveSearch
         let modelCapabilities = model.capabilities
         let contextWindowTokens = configuration.contextWindowTokens
         let conversationConfiguration = loadedState.modelConfiguration

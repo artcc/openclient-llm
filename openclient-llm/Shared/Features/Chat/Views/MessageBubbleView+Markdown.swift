@@ -9,8 +9,22 @@
 import SwiftUI
 
 extension MessageBubbleView {
+    @ViewBuilder
+    var markdownContent: some View {
+        if isStreaming || renderedMarkdown.source != message.content || renderedMarkdown.blocks.isEmpty {
+            unformattedMessageTextView
+                .task(id: isStreaming ? nil : message.content) {
+                    await renderMarkdownIfNeeded()
+                }
+        } else {
+            blocksView
+        }
+    }
+}
+
+private extension MessageBubbleView {
     var unformattedMessageTextView: some View {
-        let text = Text(message.content).foregroundColor(.primary)
+        let text = Text(verbatim: message.content)
         let cursor = isStreaming
             ? Text("█").foregroundColor(cursorVisible ? .primary : .clear)
             : Text("")
@@ -19,7 +33,6 @@ extension MessageBubbleView {
             .accessibilityLabel(Text(verbatim: message.content))
             .accessibilityValue(isStreaming ? String(localized: "Generating response") : "")
             .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     var blocksView: some View {
@@ -49,7 +62,12 @@ extension MessageBubbleView {
                 case .taskList(let items):
                     TaskListView(items: items, inlineContent: renderedMarkdown.inlineContent)
                 case .image(let alt, let url):
-                    MarkdownImageView(alt: alt, urlString: url, onLayoutChanged: onLayoutChanged)
+                    if blocksRemoteImages || message.generatedOnDevice == true {
+                        Label(alt.isEmpty ? String(localized: "Remote image blocked") : alt, systemImage: "photo")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        MarkdownImageView(alt: alt, urlString: url, onLayoutChanged: onLayoutChanged)
+                    }
                 case .footnote:
                     EmptyView()
                 }
@@ -75,21 +93,17 @@ extension MessageBubbleView {
 
     func textBlockView(_ content: String) -> some View {
         MarkdownInlineText(renderedMarkdown.attributedString(for: content))
-            .foregroundStyle(Color.primary)
             .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     func headingBlockView(_ text: String, level: Int) -> some View {
         MarkdownInlineText(renderedMarkdown.attributedString(for: text))
             .font(headingFont(level))
             .fontWeight(.semibold)
-            .foregroundStyle(Color.primary)
             .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func headingFont(_ level: Int) -> Font {
+    func headingFont(_ level: Int) -> Font {
         switch level {
         case 1: .title
         case 2: .title2

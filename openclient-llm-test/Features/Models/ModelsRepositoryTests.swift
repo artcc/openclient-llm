@@ -11,6 +11,30 @@ import XCTest
 
 @MainActor
 final class ModelsRepositoryTests: XCTestCase {
+    func test_fetchModelInfo_routedModels_preferExplicitProviderThenOuterRoute() async throws {
+        // Given
+        let response = try decodeModelInfo("""
+        {
+            "data": [
+                {"model_name": "local", "litellm_params": {"model": "lm_studio/mistral/example"}},
+                {"model_name": "explicit", "litellm_params": {"model": "mistral/example"},
+                 "model_info": {"litellm_provider": "groq"}},
+                {"model_name": "unknown", "litellm_params": {"model": "custom/xai/example"}}
+            ]
+        }
+        """)
+        let apiClient = MockAPIClient()
+        apiClient.requestResult = response
+        let sut = ModelsRepository(apiClient: apiClient)
+
+        // When
+        let models = try await sut.fetchModelInfo()
+
+        // Then
+        XCTAssertEqual(models.map(\.providerName), ["LM Studio", "Groq", ""])
+        XCTAssertEqual(models.map(\.provider), [.local, .cloud, .cloud])
+    }
+
     func test_fetchModelInfo_chatWithImageOutput_preservesModeAndCapabilities() async throws {
         // Given
         let response = try decodeModelInfo("""

@@ -13,6 +13,25 @@ import XCTest
 
 @MainActor
 extension ConversationListViewModelTests {
+    func test_send_repeatedRefreshTaps_ignoresDuplicatesUntilReloadFinishes() async {
+        // Given
+        sut = makeViewModel(state: .loaded(.init()))
+        mockLoadConversations.result = .success([])
+
+        // When
+        sut.send(.refreshTapped)
+        sut.send(.refreshTapped)
+
+        // Then
+        XCTAssertTrue(sut.isRefreshingManually)
+        await waitUntil { !self.sut.isRefreshingManually }
+        XCTAssertEqual(mockSyncConversations.executeCallCount, 1)
+
+        sut.send(.refreshTapped)
+        await waitUntil { !self.sut.isRefreshingManually }
+        XCTAssertEqual(mockSyncConversations.executeCallCount, 2)
+    }
+
     func test_send_refreshTapped_synchronizesBeforeReloadingConversations() async throws {
         // Given
         mockLoadConversations.result = .success([])
