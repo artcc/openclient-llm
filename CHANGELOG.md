@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Enlarged the macOS menu bar chat window from 380 × 540 pt to 450 × 650 pt to show more of the conversation.
-- The model picker in the macOS menu bar chat now uses 14 pt Poppins Regular instead of 17 pt Poppins SemiBold.
+- The chat model picker now uses 14 pt Poppins Regular instead of 17 pt Poppins SemiBold on iOS, iPadOS, and macOS, including the menu bar chat.
 - Remote Config now supports up to 256 MLX catalog entries and skips invalid or duplicate offers.
 - Expanded support for MLX models from Hugging Face, with model size and context limits based on device memory.
 - On-device MLX chat now supports more tool call formats and rejects ambiguous or incomplete calls.
