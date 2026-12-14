@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
-## [1.8.0-build-153] - Unreleased
+## [1.8.0-build-156] - 2026-12-14
 
 ### Added
 
@@ -20,6 +20,12 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guideli
 - Debug logs report on-device model download, verification, installation and inference failures.
 - Shift-Return now inserts a line break in the macOS chat composer, just like Option-Return.
 - Sent messages now display Markdown formatting, including lists, code blocks, and tables, just like assistant replies.
+
+### Fixed
+
+- The OpenAI logo now appears in white in Dark Mode so it stays visible in the Models list and model details.
+- Removing a downloaded model now clears its checkmark in Models and leaves new chats without a default if it was selected.
+- The server tools button and the warning for unavailable on-device models now have a glass background and more space above the message field for easier reading while scrolling.
 
 ### Security
 

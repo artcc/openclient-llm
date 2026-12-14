@@ -396,6 +396,20 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(loadedState.selectedModel?.id, "llama3")
     }
 
+    func test_send_removedDeviceDefault_waitsForExplicitSelection() async {
+        let server = LLMModel(id: "server")
+        sut.settingsManager.setSelectedModelId(nil)
+        mockFetchModels.result = .success([server])
+        sut.send(.viewAppeared)
+        await sut.loadTask?.value
+        guard case .loaded(let state) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertEqual(state.availableModels, [server])
+        XCTAssertNil(state.selectedModel)
+        XCTAssertNil(sut.mcpDiscoveryTask)
+        sut.send(.modelSelected(server))
+        XCTAssertEqual(mockSaveSelectedModel.savedModelId, server.id)
+    }
+
     func test_send_viewAppeared_withInvalidSavedModel_fallsBackToFirst() async throws {
         // Given
         let models = [LLMModel(id: "gpt-4"), LLMModel(id: "llama3")]

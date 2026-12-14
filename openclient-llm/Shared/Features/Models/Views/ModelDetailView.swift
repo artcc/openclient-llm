@@ -131,7 +131,7 @@ private extension ModelDetailView {
     var headerSection: some View {
         Section {
             HStack(alignment: .top, spacing: 12) {
-                providerLogo
+                ModelProviderLogo(model: model)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.displayName)
@@ -267,24 +267,6 @@ private extension ModelDetailView {
         let capabilities = LLMModel.Capability.allCases.filter { $0 != .text && selectedCapabilities.contains($0) }
         onSave(usesAutomaticCapabilities ? nil : capabilities)
         dismiss()
-    }
-
-    var providerLogo: some View {
-        Group {
-            if let imageName = model.logoImageName {
-                Image(imageName)
-                    .resizable()
-                    .scaledToFit()
-            } else {
-                Image(systemName: model.provider.genericLogoSystemName)
-                    .resizable()
-                    .scaledToFit()
-                    .padding(6)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(width: 32, height: 32)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     var hasPricing: Bool {

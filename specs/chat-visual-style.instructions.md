@@ -101,6 +101,8 @@ applyTo: "{openclient-llm/Shared/Features/Chat/**/*.swift,openclient-llm/Shared/
 - On macOS, Return sends the message. Shift-Return and Option-Return insert a newline at the current selection.
 - Reflect action availability explicitly. Sending, stopping, attaching, speaking, and tool-related controls must match the
   current model selection, input, permission, capability, and streaming state.
+- Present the server-tools control and unavailable on-device model notice on their own regular glass pill above
+  the composer, with 8 pt of separation. Tint the enabled control with the accent color and let server names wrap.
 - Preserve draft content and pending attachments across incidental layout or focus changes.
 - For existing non-private chats, save unsent composer text verbatim after a short pause and flush pending edits when
   leaving the chat or moving into the background. Restore the draft for the opened chat, including after relaunch.

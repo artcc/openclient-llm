@@ -69,8 +69,7 @@ final class DeviceModelManagerTests: XCTestCase {
             name: "Another", repoID: "Qwen/Qwen3-4B-MLX-4bit", revision: offer.revision
         )
         let first = try installation(offer)
-        let second = try installation(other)
-        let manager = makeManager(Store(installed: [first, second]))
+        let manager = makeManager(Store(installed: [first, try installation(other)]))
         appleReason = "Not available"
         let changed = XCTNSNotificationExpectation(
             name: .deviceModelsDidChange, object: nil, notificationCenter: notifications
@@ -349,7 +348,8 @@ final class DeviceModelManagerTests: XCTestCase {
             unload: { self.unloaded.append($0) },
             reset: { self.didReset = true }
         )
-        return DeviceModelManager(store: store, runtime: runtime, notifications: notifications) { self.offers }
+        return DeviceModelManager(store: store, runtime: runtime, settingsManager: MockSettingsManager(),
+                                  notifications: notifications) { self.offers }
     }
 }
 

@@ -232,7 +232,7 @@ private extension ModelsView {
             } label: {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 12) {
-                        providerLogo(model)
+                        ModelProviderLogo(model: model)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(model.displayName)
                                 .font(.body.weight(.medium))
@@ -299,24 +299,6 @@ private extension ModelsView {
         .accessibilityLabel(String(localized: "Model Info"))
     }
 
-    func providerLogo(_ model: LLMModel) -> some View {
-        Group {
-            if let imageName = model.logoImageName {
-                Image(imageName)
-                    .resizable()
-                    .scaledToFit()
-            } else {
-                Image(systemName: model.provider.genericLogoSystemName)
-                    .resizable()
-                    .scaledToFit()
-                    .padding(6)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(width: 32, height: 32)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-    }
-
     func capabilityTags(_ capabilities: [LLMModel.Capability]) -> some View {
         FlowLayout(spacing: 4) {
             ForEach(capabilities.sorted {
@@ -361,7 +343,7 @@ private extension ModelsView {
 
         return Button(action: onSelect) {
             HStack(spacing: 12) {
-                providerLogo(model)
+                ModelProviderLogo(model: model)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.displayName)
                         .font(.body.weight(.medium))

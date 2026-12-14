@@ -78,29 +78,52 @@ extension ChatView {
     @ViewBuilder
     func deviceStatus(_ current: ChatViewModel.LoadedState) -> some View {
         if current.unavailableDeviceID != nil {
-            Label(
+            deviceStatusLabel(
                 String(localized: "On-device model unavailable. Check Models or select another model."),
                 systemImage: "exclamationmark.triangle"
             )
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal)
-        } else if let consent = current.deviceToolConsent {
+            .glassEffect(.regular, in: .rect(cornerRadius: 22))
+            .padding(.horizontal, 16)
+            .padding(.bottom, 8)
+        } else if let access = current.deviceToolConsent ?? viewModel.serverToolOffer(for: current) {
+            let enabled = current.deviceToolConsent != nil
             Button {
-                viewModel.send(.serverToolsChanged(nil))
+                if enabled {
+                    viewModel.send(.serverToolsChanged(nil))
+                } else {
+                    serverAction = .tools(access)
+                }
             } label: {
-                Label(String(localized: "Disable server tools: \(consent.server)"), systemImage: "network")
+                deviceStatusLabel(
+                    enabled
+                        ? String(localized: "Disable server tools: \(access.server)")
+                        : String(localized: "Enable server tools"),
+                    systemImage: "network"
+                )
             }
-            .font(.footnote)
-        } else if let offer = viewModel.serverToolOffer(for: current) {
-            Button {
-                serverAction = .tools(offer)
-            } label: {
-                Label(String(localized: "Enable server tools"), systemImage: "network")
-            }
-            .font(.footnote)
-            .disabled(current.isStreaming)
+            .buttonStyle(.plain)
+            .glassEffect(
+                enabled ? .regular.tint(Color.appAccent.opacity(0.3)).interactive() : .regular.interactive(),
+                in: .rect(cornerRadius: 22)
+            )
+            .disabled(!enabled && current.isStreaming)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 8)
         }
+    }
+
+    private func deviceStatusLabel(_ title: String, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(.primary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+#if os(iOS)
+            .frame(minHeight: 44)
+#endif
+            .contentShape(.rect(cornerRadius: 22))
     }
 
     enum ServerAction {

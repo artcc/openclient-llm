@@ -160,6 +160,10 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
 - Show ready entries in the existing chat selector with a readable name and on-device indicator. Allow selection as
   the default through `SettingsManager`. Downloading or discovering a model does not change the default. Refresh
   availability across open windows after install, removal, reset, or system changes without retargeting a turn.
+- After successful explicit removal, clear the default only if it still identifies the removed model. Do not mark
+  uninstalled downloads as selected. Persist this cleared state separately from first run: new chats must wait for
+  explicit selection, even after reinstallation, without server fallback or tool discovery. A failed or blocked
+  removal or temporary unavailability does not clear the preference. Keep saved conversations' model IDs intact.
 - Resolve a saved conversation before the new-chat default. If a referenced on-device model is missing, incompatible,
   or unavailable, keep history and drafts accessible, disable generation, and offer installation, system guidance,
   or explicit model selection. Never fall through to the first server model. Apply this to new chats, restored chats,

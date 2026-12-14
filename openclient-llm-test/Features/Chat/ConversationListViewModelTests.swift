@@ -125,6 +125,17 @@ final class ConversationListViewModelTests: XCTestCase {
         XCTAssertEqual(selectedConversation?.modelId, "llama3")
     }
 
+    func test_send_newConversationAfterDefaultRemoval_doesNotChooseFirstServerModel() {
+        mockSettingsManager.setSelectedModelId(nil)
+        sut.updateLoadedState(.init(availableModels: [LLMModel(id: "server")]))
+        var conversation: Conversation?
+        sut.onNewConversation = { conversation = $0 }
+
+        sut.send(.newConversationTapped)
+
+        XCTAssertEqual(conversation?.modelId, "")
+    }
+
     func test_send_newConversationTapped_noModels_createsConversationWithEmptyModelId() async throws {
         // Given
         mockLoadConversations.result = .success([])

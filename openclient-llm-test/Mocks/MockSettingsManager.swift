@@ -20,6 +20,7 @@ final class MockSettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     var chatIDHeaderName: String?
     var mcpAuthorizationScope: String = "test-scope"
     var selectedModelId: String?
+    private(set) var requiresModelSelection = false
     var modelCapabilityOverrides: [String: [String: [LLMModel.Capability]]] = [:]
     var selectedTTSModelId: String?
     var selectedSTTModelId: String?
@@ -110,6 +111,7 @@ final class MockSettingsManager: SettingsManagerProtocol, @unchecked Sendable {
 
     func setSelectedModelId(_ value: String?) {
         selectedModelId = value
+        requiresModelSelection = value == nil
     }
 
     func getIsCloudSyncEnabled() -> Bool {
@@ -350,6 +352,7 @@ final class MockSettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         serverBaseURL = ""
         apiKey = ""
         selectedModelId = nil
+        requiresModelSelection = false
         selectedTTSModelId = nil
         selectedSTTModelId = nil
         selectedRealtimeModelId = nil

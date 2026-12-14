@@ -15,7 +15,6 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
 
     private enum Keys {
         static let isOnboardingCompleted = "isOnboardingCompleted"
-        static let selectedModelId = "selectedModelId"
         static let isCloudSyncEnabled = "isCloudSyncEnabled"
         static let lastSuccessfulCloudSyncDate = "lastSuccessfulCloudSyncDate"
         static let acceptedCloudAccountFingerprint = "acceptedCloudAccountFingerprint"
@@ -78,22 +77,8 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         defaults.set(value, forKey: Keys.isOnboardingCompleted)
     }
 
-    func getSelectedModelId() -> String? {
-        if let id = defaults.dictionary(forKey: Keys.selectedModelId)?["onDevice"] as? String,
-           LLMModel.isDeviceID(id) { return id }
-        return serverSelection(forKey: Keys.selectedModelId)
-    }
-
-    func setSelectedModelId(_ value: String?) {
-        if let value, LLMModel.isDeviceID(value) {
-            defaults.set(["onDevice": value], forKey: Keys.selectedModelId)
-        } else {
-            defaults.set(value.map(LLMModel.serverWireID), forKey: Keys.selectedModelId)
-        }
-    }
-
     // Server preferences predate the catalog namespace and store literal wire IDs.
-    private func serverSelection(forKey key: String) -> String? {
+    func serverSelection(forKey key: String) -> String? {
         defaults.string(forKey: key).map(LLMModel.serverCatalogID)
     }
 
@@ -273,7 +258,7 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     func deleteAll() {
         let wasCloudSyncEnabled = getIsCloudSyncEnabled()
         defaults.removeObject(forKey: Keys.isOnboardingCompleted)
-        defaults.removeObject(forKey: Keys.selectedModelId)
+        resetSelectedModel()
         defaults.removeObject(forKey: Keys.isCloudSyncEnabled)
         defaults.removeObject(forKey: Keys.lastSuccessfulCloudSyncDate)
         defaults.removeObject(forKey: Keys.acceptedCloudAccountFingerprint)

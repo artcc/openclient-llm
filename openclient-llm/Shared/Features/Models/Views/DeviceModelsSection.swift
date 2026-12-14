@@ -18,7 +18,8 @@ struct DeviceModelsSection: View {
         let entries = manager.entries
         Section {
             ForEach(entries) { entry in
-                DeviceModelRow(entry: entry, isSelected: entry.id == viewModel.selectedModelID) {
+                let installed = entry.offer == nil || entry.installation != nil
+                DeviceModelRow(entry: entry, isSelected: installed && entry.id == viewModel.selectedModelID) {
                     if entry.isReady {
                         viewModel.send(.modelTapped(entry.model))
                     } else {

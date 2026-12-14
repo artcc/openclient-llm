@@ -46,7 +46,7 @@ extension ChatViewModel {
             ),
             mcpToolPermissions: mcpToolPermissions(for: mcpTools)
         )
-        loadedState.resolveSelection(preferred: getChatPreferencesUseCase.getSelectedModelId())
+        resolveInitialSelection(in: &loadedState)
         refreshContextUsage(in: &loadedState)
         return loadedState
     }

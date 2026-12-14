@@ -61,7 +61,14 @@ struct LLMModel: Identifiable, Equatable, Sendable {
         case "Ollama": "ollama"
         case "Google": "gemini"
         case "DeepSeek": "deepseek"
+        case "Kimi", "Moonshot AI": "kimi"
+        case "Qwen": "qwen"
         case "vLLM": "vllm"
+        case "Mistral": "mistral"
+        case "Groq": "groq"
+        case "xAI": "xai"
+        case "LM Studio": "lmstudio"
+        case "Perplexity": "perplexity"
         default: nil
         }
     }
@@ -214,6 +221,10 @@ extension LLMModel {
                 "vertex_ai_beta": "Google",
                 "gemini": "Google",
                 "deepseek": "DeepSeek",
+                "kimi": "Kimi",
+                "moonshot": "Moonshot AI",
+                "moonshotai": "Moonshot AI",
+                "qwen": "Qwen",
                 "cohere": "Cohere",
                 "mistral": "Mistral",
                 "groq": "Groq",

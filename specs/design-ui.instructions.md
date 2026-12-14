@@ -115,6 +115,9 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 
 ## Models Catalog
 
+- Use the same provider logo in model rows, audio rows, and model details. Match the provider, not the model ID.
+  Tint monochrome templates (OpenAI, Groq, xAI, LM Studio) with the primary color in both appearances;
+  preserve full-color artwork.
 - While the initial server catalog loads, center one spinner below the storage text in the On Device footer so it
   has no row background, separator or visible label. Keep available models interactive. For subsequent refreshes,
   center progress over the refresh icon without resizing the button or inserting rows. During pull-to-refresh,

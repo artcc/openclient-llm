@@ -95,6 +95,7 @@ final class ModelsViewModel {
     @ObservationIgnored private var serverTask: Task<Void, Never>?
     private var deviceTask: Task<Void, Never>?
     @ObservationIgnored private var configurationChanges: AnyCancellable?
+    @ObservationIgnored private var modelRemovals: AnyCancellable?
     private var hasStartedInitialLoad = false
 
     // MARK: - Init
@@ -109,6 +110,10 @@ final class ModelsViewModel {
         self.fetchModelsUseCase = fetchModelsUseCase
         self.settingsManager = settingsManager
         self.deviceModels = deviceModels
+        modelRemovals = deviceModels.modelRemovals.sink { [weak self] id in
+            guard let self, self.selectedModelID == id else { return }
+            self.reloadSelection()
+        }
         configurationChanges = NotificationCenter.default.publisher(for: .serverConfigurationDidChange)
             .merge(with: NotificationCenter.default.publisher(for: .appDataDidReset))
             .receive(on: DispatchQueue.main)
@@ -166,7 +171,16 @@ private extension ModelsViewModel {
             refreshServer()
         } else if !hasStartedInitialLoad {
             loadModels()
-        } else if case .loaded(var loaded) = state {
+        } else {
+            reloadSelection()
+        }
+    }
+
+    func reloadSelection() {
+        switch state {
+        case .loading:
+            loadingSelection = settingsManager.getSelectedModelId()
+        case .loaded(var loaded):
             loaded.selectedModelId = settingsManager.getSelectedModelId()
             state = .loaded(loaded)
         }
