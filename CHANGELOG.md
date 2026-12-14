@@ -5,9 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-## [1.8.5-build-158] - Unreleased
+## [1.8.5-build-159] - Unreleased
 
 ### Added
 
@@ -21,6 +19,7 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guideli
 - Expanded support for MLX models from Hugging Face, with model size and context limits based on device memory.
 - On-device MLX chat now supports more tool call formats and rejects ambiguous or incomplete calls.
 - Each list on the Models screen now shows up to five models by default and lets you expand or collapse longer lists independently.
+- GitHub issues and pull requests are now reserved for maintainers; users can report bugs and suggest features in the app under Settings → Suggest Features.
 
 ## [1.8.0-build-157] - 2026-12-14
 

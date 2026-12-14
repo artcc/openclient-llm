@@ -9,4 +9,4 @@ Hi there! We've got some great new features for you in this update.
 
 Thanks for your continued support and for helping us build the best possible LLM client together.
 
-Remember: you can suggest and vote on new features from the Feedback section in Settings.
+Remember: you can suggest and vote on new features in Settings → Suggest Features.

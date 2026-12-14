@@ -9,4 +9,4 @@
 
 Gracias por seguir apoyándonos y por ayudarnos a crear juntos el mejor cliente posible para modelos de lenguaje.
 
-Recuerda que puedes proponer nuevas funciones y votar por ellas desde la sección Feedback de Ajustes.
+Recuerda que puedes proponer nuevas funciones y votar por ellas en Ajustes → Sugerir funciones.
