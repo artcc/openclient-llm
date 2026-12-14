@@ -20,6 +20,7 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guideli
 - Remote Config now supports up to 256 MLX catalog entries and skips invalid or duplicate offers.
 - Expanded support for MLX models from Hugging Face, with model size and context limits based on device memory.
 - On-device MLX chat now supports more tool call formats and rejects ambiguous or incomplete calls.
+- Each list on the Models screen now shows up to five models by default and lets you expand or collapse longer lists independently.
 
 ## [1.8.0-build-157] - 2026-12-14
 
