@@ -18,7 +18,7 @@ nonisolated struct MLXGenerationDefaults: Sendable {
     }
 
     private struct Text: Decodable {
-        let vocabSize: Int
+        let vocabSize: Int?
         let maxOutputTokens: Int?
     }
 

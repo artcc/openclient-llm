@@ -96,17 +96,20 @@ final class DeviceModelManager {
 
     var totalBytes: Int64? {
         guard let inventory else { return nil }
-        return transfers.reduce(inventory.totalBytes) { total, item in
-            let (repoID, transfer) = item
-            guard !inventory.installed.contains(where: { $0.plan.offer.repoID == repoID }) else { return total }
+        var total = inventory.totalBytes
+        for (repoID, transfer) in transfers {
+            guard !inventory.installed.contains(where: { $0.plan.offer.repoID == repoID }) else { continue }
             let received: Int64 = switch transfer.phase {
             case .downloading(let bytes): bytes
             case .verifying: transfer.plan?.totalBytes ?? 0
             default: 0
             }
             // Progress includes resumed bytes and may overlap a refresh from another window.
-            return total + max(0, received - inventory.partialBytes[repoID, default: 0])
+            let additional = max(0, received - inventory.partialBytes[repoID, default: 0])
+            guard additional <= Int64.max - total else { return nil }
+            total += additional
         }
+        return total
     }
 
     var entries: [Entry] {
@@ -174,7 +177,7 @@ final class DeviceModelManager {
 
     func reloadOffers() {
         guard !isResetting else { return }
-        offers = catalog().filter(\.isTrusted)
+        offers = catalog().filter(\.hasValidFormat)
         checkCompatibility()
         publishReadyModels()
     }
@@ -267,7 +270,7 @@ extension DeviceModelManager {
         unavailableReasons.removeAll()
         for entry in entries {
             guard let offer = entry.offer, !isInUse(entry.id) else { continue }
-            if !offer.isTrusted || entry.plan?.hasTrustedSource == false {
+            if !offer.hasValidFormat || entry.plan?.hasTrustedSource == false {
                 unavailableReasons[offer.repoID] = String(localized: "This model source is no longer supported.")
             } else if entry.installation?.supportsArchitecture == false {
                 unavailableReasons[offer.repoID] = DeviceModelStoreError.unsupported.errorDescription

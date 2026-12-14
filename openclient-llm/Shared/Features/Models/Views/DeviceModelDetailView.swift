@@ -153,7 +153,7 @@ private struct DeviceModelDetails: View {
         }
         if let plan = entry.plan {
             Section("Download") {
-                LabeledContent("License", value: plan.license)
+                LabeledContent("License", value: plan.license ?? String(localized: "Unknown"))
                 LabeledContent("Download size", value: deviceModelBytes(plan.totalBytes))
                 if entry.installation != nil {
                     LabeledContent("Installed model files", value: deviceModelBytes(plan.totalBytes))
@@ -168,15 +168,15 @@ private struct DeviceModelDetails: View {
     @ViewBuilder
     private func source(_ offer: DeviceModelOffer) -> some View {
         LabeledContent("Runtime", value: entry.model.providerName)
-        if offer.isTrusted, let publisher = offer.repoID.split(separator: "/").first {
+        if offer.hasValidFormat, let publisher = offer.repoID.split(separator: "/").first {
             if offer.isConversion {
-                if let plan = entry.plan, plan.hasTrustedSource,
+                if let plan = entry.plan, plan.hasTrustedSource, plan.originalRepository != offer.repoID,
                    let original = plan.originalRepository.split(separator: "/").first {
                     LabeledContent("Original developer", value: String(original))
                 }
                 LabeledContent("Converted by", value: String(publisher))
             } else {
-                LabeledContent("Original developer", value: String(publisher))
+                LabeledContent("Provider", value: String(publisher))
             }
             if let hub = URL(string: "https://huggingface.co") {
                 let release = hub.appending(path: offer.repoID).appending(path: "tree").appending(path: offer.revision)

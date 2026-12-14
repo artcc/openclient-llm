@@ -76,7 +76,7 @@ nonisolated struct DeviceModelDisk: Sendable {
             guard let data = try stateData(in: folder) else { return nil }
             return try decodeState(data, in: folder)
         } catch DeviceModelStoreError.invalidMetadata {
-            guard offer.isTrusted, !protectingInstallation else { throw DeviceModelStoreError.invalidMetadata }
+            guard offer.hasValidFormat, !protectingInstallation else { throw DeviceModelStoreError.invalidMetadata }
         }
 
         try publish(State(), in: folder)
@@ -217,6 +217,7 @@ nonisolated struct DeviceModelDisk: Sendable {
             let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
             if values.isRegularFile == true {
                 let bytes = Int64(values.fileSize ?? 0)
+                guard bytes >= 0, bytes <= Int64.max - total else { throw DeviceModelStoreError.storage }
                 total += bytes
                 countFile(url, bytes)
             }

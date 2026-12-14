@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
+## [1.8.5-build-158] - Unreleased
+
+### Added
+
+- A card at the top of Models shows the default model for new chats, identifies its source (On Device, Local, or Cloud), and opens its details.
+
+### Changed
+
+- Enlarged the macOS menu bar chat window from 380 × 540 pt to 450 × 650 pt to show more of the conversation.
+- The model picker in the macOS menu bar chat now uses 14 pt Poppins Regular instead of 17 pt Poppins SemiBold.
+- Remote Config now supports up to 256 MLX catalog entries and skips invalid or duplicate offers.
+- Expanded support for MLX models from Hugging Face, with model size and context limits based on device memory.
+- On-device MLX chat now supports more tool call formats and rejects ambiguous or incomplete calls.
+- Each list on the Models screen now shows up to five models by default and lets you expand or collapse longer lists independently.
+
 ## [1.8.0-build-157] - 2026-12-14
 
 ### Added

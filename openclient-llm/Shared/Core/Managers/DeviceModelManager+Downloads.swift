@@ -88,7 +88,7 @@ private extension DeviceModelManager {
     func requestDownload(_ action: Action, for current: Entry, expectedPhase: Phase) -> Task<Void, Never>? {
         guard let store, let offer = current.offer, current.unavailableReason == nil,
               current.installation == nil, current.phase == expectedPhase,
-              transfers[offer.repoID]?.task == nil, offer.isTrusted else { return nil }
+              transfers[offer.repoID]?.task == nil, offer.hasValidFormat else { return nil }
         let repoID = offer.repoID
         if action == .prepare, current.plan == nil {
             return start(.preparing, for: current, label: "details") { _ in

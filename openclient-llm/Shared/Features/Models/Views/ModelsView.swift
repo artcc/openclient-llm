@@ -98,6 +98,7 @@ private extension ModelsView {
 
     @ViewBuilder
     func sections(_ state: ModelsViewModel.State) -> some View {
+        selectedChatModelSection(state)
         DeviceModelsSection(
             viewModel: viewModel,
             showsServerProgress: state == .loading && !isPullRefreshing
@@ -124,6 +125,26 @@ private extension ModelsView {
     }
 
     @ViewBuilder
+    func selectedChatModelSection(_ state: ModelsViewModel.State) -> some View {
+        if let modelID = viewModel.selectedModelID, LLMModel.isDeviceID(modelID),
+           let entry = viewModel.deviceModels.entries.first(where: { $0.id == modelID }),
+           entry.offer == nil || entry.installation != nil {
+            Section {
+                SelectedChatModelCard(model: entry.model, isUnavailable: !entry.isReady) {
+                    modelForDetail = .device(modelID: modelID)
+                }
+            }
+        } else if case .loaded(let loaded) = state, let modelID = loaded.selectedModelId,
+                  let model = loaded.models.first(where: { $0.id == modelID && $0.isChatChoice }) {
+            Section {
+                SelectedChatModelCard(model: model, isUnavailable: false) {
+                    modelForDetail = .server(model: model, serverBaseURL: loaded.serverBaseURL)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
     func modelSections(_ loadedState: ModelsViewModel.LoadedState) -> some View {
         let generalModels = loadedState.models.filter {
             $0.mode != .audioSpeech && $0.mode != .audioTranscription && $0.mode != .realtime
@@ -132,7 +153,7 @@ private extension ModelsView {
         let cloudModels = generalModels.filter { $0.provider == .cloud }
         if !localModels.isEmpty {
             Section {
-                ForEach(localModels) { model in
+                ExpandableModelRows(models: localModels) { model in
                     modelRow(model, loadedState: loadedState)
                 }
             } header: {
@@ -141,7 +162,7 @@ private extension ModelsView {
         }
         if !cloudModels.isEmpty {
             Section {
-                ForEach(cloudModels) { model in
+                ExpandableModelRows(models: cloudModels) { model in
                     modelRow(model, loadedState: loadedState)
                 }
             } header: {
@@ -197,7 +218,7 @@ private extension ModelsView {
     ) -> some View {
         if !models.isEmpty {
             Section {
-                ForEach(models, content: row)
+                ExpandableModelRows(models: models, row: row)
             } header: {
                 modelSectionHeader(title, systemImage: systemImage, count: models.count)
             } footer: {

@@ -7,30 +7,36 @@
 //
 
 import Foundation
-import MLXLLM
-import MLXLMCommon
 
 nonisolated struct DeviceModelOffer: Codable, Equatable, Sendable {
+    enum ValidationIssue: String, Sendable {
+        case invalidName
+        case invalidRepositoryID
+        case invalidRevision
+        case invalidCapabilities
+    }
+
     let name: String
     let repoID: String
     let revision: String
     var capabilities: [String]?
 
-    var isTrusted: Bool {
-        hasValidFormat && hasTrustedSource
-    }
+    var hasValidFormat: Bool { validationIssue == nil }
 
-    var hasValidFormat: Bool {
+    var validationIssue: ValidationIssue? {
         guard name.utf8.count <= 128, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              name.rangeOfCharacter(from: .controlCharacters) == nil,
-              revision.utf8.count == 40, revision.wholeMatch(of: /[0-9a-fA-F]{40}/) != nil else { return false }
+              name.rangeOfCharacter(from: .controlCharacters) == nil else { return .invalidName }
+        guard Self.isRepositoryID(repoID) else { return .invalidRepositoryID }
+        guard revision.utf8.count == 40, revision.wholeMatch(of: /[0-9a-fA-F]{40}/) != nil else {
+            return .invalidRevision
+        }
 
         if let capabilities {
             guard capabilities.count <= 16, capabilities.allSatisfy({
                 !$0.isEmpty && $0.utf8.count <= 64 && $0.wholeMatch(of: /[a-zA-Z0-9_]+/) != nil
-            }) else { return false }
+            }) else { return .invalidCapabilities }
         }
-        return Self.isRepositoryID(repoID)
+        return nil
     }
 
     static func isRepositoryID(_ id: String) -> Bool {
@@ -43,34 +49,7 @@ nonisolated struct DeviceModelOffer: Codable, Equatable, Sendable {
         }
     }
 
-    // Trust is attached to publisher accounts, independently of the models in the remote catalog.
-    private static let publishers: Set<Substring> = ["Qwen", "meta-llama", "google", "mistralai", "microsoft"]
-
-    var hasTrustedSource: Bool {
-        guard let repository = repoID.split(separator: "/").last, repository.hasSuffix("-4bit"),
-              repository.lowercased().split(separator: "-").allSatisfy({
-                  !["base", "adapter", "lora", "merge", "ft", "finetune"].contains($0)
-              }) else { return false }
-        if isConversion {
-            // configuration(id:) synthesizes defaults for unknown IDs; contains checks actual membership.
-            return LLMRegistry.shared.contains(id: repoID)
-        }
-        return Self.isFirstParty(repoID) && repository.lowercased().hasSuffix("-mlx-4bit")
-    }
-
     var isConversion: Bool { repoID.hasPrefix("mlx-community/") }
-
-    func matchesOriginal(_ source: String) -> Bool {
-        guard isConversion else { return source == repoID }
-        guard Self.isRepositoryID(source), Self.isFirstParty(source),
-              let name = source.split(separator: "/").last else { return false }
-        return repoID == "mlx-community/\(name)-4bit"
-    }
-
-    private static func isFirstParty(_ id: String) -> Bool {
-        guard let owner = id.split(separator: "/").first else { return false }
-        return publishers.contains(owner)
-    }
 
     private enum CodingKeys: String, CodingKey {
         case name

@@ -48,6 +48,18 @@ extension DeviceModelStoreTests {
         XCTAssertTrue(inventory.installed.isEmpty)
     }
 
+    func test_inventory_mxfp4WeightsWithByteScales_remainAvailableOffline() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = makeRecoveryStore(byteScales: true)
+        let plan = try await store.prepare(offer)
+        let installed = try await store.install(plan) { _ in }
+
+        let offline = makeRecoveryStore()
+        let inventory = try await offline.inventory()
+        XCTAssertEqual(inventory.installed, [installed])
+        _ = try await offline.verifiedInstallation(at: installed.directory)
+    }
+
     func test_inventory_generationOutputLimit_survivesOfflineRecovery() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let store = makeRecoveryStore(generation: Data(#"{"max_output_tokens":128}"#.utf8))

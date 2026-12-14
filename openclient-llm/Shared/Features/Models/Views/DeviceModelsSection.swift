@@ -17,7 +17,7 @@ struct DeviceModelsSection: View {
         let manager = viewModel.deviceModels
         let entries = manager.entries
         Section {
-            ForEach(entries) { entry in
+            ExpandableModelRows(models: entries) { entry in
                 let installed = entry.offer == nil || entry.installation != nil
                 DeviceModelRow(entry: entry, isSelected: installed && entry.id == viewModel.selectedModelID) {
                     if entry.isReady {
@@ -123,11 +123,7 @@ struct DeviceModelStatusView: View {
             switch entry.phase {
             case .available:
                 if entry.unavailableReason == nil {
-                    HStack(spacing: 4) {
-                        Image(systemName: "arrow.down.circle")
-                            .accessibilityHidden(true)
-                        Text("Available to download")
-                    }
+                    status(Text("Available to download"), systemImage: "arrow.down.circle")
                 }
             case .preparing:
                 Text("Checking download...")
@@ -150,12 +146,12 @@ struct DeviceModelStatusView: View {
                 Text("Cancelling download...")
             case .installed:
                 if entry.isReady {
-                    Label("Ready", systemImage: "checkmark.circle")
+                    status(Text("Ready"), systemImage: "checkmark.circle")
                 }
             case .removing:
                 Text("Removing model...")
             case .failed(let message):
-                Label(message, systemImage: "exclamationmark.triangle")
+                status(Text(message), systemImage: "exclamationmark.triangle")
             }
             if let reason = entry.unavailableReason {
                 Text(reason)
@@ -163,6 +159,14 @@ struct DeviceModelStatusView: View {
         }
         .font(.caption)
         .foregroundStyle(.secondary)
+    }
+
+    private func status(_ text: Text, systemImage: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: systemImage)
+                .accessibilityHidden(true)
+            text
+        }
     }
 }
 
