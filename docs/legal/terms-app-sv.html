@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Användarvillkor — OpenClient</title>
   <meta name="description"
-    content="Användarvillkor för OpenClient, en inbyggd Apple-klient för Ollama, LiteLLM och vilken OpenAI-kompatibel server som helst.">
+    content="Användarvillkor för OpenClient, inklusive chatt på enheten, nedladdningsbara MLX-modeller och valfria serverfunktioner.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
@@ -35,35 +35,48 @@
         får du endast använda Appen med tillstånd från en förälder eller vårdnadshavare.</p>
 
       <h2>Vad appen gör</h2>
-      <p>OpenClient är en inbyggd Apple-klient för iOS, iPadOS och macOS som ansluter till vilken OpenAI-kompatibel
-        server du anger — som
+      <p>OpenClient är en AI-chattapp som är utvecklad specifikt för iOS, iPadOS och macOS. På kompatibla enheter
+        kan du chatta offline med Apple Intelligence eller en installerad MLX-modell utan att konfigurera en server.
+        Du kan också ansluta till
         <a href="https://ollama.com" style="color: var(--accent); text-decoration: none;">Ollama</a>,
-        <a href="https://docs.litellm.ai/" style="color: var(--accent); text-decoration: none;">LiteLLM</a> eller någon
-        annan självhostad eller tredjeparts-backend som implementerar OpenAI API. Appen möjliggör textkonversationer,
-        analys av bilder och dokument (Vision), taltranskription (Speech-to-Text), text-till-tal-uppspelning,
-        bildgenerering, webbsökning och en agentisk verktygsanropsloop. Serverbaserade AI-funktioner skickas till den
-        server du konfigurerar. Beroende på vald inställning kan taltranskription i stället använda Apples Speech-ramverk;
-        behandlingen följer då Apples plattformsbeteende och inställningar. Appen varken är värd för, driver eller
-        kontrollerar LLM-servrar, AI-modeller eller sökleverantörer.
-      </p>
+        <a href="https://docs.litellm.ai/" style="color: var(--accent); text-decoration: none;">LiteLLM</a>,
+        <a href="https://lmstudio.ai/" style="color: var(--accent); text-decoration: none;">LM Studio</a>
+        eller en annan OpenAI-kompatibel server.</p>
+      <p>Beroende på vilken modell och vilka tjänster du konfigurerar stöder Appen även analys av bilder och
+        dokument, taltranskription, uppläsning av text, bildgenerering, webbsökning och verktygsanrop. Appen
+        skickar uppgifter som kräver en server till den server du konfigurerar. För taltranskription kan Appen
+        i stället använda Apples Speech-ramverk. Behandlingen styrs då av hur Apples plattform fungerar och
+        vilka inställningar som gäller där. Utvecklaren driver varken din AI-server eller din söktjänst.</p>
       <p>Ytterligare funktioner inkluderar:</p>
       <ul>
         <li><strong>Konversationssynkronisering:</strong> Konversationer lagras lokalt på din enhet och, om iCloud är
           aktiverat, synkroniseras mellan dina Apple-enheter via iCloud Drive.</li>
         <li><strong>Minne:</strong> Beständiga minnesobjekt lagras lokalt i en JSON-fil och kan, när iCloud-synkronisering
-          är aktiverad, synkroniseras som en fil via iCloud Drive. Modeller kan också skapa dem autonomt. Äldre data från
-          UserDefaults och iClouds nyckel-värde-lagring kan migreras till den filbaserade lagringen.</li>
+          är aktiverad, synkroniseras som en fil via iCloud Drive. Modeller kan också skapa minnesobjekt på egen hand
+          under en konversation. Äldre data från UserDefaults och iClouds nyckel-värde-lagring kan migreras till
+          den filbaserade lagringen.</li>
         <li><strong>Webbsökning:</strong> När aktiverat skickar Appen sökfrågor via din LiteLLM-server till den
           sökleverantör som konfigurerats på den servern (t.ex. Brave, Tavily, DuckDuckGo). Appen kontaktar aldrig
           sökleverantörer direkt.</li>
         <li><strong>Agentläge:</strong> Appen stöder en agentisk verktygsanropsloop där modellen kan anropa registrerade
           verktyg och ta emot deras utdata innan ett slutsvar genereras.</li>
-        <li><strong>Dela-tillägg och genvägar:</strong> Appen kan ta emot innehåll från andra appar via iOS/iPadOS
-          Dela-tillägget, ett anpassat URL-schema (<code>openclient://</code>), drag-och-släpp, eller Apple-genvägar.
+        <li><strong>Dela-tillägget och Genvägar:</strong> Appen kan ta emot innehåll från andra appar via
+          Dela-tillägget i iOS och iPadOS, ett anpassat URL-schema (<code>openclient://</code>), dra och släpp
+          eller Apples app Genvägar.
         </li>
         <li><strong>Spotlight:</strong> Konversationstitel och meddelandeutdrag indexeras lokalt i Spotlight för snabb
           sökning. Dessa data lämnar inte din enhet.</li>
       </ul>
+
+      <h2>Modeller på enheten</h2>
+      <p>Apple styr tillgången till Apple Intelligence. Via Appen kan du ladda ner MLX-modeller som stöds från
+        Hugging Face. Kompatibiliteten beror på din enhet, tillgängligt arbetsminne och ledigt lagringsutrymme.
+        Kontrollera nedladdningsstorleken och licensen innan du installerar en modell. Varje modell har en egen
+        licens som är separat från Appens licens för öppen källkod.</p>
+      <p>Serververktyg är avstängda som standard för modeller på enheten. Om du aktiverar dem för en chatt kan
+        kompatibla modeller skicka verktygsanrop till den server du har konfigurerat. Dessa anrop kräver en
+        anslutning och kan medföra avgifter från tredje part. Läs mer i
+        <a href="privacy-app-sv.html">integritetspolicyn</a>.</p>
 
       <h2>AI-utdata</h2>
       <p>AI-utdata kan vara felaktiga, påhittade, ofullständiga, stötande eller osäkra. Verifiera viktig information
@@ -76,8 +89,8 @@
         tjänst — <strong>kan dock medföra avgifter som faktureras direkt av den leverantören</strong> baserat på din
         API-användning (förbrukade tokens, genererade bilder, transkriberat ljud osv.). Dessa kostnader är helt
         oberoende av Appen och OpenClients utvecklare har ingen insyn i, kontroll över eller ansvar för dem.</p>
-      <p>Lokala och självhostade modeller (t.ex. Ollama på din egen hårdvara) medför vanligtvis inga kostnader per
-        förfrågan, men du ansvarar för den infrastruktur du driver.</p>
+      <p>Att generera text på din enhet medför inga API-avgifter. Om du driver en egen server (t.ex. Ollama på
+        din egen hårdvara) ansvarar du för den infrastruktur du driver.</p>
 
       <h2>Frivilligt stöd och prenumerationer</h2>
       <p>Du kan bara göra och återställa köp i versioner som du har hämtat från App Store.</p>
@@ -111,7 +124,7 @@
           de som skapats autonomt av modeller. Granska ditt minne regelbundet i Inställningar för att säkerställa att
           det lagrade innehållet motsvarar dina förväntningar.</li>
         <li><strong>Delat och importerat innehåll:</strong> Du ansvarar för allt innehåll som skickas till Appen via
-          Dela-tillägget, URL-schemat, drag-och-släpp, eller Apple-genvägar.</li>
+          Dela-tillägget, URL-schemat, dra och släpp eller Apples app Genvägar.</li>
         <li><strong>Efterlevnad:</strong> Du samtycker till att använda Appen i enlighet med alla tillämpliga lagar och
           användarvillkoren för alla LLM- eller sökleverantörer du ansluter till.</li>
       </ul>
@@ -132,8 +145,8 @@
         <li>Anpassade promptmallar (via iCloud Drive)</li>
         <li>Raderings- och tombstone-metadata som används för synkronisering</li>
       </ul>
-      <p>Du kontrollerar om iCloud-synkronisering är aktiv via enhetens iCloud-inställningar. Utvecklaren har
-        inte tillgång till data som lagras i ditt iCloud-konto. Om synkroniseringen inaktiveras stoppas framtida
+      <p>Du styr om iCloud-synkronisering är aktiv via enhetens iCloud-inställningar. Utvecklaren tar inte del
+        av några data som lagras i ditt iCloud-konto. Om synkroniseringen inaktiveras stoppas framtida
         synkronisering från Appen, men filer som redan finns i iCloud raderas inte automatiskt; du hanterar dem
         via iCloud. Om du stänger av iCloud kan appen fortfarande skicka serverförfrågningar, frivilliga bidrag
         till Votice och kommunicera med RevenueCat och Apple för att hantera köp och prenumerationer.</p>
@@ -146,21 +159,20 @@
 
       <h2>Öppen källkodslicens</h2>
       <p>Appens källkod är tillgänglig under <a href="https://github.com/ArtCC/openclient-llm/blob/main/LICENSE"
-          style="color: var(--accent); text-decoration: none;">GNU Affero General Public License v3.0</a>. Du kan
-        inspektera, modifiera och
-        distribuera om koden under den licensens villkor. Projektets öppna källkodskaraktär låter dig verifiera alla
-        påståenden i dessa villkor och i integritetspolicyn.</p>
+          style="color: var(--accent); text-decoration: none;">GNU Affero General Public License v3.0</a>. Du får
+        granska, ändra och vidaredistribuera koden enligt villkoren i licensen. Tack vare den öppna källkoden kan
+        du verifiera alla påståenden i dessa villkor och i <a href="privacy-app-sv.html">integritetspolicyn</a>.</p>
 
       <h2>Ingen garanti</h2>
       <p>Appen tillhandahålls <strong>«i befintligt skick»</strong> utan någon garanti av något slag, uttrycklig eller
-        underförstådd, inklusive men inte begränsat till garantier om säljbarhet, lämplighet för ett visst ändamål eller
-        icke-intrång. Utvecklaren garanterar inte att Appen är felfri, oavbruten eller kompatibel med alla
-        serverkonfigurationer.</p>
+        underförstådd. Detta omfattar bland annat garantier om säljbarhet, lämplighet för ett visst ändamål och
+        att Appen inte gör intrång i tredje parts rättigheter. Utvecklaren garanterar inte att Appen är felfri,
+        fungerar utan avbrott eller är kompatibel med alla serverkonfigurationer.</p>
 
       <h2>Ansvarsbegränsning</h2>
-      <p>I den maximala utsträckning som tillåts av tillämplig lag ska utvecklaren inte vara ansvarig för indirekta,
-        tillfälliga, speciella, följdrättiga eller straffskadestånd, eller förlust av data, intäkter eller vinst, som
-        uppstår från din användning av Appen. Detta inkluderar, utan begränsning, kostnader som uppstår via
+      <p>I den utsträckning tillämplig lag tillåter ansvarar utvecklaren inte för indirekta skador, kring- eller
+        följdskador, särskilda skador, skadestånd i bestraffande syfte eller förlust av data, intäkter eller vinst
+        till följd av din användning av Appen. Detta omfattar bland annat kostnader som uppstår via
         tredjeparts-API-leverantörer, dataförlust till följd av felaktig serverkonfiguration, felaktiga sökresultat
         eller oavsiktliga åtgärder utförda av modeller i agentläge.</p>
 
@@ -178,7 +190,7 @@
         använda <a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a>. Publicera inte kvitton, identifierare eller personuppgifter där.</p>
     </div>
 
-    <p class="legal-updated">Senast uppdaterad: 12 december 2026</p>
+    <p class="legal-updated">Senast uppdaterad: 14 december 2026</p>
   </div>
 </body>
 

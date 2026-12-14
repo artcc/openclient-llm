@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Nutzungsbedingungen — OpenClient</title>
   <meta name="description"
-    content="Nutzungsbedingungen von OpenClient, nativer Apple-Client für Ollama, LiteLLM und jeden OpenAI-kompatiblen Server.">
+    content="Nutzungsbedingungen für OpenClient, einschließlich Chats auf dem Gerät, herunterladbarer MLX-Modelle und optionaler Serverfunktionen.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
@@ -35,26 +35,27 @@
         die App nur mit Erlaubnis eines Elternteils oder gesetzlichen Vertreters verwenden.</p>
 
       <h2>Was die App macht</h2>
-      <p>OpenClient ist ein nativer Apple-Client für iOS, iPadOS und macOS, der sich mit jedem OpenAI-kompatiblen Server
-        verbindet, den Sie bereitstellen — wie
+      <p>OpenClient ist eine native KI-Chat-App für iOS, iPadOS und macOS. Auf kompatiblen Geräten können Sie mit
+        Apple Intelligence oder einem installierten MLX-Modell offline chatten, ohne einen Server einzurichten.
+        Sie können auch eine Verbindung zu
         <a href="https://ollama.com" style="color: var(--accent); text-decoration: none;">Ollama</a>,
-        <a href="https://docs.litellm.ai/" style="color: var(--accent); text-decoration: none;">LiteLLM</a> oder ein
-        anderes selbst gehostetes oder Drittanbieter-Backend, das die OpenAI-API implementiert. Die App ermöglicht
-        Textgespräche, Bild- und Dokumentenanalyse (Vision), Sprachtranskription (Speech-to-Text),
-        Text-zu-Sprache-Wiedergabe, Bildgenerierung, Websuche und eine agentische Tool-Calling-Schleife. Servergestützte
-        KI-Vorgänge werden an den von Ihnen konfigurierten Server gesendet. Je nach gewählter Einstellung kann die
-        Sprachtranskription stattdessen Apples Speech-Framework verwenden; die Verarbeitung folgt dann dem Verhalten und
-        den Einstellungen der Apple-Plattform. Die App hostet, betreibt oder kontrolliert keinen LLM-Server, kein
-        KI-Modell und keinen Suchanbieter.
-      </p>
+        <a href="https://docs.litellm.ai/" style="color: var(--accent); text-decoration: none;">LiteLLM</a>,
+        <a href="https://lmstudio.ai/" style="color: var(--accent); text-decoration: none;">LM Studio</a>
+        oder einem anderen OpenAI-kompatiblen Server herstellen.</p>
+      <p>Je nach Modell und konfigurierten Diensten unterstützt die App außerdem die Analyse von Bildern und
+        Dokumenten, Sprachtranskription, Sprachausgabe von Texten, Bildgenerierung, Websuche und Tool-Aufrufe.
+        Servergestützte Vorgänge werden an den von Ihnen konfigurierten Server gesendet. Für die
+        Sprachtranskription kann stattdessen Apples Speech-Framework zum Einsatz kommen. Die Verarbeitung richtet
+        sich dann nach dem Verhalten und den Einstellungen der Apple-Plattform. Der Entwickler betreibt weder
+        Ihren KI-Server noch den von Ihnen genutzten Suchdienst.</p>
       <p>Zusätzliche Funktionen umfassen:</p>
       <ul>
         <li><strong>Gesprächssynchronisierung:</strong> Gespräche werden lokal auf Ihrem Gerät gespeichert und, wenn
           iCloud aktiviert ist, über iCloud Drive zwischen Ihren Apple-Geräten synchronisiert.</li>
         <li><strong>Speicher:</strong> Persistente Speicherelemente werden lokal in einer JSON-Datei gespeichert und
           können bei aktivierter iCloud-Synchronisierung als Datei über iCloud Drive synchronisiert werden. Modelle
-          können sie auch autonom erstellen. Ältere UserDefaults- und iCloud-Key-Value-Daten können in den
-          dateibasierten Speicher migriert werden.</li>
+          können solche Einträge auch während eines Gesprächs selbstständig erstellen. Ältere UserDefaults- und
+          iCloud-Key-Value-Daten können in den dateibasierten Speicher migriert werden.</li>
         <li><strong>Websuche:</strong> Wenn aktiviert, sendet die App Suchanfragen über Ihren LiteLLM-Server an den auf
           diesem Server konfigurierten Suchanbieter (z. B. Brave, Tavily, DuckDuckGo). Die App kontaktiert Suchanbieter
           niemals direkt.</li>
@@ -67,6 +68,16 @@
           für die schnelle Suche. Diese Daten verlassen Ihr Gerät nicht.</li>
       </ul>
 
+      <h2>Modelle auf dem Gerät</h2>
+      <p>Apple bestimmt die Verfügbarkeit von Apple Intelligence. Über die App können Sie unterstützte MLX-Modelle
+        von Hugging Face herunterladen. Die Kompatibilität hängt von Ihrem Gerät, dem verfügbaren Arbeitsspeicher
+        und dem freien Speicherplatz ab. Prüfen Sie vor der Installation eines Modells die Downloadgröße und die
+        Lizenz. Für jedes Modell gilt eine eigene Lizenz, die von der Open-Source-Lizenz der App unabhängig ist.</p>
+      <p>Servertools sind für Modelle auf dem Gerät standardmäßig deaktiviert. Wenn Sie sie für einen Chat
+        aktivieren, können kompatible Modelle Tool-Anfragen an den von Ihnen konfigurierten Server senden.
+        Diese Anfragen erfordern eine Verbindung und können Gebühren bei Drittanbietern verursachen. Weitere
+        Informationen finden Sie in der <a href="privacy-app-de.html">Datenschutzerklärung</a>.</p>
+
       <h2>KI-Ausgaben</h2>
       <p>KI-Ausgaben können ungenau, erfunden, unvollständig, anstößig oder unsicher sein. Überprüfen Sie wichtige
         Informationen unabhängig. Ausgaben sind keine professionelle medizinische, rechtliche, finanzielle oder
@@ -78,10 +89,10 @@
       <p>Das Verbinden der App mit einem kostenpflichtigen LLM-Anbieter — wie OpenAI, Anthropic, Groq oder einem anderen
         cloudbasierten Dienst — <strong>kann jedoch Gebühren verursachen, die direkt von diesem Anbieter berechnet
           werden</strong>, basierend auf Ihrer API-Nutzung (verbrauchte Token, generierte Bilder, transkribiertes Audio
-        usw.). Diese Kosten sind vollständig unabhängig von der App, und der Entwickler von OpenClient hat keine
-        Sichtbarkeit, Kontrolle oder Haftung dafür.</p>
-      <p>Lokale und selbst gehostete Modelle (z. B. Ollama auf Ihrer eigenen Hardware) verursachen in der Regel keine
-        Kosten pro Anfrage, aber Sie sind für die von Ihnen betriebene Infrastruktur verantwortlich.</p>
+        usw.). Diese Kosten sind vollständig unabhängig von der App. Der Entwickler von OpenClient hat weder
+        Einblick in diese Kosten noch Einfluss darauf und haftet nicht dafür.</p>
+      <p>Für die Texterstellung auf Ihrem Gerät fallen keine API-Gebühren an. Wenn Sie einen eigenen Server hosten
+        (z. B. Ollama auf Ihrer eigenen Hardware), sind Sie für die von Ihnen betriebene Infrastruktur verantwortlich.</p>
 
       <h2>Freiwillige Unterstützung und Abonnements</h2>
       <p>Nur in den aus dem App Store geladenen Versionen können Sie Käufe tätigen und wiederherstellen.</p>
@@ -143,7 +154,7 @@
       <p>Sie steuern, ob die iCloud-Synchronisierung über die iCloud-Einstellungen Ihres Geräts aktiv ist. Der
         Entwickler greift auf keine in Ihrem iCloud-Konto gespeicherten Daten zu. Das Deaktivieren beendet
         künftige Synchronisierungen durch die App, löscht aber nicht automatisch bereits in iCloud vorhandene
-        Dateien; diese verwalten Sie über iCloud. Auch bei deaktiviertem iCloud-Abgleich sind Serveranfragen,
+        Dateien; diese verwalten Sie über iCloud. Auch wenn Sie iCloud deaktivieren, sind Serveranfragen,
         freiwillige Beiträge an Votice und die Kommunikation mit RevenueCat und Apple zur Verwaltung von Käufen
         und Abonnements möglich.</p>
 
@@ -155,29 +166,29 @@
 
       <h2>Open-Source-Lizenz</h2>
       <p>Der Quellcode der App ist unter der <a href="https://github.com/ArtCC/openclient-llm/blob/main/LICENSE"
-          style="color: var(--accent); text-decoration: none;">GNU Affero General Public License v3.0</a> verfügbar. Sie
-        können den Code
-        gemäß den Bedingungen dieser Lizenz inspizieren, modifizieren und weitergeben. Die Open-Source-Natur des
-        Projekts ermöglicht es Ihnen, alle in diesen Bedingungen und in der Datenschutzerklärung gemachten Aussagen zu
-        überprüfen.</p>
+          style="color: var(--accent); text-decoration: none;">GNU Affero General Public License v3.0</a> verfügbar.
+        Sie können den Code gemäß den Bedingungen dieser Lizenz prüfen, ändern und weitergeben. Da der Quellcode
+        offenliegt, können Sie alle Aussagen in diesen Bedingungen und in der
+        <a href="privacy-app-de.html">Datenschutzerklärung</a> überprüfen.</p>
 
       <h2>Keine Gewährleistung</h2>
-      <p>Die App wird <strong>„wie besehen"</strong> ohne jegliche Gewährleistung bereitgestellt, weder ausdrücklich
-        noch stillschweigend, einschließlich, aber nicht beschränkt auf Gewährleistungen der Marktgängigkeit, Eignung
-        für einen bestimmten Zweck oder Nichtverletzung. Der Entwickler garantiert nicht, dass die App fehlerfrei,
-        ununterbrochen oder mit jeder Serverkonfiguration kompatibel ist.</p>
+      <p>Die App wird <strong>„wie besehen“</strong> ohne ausdrückliche oder stillschweigende Gewährleistung
+        jeglicher Art bereitgestellt. Dies umfasst unter anderem die Gewährleistung der Marktgängigkeit, der Eignung
+        für einen bestimmten Zweck und der Nichtverletzung von Rechten Dritter. Der Entwickler garantiert nicht,
+        dass die App fehlerfrei oder ohne Unterbrechungen funktioniert oder mit jeder Serverkonfiguration kompatibel ist.</p>
 
       <h2>Haftungsbeschränkung</h2>
-      <p>Im größtmöglichen gesetzlich zulässigen Umfang haftet der Entwickler nicht für indirekte, zufällige, besondere,
-        Folge- oder Strafschäden oder Verluste von Daten, Einnahmen oder Gewinnen, die aus Ihrer Nutzung der App
-        entstehen. Dazu gehören, ohne Einschränkung, Kosten durch Drittanbieter-API-Anbieter, Datenverluste durch
+      <p>Soweit gesetzlich zulässig, haftet der Entwickler weder für indirekte Schäden, Neben-, Sonder- oder
+        Folgeschäden oder Schadensersatz mit Strafcharakter noch für Verluste von Daten, Einnahmen oder Gewinnen,
+        die aus Ihrer Nutzung der App entstehen. Dazu gehören unter anderem Kosten für APIs Dritter, Datenverluste durch
         Fehlkonfiguration des Servers, ungenaue Suchergebnisse oder unbeabsichtigte Aktionen, die von Modellen im
         Agentenmodus durchgeführt werden.</p>
 
       <h2>Keine Zugehörigkeit</h2>
-      <p>OpenClient ist ein unabhängiges Open-Source-Projekt. Es ist nicht verbunden mit, befürwortet oder gesponsert
-        von LiteLLM, OpenAI, Anthropic, Ollama, Groq, Brave, Tavily, Apple oder einem anderen Unternehmen oder Dienst,
-        der in der App oder ihrer Dokumentation erwähnt wird.</p>
+      <p>OpenClient ist ein unabhängiges Open-Source-Projekt. Es besteht keine Verbindung zu LiteLLM, OpenAI,
+        Anthropic, Ollama, Groq, Brave, Tavily, Apple oder anderen in der App oder ihrer Dokumentation genannten
+        Unternehmen oder Diensten. Keines dieser Unternehmen und keiner dieser Dienste empfiehlt oder sponsert
+        OpenClient.</p>
 
       <h2>Änderungen dieser Bedingungen</h2>
       <p>Diese Bedingungen können von Zeit zu Zeit aktualisiert werden. Änderungen werden auf dieser Seite mit einem
@@ -190,7 +201,7 @@
         personenbezogenen Daten.</p>
     </div>
 
-    <p class="legal-updated">Zuletzt aktualisiert: 12. Dezember 2026</p>
+    <p class="legal-updated">Zuletzt aktualisiert: 14. Dezember 2026</p>
   </div>
 </body>
 

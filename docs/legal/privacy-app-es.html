@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Política de privacidad — OpenClient</title>
   <meta name="description"
-    content="Política de privacidad de OpenClient, cliente nativo de Apple para Ollama, LiteLLM y cualquier servidor compatible con OpenAI.">
+    content="Cómo gestiona OpenClient el chat en el dispositivo, la descarga de modelos MLX, las conexiones opcionales a servidores y la sincronización con iCloud.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
@@ -27,8 +27,9 @@
   <div class="container legal">
     <div class="legal-content">
       <h2>Resumen</h2>
-      <p>OpenClient funciona principalmente en tu dispositivo. Según la configuración, puede comunicarse con tu
-        servidor y sus proveedores, Apple Speech, iCloud, Votice y RevenueCat. Si RevenueCat está configurado,
+      <p>Puedes chatear sin conexión en un dispositivo compatible o conectarte a tu propio servidor. Según las
+        funciones que uses, OpenClient puede comunicarse con Hugging Face, tu servidor y sus proveedores,
+        Apple Speech, iCloud, Votice y RevenueCat. Si RevenueCat está configurado,
         la aplicación se conecta a este servicio al iniciarse, aunque no compres nada.</p>
 
       <h2>Servicios del desarrollador</h2>
@@ -42,7 +43,7 @@
       <ul>
         <li><strong>Contenido</strong> — se guardan localmente las conversaciones; los archivos binarios de adjuntos por
           separado, incluidos documentos e imágenes generadas; el perfil JSON; la memoria JSON, incluida la creada por
-          modelos; las plantillas de prompts personalizadas; y los metadatos de eliminación.</li>
+          modelos; las plantillas de prompts personalizadas; y los metadatos de eliminación o marcadores de borrado.</li>
         <li><strong>Sincronización con iCloud</strong> — este contenido solo se sincroniza si iCloud está disponible y el
           ajuste de sincronización de la aplicación está activo. Desactivarlo detiene futuras sincronizaciones de la
           aplicación, pero no elimina automáticamente los archivos que ya estén en iCloud.</li>
@@ -58,10 +59,27 @@
           permanecen en el dispositivo y solo se comparten entre la aplicación principal y sus extensiones.</li>
       </ul>
 
+      <h2>Chat en el dispositivo y descarga de modelos</h2>
+      <p>Cuando eliges Apple Intelligence o un modelo MLX instalado, OpenClient genera las respuestas de texto
+        y los resúmenes de las conversaciones en tu dispositivo. Tus ajustes de sincronización con iCloud también
+        se aplican a estos chats. Los archivos de los modelos descargados permanecen en el dispositivo y no se
+        sincronizan con iCloud. Si eliminas un modelo, conservas tus chats.</p>
+      <p>Cuando consultas el tamaño de la descarga y la licencia de un modelo MLX, OpenClient solicita a
+        Hugging Face los datos de esa versión. Si confirmas la descarga, la aplicación descarga y verifica los
+        archivos antes de instalar el modelo. Hugging Face y sus proveedores de descargas pueden ver tu dirección
+        IP y los archivos solicitados. Estas solicitudes no incluyen tus conversaciones ni las credenciales de tu
+        servidor. Consulta la <a href="https://huggingface.co/privacy">política de privacidad de Hugging Face</a>.</p>
+      <p>Las herramientas del servidor están desactivadas por defecto en los chats con modelos del dispositivo.
+        Si las activas para un chat, pueden enviar a tu servidor detalles de la conversación, consultas de búsqueda,
+        instrucciones o imágenes seleccionadas. El modelo sigue generando la respuesta en tu dispositivo.
+        Si cambias a un modelo del servidor, OpenClient te pide confirmación porque las solicitudes posteriores
+        pueden incluir mensajes y archivos adjuntos anteriores.</p>
+
       <h2>Comunicación con el servidor</h2>
-      <p>La aplicación envía solicitudes a la URL que proporcionas: una instancia de Ollama, un proxy de LiteLLM u otro
-        backend compatible con OpenAI. Según su configuración, ese servidor puede reenviar contenido a proveedores
-        ascendentes de modelos o búsquedas, que pueden registrarlo, conservarlo o tratarlo según sus propias políticas.</p>
+      <p>Cuando usas funciones del servidor, la aplicación envía solicitudes a la URL que proporcionas: una instancia
+        de Ollama, un proxy de LiteLLM u otro servidor compatible con OpenAI. Según su configuración, ese servidor
+        puede reenviar contenido a proveedores de modelos o búsquedas, que pueden registrarlo, conservarlo o tratarlo
+        según sus propias políticas. Las solicitudes pueden incluir:</p>
       <ul>
         <li>Mensajes y contexto; en chats no privados, el contexto efectivo puede incluir perfil y memoria</li>
         <li>Imágenes y documentos adjuntos a los mensajes (Vision)</li>
@@ -80,8 +98,8 @@
 
       <h2>Contenido compartido e importado</h2>
       <p>El contenido recibido a través de la Extensión de compartir, el esquema de URL personalizado
-        (<code>openclient://</code>), arrastrar y soltar, o los Atajos de Apple se procesa íntegramente en tu
-        dispositivo y puede enviarse al servidor configurado y sus proveedores ascendentes cuando lo uses en una
+        (<code>openclient://</code>), arrastrar y soltar, o los Atajos de Apple se procesa en tu
+        dispositivo y puede enviarse al servidor configurado y a sus proveedores cuando lo uses en una
         solicitud. El desarrollador no lo recibe de otro modo.</p>
 
       <h2>Dependencias de terceros y analíticas</h2>
@@ -94,7 +112,7 @@
         aleatorio y persistente, además de datos técnicos como plataforma, idioma y versión/build, para gestionar
         sugerencias, comentarios y votos y evitar duplicados. El identificador no contiene directamente nombre, correo,
         credenciales de API ni conversaciones. El texto, las imágenes y el apodo opcionales solo se envían si decides
-        proporcionarlos. Los comentarios pueden ser visibles para otros usuarios.</p>
+        proporcionarlos. Las sugerencias y los comentarios pueden ser visibles para otros usuarios.</p>
 
       <h2>Compras y suscripciones con RevenueCat</h2>
       <p>Apple procesa los pagos del App Store. Ni OpenClient ni RevenueCat reciben los datos de tu tarjeta.
@@ -135,7 +153,7 @@
         usar <a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a>. No publiques allí recibos, identificadores ni datos personales.</p>
     </div>
 
-    <p class="legal-updated">Última actualización: 12 de diciembre de 2026</p>
+    <p class="legal-updated">Última actualización: 14 de diciembre de 2026</p>
   </div>
 </body>
 

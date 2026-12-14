@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Política de privacidade — OpenClient</title>
   <meta name="description"
-    content="Política de privacidade do OpenClient, cliente Apple nativo para Ollama, LiteLLM e qualquer servidor compatível com OpenAI.">
+    content="Como o OpenClient gere as conversas no dispositivo, a transferência de modelos MLX, as ligações opcionais a servidores e a sincronização com o iCloud.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
@@ -27,26 +27,26 @@
   <div class="container legal">
     <div class="legal-content">
       <h2>Resumo</h2>
-      <p>O OpenClient funciona sobretudo no seu dispositivo. Conforme a configuração, pode contactar o seu
-        servidor e respetivos fornecedores, o Apple Speech, o iCloud, o Votice e o RevenueCat. Quando o
-        RevenueCat está configurado, a aplicação contacta este serviço ao iniciar, mesmo que não faça
-        compras.</p>
+      <p>Pode conversar offline num dispositivo compatível ou ligar-se ao seu próprio servidor. Consoante as
+        funcionalidades que utilizar, o OpenClient pode contactar a Hugging Face, o seu servidor e respetivos
+        fornecedores, o Apple Speech, o iCloud, o Votice e o RevenueCat. Quando o RevenueCat está configurado,
+        a aplicação contacta este serviço ao iniciar, mesmo que não faça compras.</p>
 
       <h2>Serviços do programador</h2>
-      <p>O OpenClient não usa um backend do programador para conversas, análises, telemetria, rastreamento ou relatórios
-        de falhas. Configurar, abrir ou utilizar o quadro de feedback pode contactar o serviço Votice operado pelo
-        programador, conforme descrito abaixo.</p>
+      <p>O OpenClient não utiliza um backend gerido pelo programador para conversas, análises, telemetria,
+        monitorização da utilização ou relatórios de falhas. Ao configurar, abrir ou utilizar o quadro de
+        feedback, a aplicação pode contactar o serviço Votice gerido pelo programador, conforme descrito abaixo.</p>
 
       <h2>Armazenamento local e iCloud</h2>
       <p>Exceto as transmissões descritas abaixo, os dados geridos pela aplicação são armazenados no seu dispositivo ou
-        na sua conta pessoal do iCloud. O programador não acede a esses dados armazenados. Especificamente:</p>
+        na sua conta pessoal do iCloud. O programador não tem acesso a esses dados armazenados. Especificamente:</p>
       <ul>
         <li><strong>Conteúdo</strong> — são guardados localmente conversas; binários separados dos anexos, incluindo
           documentos e imagens geradas; perfil JSON; memória JSON, incluindo a criada por modelos; modelos de prompts
           personalizados; e metadados de eliminação ou tombstone.</li>
         <li><strong>Sincronização iCloud</strong> — este conteúdo só é sincronizado se o iCloud estiver disponível e a
-          definição iCloud da aplicação estiver ativa. Desativá-la impede futuras sincronizações da aplicação, mas não
-          remove automaticamente ficheiros já existentes no iCloud.</li>
+          definição de sincronização com o iCloud da aplicação estiver ativa. Desativá-la impede futuras
+          sincronizações da aplicação, mas não remove automaticamente ficheiros já existentes no iCloud.</li>
         <li><strong>Definições</strong> — permanecem no dispositivo.</li>
         <li><strong>Chaves de API e URL do servidor</strong> — armazenadas exclusivamente no Keychain do dispositivo
           através do framework Security do iOS/macOS. Nunca transmitidas ao programador.</li>
@@ -58,17 +58,37 @@
           dispositivo e são partilhados apenas entre a aplicação principal e as respetivas extensões.</li>
       </ul>
 
+      <h2>Conversas no dispositivo e transferência de modelos</h2>
+      <p>Quando seleciona a Apple Intelligence ou um modelo MLX instalado, o OpenClient gera as respostas em
+        texto e os resumos das conversas no seu dispositivo. As suas definições de sincronização com o iCloud
+        continuam a aplicar-se a estas conversas. Os ficheiros dos modelos transferidos ficam no dispositivo
+        e não são sincronizados através do iCloud. Remover um modelo não apaga as suas conversas.</p>
+      <p>Quando consulta o tamanho da transferência e a licença de um modelo MLX, o OpenClient solicita à
+        Hugging Face informações sobre a versão do modelo. Se confirmar, a aplicação transfere e verifica os
+        ficheiros do modelo antes de o instalar. A Hugging Face e os seus fornecedores de serviços de
+        transferência podem ver o seu endereço IP e os ficheiros solicitados. Estes pedidos não incluem as
+        suas conversas nem as credenciais de acesso ao servidor. Consulte a
+        <a href="https://huggingface.co/privacy">política de privacidade da Hugging Face</a>.</p>
+      <p>As ferramentas do servidor estão desativadas por predefinição nas conversas no dispositivo. Se as
+        ativar para uma conversa, uma ferramenta pode enviar detalhes da conversa, consultas de pesquisa,
+        prompts ou imagens selecionadas para o seu servidor. O modelo continua a gerar a resposta no seu
+        dispositivo. Se mudar para um modelo alojado num servidor, o OpenClient pede-lhe confirmação porque
+        os pedidos seguintes podem incluir mensagens e anexos anteriores.</p>
+
       <h2>Comunicação com o servidor</h2>
-      <p>A aplicação envia pedidos ao URL fornecido: uma instância Ollama, um proxy LiteLLM ou outro backend compatível
-        com OpenAI. Conforme a configuração, o servidor pode reencaminhar conteúdo para fornecedores de modelos ou
-        pesquisa a montante, que podem registá-lo, retê-lo ou tratá-lo segundo as suas próprias políticas.</p>
+      <p>Quando utiliza as funcionalidades do servidor, a aplicação envia pedidos para o URL do servidor que
+        indicar: uma instância Ollama, um proxy LiteLLM ou outro backend compatível com OpenAI. Conforme a
+        configuração, o servidor pode reencaminhar conteúdo para fornecedores de modelos ou de pesquisa a
+        montante, que podem registá-lo, retê-lo ou tratá-lo segundo as suas próprias políticas. Os pedidos
+        podem incluir:</p>
       <ul>
-        <li>Mensagens e contexto; em chats não privados, o contexto efetivo pode incluir o perfil e a memória</li>
-        <li>Imagens e documentos anexados às mensagens (Vision)</li>
+        <li>Mensagens e contexto da conversa. Nas conversas não privadas, o contexto efetivo pode incluir dados
+          do perfil e da memória.</li>
+        <li>Imagens e documentos que anexa às mensagens (Vision)</li>
         <li>Dados de áudio para transcrição de voz: consoante a definição de transcrição selecionada, o áudio é enviado
           para o servidor configurado através de <code>/v1/audio/transcriptions</code> ou processado com a framework
-          Speech da Apple. O Apple Speech pode processá-lo segundo o comportamento e definições da Apple, sem garantia
-          de processamento no dispositivo.</li>
+          Speech da Apple. O Apple Speech pode processar o áudio de acordo com o funcionamento e as definições
+          da plataforma Apple, sem garantia de processamento no dispositivo.</li>
         <li>Texto para síntese de voz (Text-to-Speech via <code>/v1/audio/speech</code>)</li>
         <li>Prompts para geração de imagens; as imagens geradas chegam em respostas de chat completions compatíveis</li>
         <li>Consultas de pesquisa na web, que o seu servidor LiteLLM reencaminha para o fornecedor de pesquisa que
@@ -80,7 +100,7 @@
 
       <h2>Conteúdo partilhado e importado</h2>
       <p>O conteúdo recebido através da Extensão de partilha, do esquema de URL personalizado
-        (<code>openclient://</code>), de arrastar e largar, ou dos Atalhos Apple é processado inteiramente no seu
+        (<code>openclient://</code>), de arrastar e largar ou dos Atalhos Apple é processado no seu
         dispositivo e pode ser enviado ao servidor configurado e aos respetivos fornecedores a montante quando usado
         num pedido. O programador não o recebe de outra forma.</p>
 
@@ -88,11 +108,13 @@
       <p>O OpenClient inclui VoticeSDK, ConfettiSwiftUI e RevenueCat. O programador pode consultar o histórico e
         as estatísticas de compras no RevenueCat. O OpenClient não analisa conversas para fins estatísticos nem
         monitoriza a sua atividade para fins publicitários. O SwiftLint é usado apenas durante a compilação.</p>
-      <p>O VoticeSDK fornece o quadro opcional de feedback. Pode enviar feedback anonimamente, sem conta nem nome
-        obrigatório. Configurar, abrir ou utilizar o quadro pode enviar um identificador aleatório persistente do
-        dispositivo e dados técnicos como plataforma, idioma e versão/build, para gerir sugestões, comentários e votos
-        e evitar duplicados. O identificador não contém diretamente nome, email, credenciais de API ou conversas. Texto,
-        imagens e alcunha opcionais só são enviados se os fornecer. Feedback e comentários podem ser visíveis a outros.</p>
+      <p>O VoticeSDK disponibiliza o quadro opcional de feedback nas Definições. Pode enviar feedback de forma
+        anónima, sem conta nem obrigação de indicar o nome. Quando configura, abre ou utiliza o quadro, a aplicação
+        pode enviar um identificador aleatório persistente do dispositivo e dados técnicos como a plataforma, o
+        idioma, a versão e o número de compilação da aplicação para gerir sugestões, comentários e votos e evitar
+        duplicados. O identificador aleatório não contém diretamente o seu nome, endereço de correio eletrónico,
+        credenciais de API ou conteúdo das suas conversas. O texto, as imagens e a alcunha opcionais só são
+        enviados se optar por fornecê-los. O feedback e os comentários podem ser visíveis para outros utilizadores.</p>
 
       <h2>Compras e subscrições com o RevenueCat</h2>
       <p>A Apple processa os pagamentos na App Store. Nem o OpenClient nem o RevenueCat recebem os dados do seu
@@ -108,9 +130,10 @@
         legítimo do programador em disponibilizar opções de apoio, prevenir fraudes e analisar as contribuições.
         Os registos exigidos por lei são conservados para cumprir obrigações legais.</p>
       <p>Os dados são conservados pelo tempo necessário para gerir e restaurar compras, resolver litígios e
-        cumprir os prazos legais. Eliminar a aplicação não apaga estes registos. A RevenueCat trata dados nos
-        Estados Unidos. O seu <a href="https://www.revenuecat.com/dpa/">acordo de tratamento de dados</a> prevê cláusulas contratuais-tipo da UE
-        quando necessário. Consulte também a sua <a href="https://www.revenuecat.com/privacy/">política de privacidade</a>.</p>
+        cumprir os prazos legais de conservação. Eliminar a aplicação não apaga estes registos. A RevenueCat
+        trata dados nos Estados Unidos. O seu <a href="https://www.revenuecat.com/dpa/">acordo de tratamento
+        de dados</a> prevê cláusulas contratuais-tipo da UE quando necessário. Consulte também a sua
+        <a href="https://www.revenuecat.com/privacy/">política de privacidade</a>.</p>
 
       <h2>Open source e auditável</h2>
       <p>O OpenClient é totalmente open source sob a GNU Affero General Public License v3.0. Pode inspecionar, auditar e
@@ -134,7 +157,7 @@
         o <a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a>. Não publique recibos, identificadores ou dados pessoais no GitHub.</p>
     </div>
 
-    <p class="legal-updated">Última atualização: 12 de dezembro de 2026</p>
+    <p class="legal-updated">Última atualização: 14 de dezembro de 2026</p>
   </div>
 </body>
 

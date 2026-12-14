@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Integritetspolicy — OpenClient</title>
   <meta name="description"
-    content="Integritetspolicy för OpenClient, en inbyggd Apple-klient för Ollama, LiteLLM och vilken OpenAI-kompatibel server som helst.">
+    content="Så hanterar OpenClient chattar på enheten, nedladdning av MLX-modeller, valfria serveranslutningar och iCloud-synkronisering.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="../assets/logo.png">
   <link rel="apple-touch-icon" href="../assets/icon_radius.png">
@@ -27,9 +27,10 @@
   <div class="container legal">
     <div class="legal-content">
       <h2>Sammanfattning</h2>
-      <p>OpenClient körs främst på din enhet. Beroende på konfigurationen kan appen kontakta din server och dess
-        leverantörer, Apple Speech, iCloud, Votice och RevenueCat. Om RevenueCat är konfigurerat kontaktar appen
-        tjänsten vid start även om du inte köper något.</p>
+      <p>Du kan chatta offline på en kompatibel enhet eller ansluta till din egen server. Beroende på vilka
+        funktioner du använder kan OpenClient kontakta Hugging Face, din server och dess leverantörer, Apple Speech,
+        iCloud, Votice och RevenueCat. Om RevenueCat är konfigurerat kontaktar appen tjänsten vid start även om
+        du aldrig köper något.</p>
 
       <h2>Utvecklartjänster</h2>
       <p>OpenClient använder ingen utvecklarbackend för konversationer, analyser, telemetri, användningsspårning eller
@@ -44,8 +45,8 @@
           profil-JSON; minnes-JSON, inklusive minne skapat av modeller; egna promptmallar; samt raderings- eller
           tombstone-metadata lagras lokalt.</li>
         <li><strong>iCloud-synkronisering</strong> — innehållet synkroniseras endast när iCloud är tillgängligt och appens
-          iCloud-inställning är aktiverad. Avaktivering stoppar framtida appsynkronisering men tar inte automatiskt bort
-          filer som redan finns i iCloud.</li>
+          inställning för iCloud-synkronisering är aktiverad. Om du stänger av inställningen stoppas framtida
+          synkronisering från appen, men filer som redan finns i iCloud tas inte bort automatiskt.</li>
         <li><strong>Inställningar</strong> — finns kvar på enheten.</li>
         <li><strong>API-nycklar och server-URL</strong> — lagras uteslutande i enhetens nyckelring via iOS/macOS
           Security-ramverket. Överförs aldrig till utvecklaren.</li>
@@ -57,13 +58,31 @@
           enheten och delas endast mellan huvudappen och dess tillägg.</li>
       </ul>
 
+      <h2>Chatt på enheten och nedladdning av modeller</h2>
+      <p>När du väljer Apple Intelligence eller en installerad MLX-modell genererar OpenClient textsvar och
+        sammanfattningar av konversationer på din enhet. Dina inställningar för iCloud-synkronisering gäller även
+        för dessa chattar. Nedladdade modellfiler stannar på enheten och synkroniseras inte via iCloud. Dina
+        chattar finns kvar om du tar bort en modell.</p>
+      <p>När du kontrollerar nedladdningsstorleken och licensen för en MLX-modell begär OpenClient information
+        om modellversionen från Hugging Face. Om du bekräftar laddar OpenClient ner modellfilerna och verifierar
+        dem före installationen. Hugging Face och dess leverantörer av nedladdningstjänster kan se din IP-adress
+        och vilka filer som begärs. Dessa förfrågningar innehåller varken dina konversationer eller dina
+        inloggningsuppgifter till servern. Se <a href="https://huggingface.co/privacy">Hugging Faces integritetspolicy</a>.</p>
+      <p>Serververktyg är avstängda som standard för chattar på enheten. Om du aktiverar dem för en chatt kan
+        ett verktyg skicka uppgifter från konversationen, sökfrågor, prompter eller valda bilder till din server.
+        Modellen genererar fortfarande sitt svar på din enhet. Om du byter till en serverbaserad modell ber
+        OpenClient dig att bekräfta bytet eftersom framtida förfrågningar kan innehålla tidigare meddelanden
+        och bilagor.</p>
+
       <h2>Serverkommunikation</h2>
-      <p>Appen skickar förfrågningar till angiven URL: en Ollama-instans, LiteLLM-proxy eller annan OpenAI-kompatibel
-        backend. Beroende på konfiguration kan servern vidarebefordra innehåll till bakomliggande modell- eller
-        sökleverantörer, som kan logga, lagra eller behandla det enligt sina egna policyer.</p>
+      <p>När du använder serverfunktioner skickar appen förfrågningar till den serveradress du anger: en
+        Ollama-instans, en LiteLLM-proxy eller en annan OpenAI-kompatibel backend. Beroende på konfigurationen
+        kan servern vidarebefordra innehåll till bakomliggande modell- eller sökleverantörer, som kan logga,
+        lagra eller behandla det enligt sina egna policyer. Förfrågningarna kan innehålla följande:</p>
       <ul>
-        <li>Chattmeddelanden och kontext; i icke-privata chattar kan den effektiva kontexten innehålla profil och minne</li>
-        <li>Bilder och dokument bifogade till meddelanden (Vision)</li>
+        <li>Chattmeddelanden och konversationens sammanhang. I chattar som inte är privata kan den kontext som
+          faktiskt används innehålla uppgifter från din profil och minnet.</li>
+        <li>Bilder och dokument som du bifogar i meddelanden (Vision)</li>
         <li>Ljuddata för taltranskription: beroende på vald transkriptionsinställning skickas ljudet antingen till din
           konfigurerade server via <code>/v1/audio/transcriptions</code> eller bearbetas med Apples Speech-ramverk; i det
           senare fallet kan Apple Speech behandla ljud enligt Apples plattformsbeteende och inställningar; behandling på
@@ -78,16 +97,17 @@
 
       <h2>Delat och importerat innehåll</h2>
       <p>Innehåll som tas emot via Dela-tillägget, det anpassade URL-schemat (<code>openclient://</code>),
-        drag-och-släpp, eller Apple-genvägar bearbetas helt på din enhet och skickas bara till den konfigurerade
-        enheten och kan skickas till den konfigurerade servern och dess bakomliggande leverantörer när det används i en
-        förfrågan. Utvecklaren tar inte emot det på annat sätt.</p>
+        dra och släpp eller Apples app Genvägar bearbetas på din enhet. När du använder innehållet i en
+        förfrågan kan det skickas till den server du har konfigurerat och dess bakomliggande leverantörer.
+        Utvecklaren tar inte emot det på annat sätt.</p>
 
       <h2>Tredjepartsberoenden och analyser</h2>
       <p>OpenClient innehåller VoticeSDK, ConfettiSwiftUI och RevenueCat. Utvecklaren kan se köphistorik och
         köpstatistik i RevenueCat. OpenClient analyserar inte dina konversationer för statistik och spårar dig
         inte i reklamsyfte. SwiftLint används bara när appen byggs.</p>
-      <p>VoticeSDK tillhandahåller den valfria feedbacktavlan. Feedback kan skickas anonymt utan konto eller obligatoriskt
-        namn. Vid konfigurering, öppning eller användning kan ett slumpmässigt beständigt enhets-ID och tekniska data som
+      <p>VoticeSDK tillhandahåller den valfria feedbacktavlan i Inställningar. Du kan skicka feedback anonymt utan
+        konto och utan att ange ditt namn. När du konfigurerar, öppnar eller använder tavlan kan ett slumpmässigt
+        genererat beständigt enhets-ID och tekniska data som
         plattform, språk och appversion/build skickas för att hantera förslag, kommentarer och röster samt förhindra
         dubbletter. ID:t innehåller inte direkt namn, e-post, API-uppgifter eller konversationer. Valfri text, bilder och
         smeknamn skickas bara om du lämnar dem. Feedback och kommentarer kan visas för andra användare.</p>
@@ -111,10 +131,10 @@
         även företagets <a href="https://www.revenuecat.com/privacy/">integritetspolicy</a>.</p>
 
       <h2>Öppen källkod och granskningsbar</h2>
-      <p>OpenClient är helt öppen källkod under GNU Affero General Public License v3.0. Du kan inspektera, granska och
-        verifiera varje
-        kodrad i <a href="https://github.com/ArtCC/openclient-llm">GitHub-repositoriet</a>. Denna transparens låter dig
-         granska hur appen hanterar data.</p>
+      <p>Hela källkoden för OpenClient är öppen och omfattas av GNU Affero General Public License v3.0. Du kan
+        inspektera, granska och verifiera varje kodrad i
+        <a href="https://github.com/ArtCC/openclient-llm">GitHub-repositoriet</a>. Denna insyn gör att du kan
+        granska hur appen hanterar data.</p>
 
       <h2>Barns integritet</h2>
       <p>Appen efterfrågar inte medvetet personuppgifter från barn under 13 år. Skicka inte ett barns personuppgifter via
@@ -131,7 +151,7 @@
         använda <a href="https://github.com/ArtCC/openclient-llm/issues">GitHub</a>. Publicera inte kvitton, identifierare eller personuppgifter där.</p>
     </div>
 
-    <p class="legal-updated">Senast uppdaterad: 12 december 2026</p>
+    <p class="legal-updated">Senast uppdaterad: 14 december 2026</p>
   </div>
 </body>
 

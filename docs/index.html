@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>OpenClient — AI Chat for Ollama &amp; LiteLLM on iPhone, iPad and Mac</title>
   <meta name="description"
-    content="Chat with your own models on iPhone, iPad and Mac. OpenClient is a free, open-source app for Ollama, LiteLLM, LM Studio and OpenAI-compatible servers.">
+    content="Free, open-source AI chat for iPhone, iPad and Mac. Connect to Ollama, LiteLLM, LM Studio or another OpenAI-compatible server, or use on-device models.">
   <link rel="canonical" href="https://www.arturocarreterocalvo.com/openclient-llm/">
   <link rel="icon" type="image/png" sizes="96x96" href="assets/logo.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icon_radius.png">
@@ -16,7 +16,7 @@
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#050a18">
   <meta property="og:title" content="OpenClient — Your AI, Your Way.">
   <meta property="og:description"
-    content="Native AI chat for iPhone, iPad and Mac. Connect directly to LiteLLM, Ollama, LM Studio or your own OpenAI-compatible server.">
+    content="Native AI chat for iPhone, iPad and Mac. Connect to LiteLLM, Ollama, LM Studio or your own OpenAI-compatible server, or use on-device models.">
   <meta property="og:url" content="https://www.arturocarreterocalvo.com/openclient-llm/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="OpenClient">
@@ -30,7 +30,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="OpenClient — Your AI, Your Way.">
   <meta name="twitter:description"
-    content="Native AI chat for iPhone, iPad and Mac. Connect directly to LiteLLM, Ollama, LM Studio or your own OpenAI-compatible server.">
+    content="Native AI chat for iPhone, iPad and Mac. Connect to LiteLLM, Ollama, LM Studio or your own OpenAI-compatible server, or use on-device models.">
   <meta name="twitter:image" content="https://www.arturocarreterocalvo.com/openclient-llm/assets/og-image.png">
   <meta name="twitter:image:alt"
     content="OpenClient — Your AI, Your Way. A winking blue robot beside the app name on a dark blue background.">
@@ -43,9 +43,9 @@
       "downloadUrl": "https://apps.apple.com/us/app/id6761379499",
       "applicationCategory": "ProductivityApplication",
       "operatingSystem": ["iOS 26.6+", "iPadOS 26.6+", "macOS 26.6+"],
-      "description": "Free, open-source AI chat for LiteLLM, Ollama, LM Studio and OpenAI-compatible servers.",
+      "description": "Free, open-source AI chat for LiteLLM, Ollama, LM Studio and other OpenAI-compatible servers, with support for Apple Intelligence and downloadable MLX models.",
       "isAccessibleForFree": true,
-      "softwareRequirements": "Access to an OpenAI-compatible server",
+      "softwareRequirements": "Access to an OpenAI-compatible server or a device that supports Apple Intelligence or a compatible MLX model.",
       "thumbnailUrl": "https://www.arturocarreterocalvo.com/openclient-llm/assets/logo.png",
       "image": "https://www.arturocarreterocalvo.com/openclient-llm/assets/og-image.png",
       "author": {
@@ -107,7 +107,7 @@
         <p class="hero-motto">Your AI, Your Way.</p>
         <p class="tagline">Native, open-source AI chat for iPhone, iPad and Mac.
           Connect directly to <strong>LiteLLM</strong>, <strong>Ollama</strong>, <strong>LM Studio</strong>
-          or your own OpenAI-compatible server.</p>
+          or your own OpenAI-compatible server. You can also run models locally on compatible devices.</p>
 
         <div class="cta-group">
           <a href="https://apps.apple.com/us/app/id6761379499" class="cta-appstore-badge cta-primary">
@@ -150,7 +150,7 @@
               </svg>
             </div>
             <h3>Your AI Server</h3>
-            <p>Connect to local models on Ollama or LM Studio, or switch between providers through one LiteLLM server.</p>
+            <p>Connect to models hosted on Ollama or LM Studio, or switch between providers through one LiteLLM server.</p>
           </div>
           <div class="feature feature-primary" style="--icon-color: #00A4C1">
             <div class="feature-icon-wrap">
@@ -160,7 +160,7 @@
               </svg>
             </div>
             <h3>Privacy First</h3>
-            <p>Chats go directly to your server. API keys are stored in Keychain. Private chats disappear from the app when closed.</p>
+            <p>OpenClient connects directly to your server and stores API keys in Keychain. Private chats disappear when you close them.</p>
           </div>
           <div class="feature feature-primary" style="--icon-color: #7367EA">
             <div class="feature-icon-wrap">
@@ -181,6 +181,16 @@
             </div>
             <h3>Rich Conversations</h3>
             <p>Read streaming replies with Markdown, code blocks and collapsible reasoning. Organize chats with folders and tags.</p>
+          </div>
+          <div class="feature feature-compact" style="--icon-color: #5856D6">
+            <div class="feature-icon-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="2" width="14" height="20" rx="3"></rect>
+                <path d="M12 6v8m-3-3 3 3 3-3M10 18h4"></path>
+              </svg>
+            </div>
+            <h3>On-Device Models</h3>
+            <p>Download and install MLX models or use Apple Intelligence to chat offline on compatible devices.</p>
           </div>
           <div class="feature feature-compact" style="--icon-color: #F63460">
             <div class="feature-icon-wrap">
@@ -241,18 +251,22 @@
     <section class="section section-alt">
       <div class="container">
         <p class="section-label">GET STARTED</p>
-        <h2 class="section-title">Up and running in two steps</h2>
-        <ol class="steps" role="list">
+        <h2 class="section-title">Two ways to get started</h2>
+        <ul class="setup-options" role="list">
           <li>
-            <span><strong>Choose your AI server.</strong> Use <a href="https://ollama.com">Ollama</a>,
+            <h3>With your server</h3>
+            <p>Choose <strong>Set Up Your Server</strong>. Enter the URL for <a href="https://ollama.com">Ollama</a>,
               <a href="https://docs.litellm.ai/docs/simple_proxy">LiteLLM</a>,
-              <a href="https://lmstudio.ai/">LM Studio</a> or another OpenAI-compatible server.</span>
+              <a href="https://lmstudio.ai/">LM Studio</a> or another OpenAI-compatible server.
+              Add your API key if required and test the connection.</p>
           </li>
           <li>
-            <span><strong>Connect and start chatting.</strong> From the welcome screen, enter your server URL and,
-              if required, your API key. Test the connection and finish setup.</span>
+            <h3>On your device</h3>
+            <p>Choose <strong>Set Up Later</strong> on the welcome screen. Open <strong>Models → On Device</strong>
+              to use Apple Intelligence or download a compatible MLX model. Select a ready model as your default
+              for new chats.</p>
           </li>
-        </ol>
+        </ul>
         <p class="free-note">Free and open source. No OpenClient account or subscription required.</p>
         <p class="req-note">iOS 26.6+ · iPadOS 26.6+ · macOS 26.6+</p>
       </div>
