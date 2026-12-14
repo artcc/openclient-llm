@@ -17,7 +17,7 @@ struct DeviceModelsSection: View {
         let manager = viewModel.deviceModels
         let entries = manager.entries
         Section {
-            ForEach(entries) { entry in
+            ExpandableModelRows(models: entries) { entry in
                 let installed = entry.offer == nil || entry.installation != nil
                 DeviceModelRow(entry: entry, isSelected: installed && entry.id == viewModel.selectedModelID) {
                     if entry.isReady {

@@ -153,7 +153,7 @@ private extension ModelsView {
         let cloudModels = generalModels.filter { $0.provider == .cloud }
         if !localModels.isEmpty {
             Section {
-                ForEach(localModels) { model in
+                ExpandableModelRows(models: localModels) { model in
                     modelRow(model, loadedState: loadedState)
                 }
             } header: {
@@ -162,7 +162,7 @@ private extension ModelsView {
         }
         if !cloudModels.isEmpty {
             Section {
-                ForEach(cloudModels) { model in
+                ExpandableModelRows(models: cloudModels) { model in
                     modelRow(model, loadedState: loadedState)
                 }
             } header: {
@@ -218,7 +218,7 @@ private extension ModelsView {
     ) -> some View {
         if !models.isEmpty {
             Section {
-                ForEach(models, content: row)
+                ExpandableModelRows(models: models, row: row)
             } header: {
                 modelSectionHeader(title, systemImage: systemImage, count: models.count)
             } footer: {

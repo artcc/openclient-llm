@@ -120,6 +120,8 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   gradient. Center the source badge (On Device, Local, or Cloud) vertically with the chevron when inline, and let
   it wrap below the text when needed. Show the model name, its usual logo, and “Default for new chats”; indicate
   known device unavailability. Tapping the card opens the existing model details.
+- Show the first five models in catalog order in each On Device, Local, Cloud, and audio list. Only longer lists
+  have a Show All (total) / Show Less button after the rows. Expand and collapse each section independently.
 - Use the same provider logo in model rows, audio rows, and model details. Match the provider, not the model ID.
   Tint monochrome templates (OpenAI, Groq, xAI, LM Studio) with the primary color in both appearances;
   preserve full-color artwork.
