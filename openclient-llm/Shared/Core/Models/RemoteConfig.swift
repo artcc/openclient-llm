@@ -113,7 +113,7 @@ extension RemoteConfig {
         settingsSection = try container.decodeIfPresent(SettingsSection.self, forKey: .settingsSection)
         // Optional sections must never suppress maintenance or forced-update instructions.
         whatsNew = try? container.decode(WhatsNew.self, forKey: .whatsNew)
-        deviceModelOffers = try? Self.decodeDeviceModelOffers(from: container)
+        deviceModelOffers = Self.decodeDeviceModelOffers(from: container)
     }
 
     mutating func retainMissingDeviceModelOffers(from previous: RemoteConfig?) {
@@ -124,20 +124,47 @@ extension RemoteConfig {
 
     private nonisolated static func decodeDeviceModelOffers(
         from container: KeyedDecodingContainer<CodingKeys>
-    ) throws -> [DeviceModelOffer]? {
-        var list = try container.nestedUnkeyedContainer(forKey: .deviceModelOffers)
+    ) -> [DeviceModelOffer]? {
+        guard container.contains(.deviceModelOffers) else { return nil }
+        guard var list = try? container.nestedUnkeyedContainer(forKey: .deviceModelOffers) else {
+            LogManager.warning("RemoteConfig: Invalid device model list")
+            return nil
+        }
+        guard let count = list.count, count <= 256 else {
+            LogManager.warning("RemoteConfig: Invalid device model list size")
+            return nil
+        }
+        guard count > 0 else { return [] }
+
         var ids = Set<String>()
+        var conflicts = Set<String>()
         var offers: [DeviceModelOffer] = []
         while !list.isAtEnd {
-            guard ids.count < 32 else { return nil }
-            let offer = try list.decode(DeviceModelOffer.self)
-            guard offer.hasValidFormat, ids.insert(offer.repoID.lowercased()).inserted else { return nil }
-            if offer.hasTrustedSource {
-                offers.append(offer)
+            let index = list.currentIndex
+            // Advance before decoding so a malformed element cannot stall the list.
+            guard let decoder = try? list.superDecoder() else {
+                LogManager.warning("RemoteConfig: Unreadable device model list at index \(index)")
+                return nil
             }
+            guard let offer = try? DeviceModelOffer(from: decoder) else {
+                LogManager.warning("RemoteConfig: Skipped device model at index \(index): malformedEntry")
+                continue
+            }
+            if let issue = offer.validationIssue {
+                LogManager.warning("RemoteConfig: Skipped device model at index \(index): \(issue.rawValue)")
+                continue
+            }
+            let id = offer.repoID.lowercased()
+            guard ids.insert(id).inserted else {
+                LogManager.warning("RemoteConfig: Conflicting device models at index \(index): duplicateRepositoryID")
+                conflicts.insert(id)
+                continue
+            }
+            offers.append(offer)
         }
-        // Unsupported sources cannot hide compatible entries or act as an explicit withdrawal.
-        return offers.isEmpty && !ids.isEmpty ? nil : offers
+        // Never choose a revision or tool permissions by array order.
+        offers.removeAll { conflicts.contains($0.repoID.lowercased()) }
+        return offers.isEmpty ? nil : offers
     }
 }
 

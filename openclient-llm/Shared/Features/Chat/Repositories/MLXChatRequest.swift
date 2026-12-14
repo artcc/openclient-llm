@@ -165,17 +165,25 @@ private nonisolated extension MLXChatRequest {
         return ["type": "function", "id": escaped(call.id), "function": function]
     }
 
-    // Qwen templates interpolate message data verbatim, including documents and untrusted tool results.
+    // Templates can interpolate documents, historical arguments and untrusted tool results verbatim.
     static func escaped(_ text: String) -> String {
-        text.replacingOccurrences(of: "<|", with: "\\u003c|")
-            .replacingOccurrences(of: "<tool_call>", with: "\\u003ctool_call>")
-            .replacingOccurrences(of: "</tool_call>", with: "\\u003c/tool_call>")
-            .replacingOccurrences(of: "<tool_response>", with: "\\u003ctool_response>")
-            .replacingOccurrences(of: "</tool_response>", with: "\\u003c/tool_response>")
-            .replacingOccurrences(of: "<function=", with: "\\u003cfunction=")
-            .replacingOccurrences(of: "</function>", with: "\\u003c/function>")
-            .replacingOccurrences(of: "<parameter=", with: "\\u003cparameter=")
-            .replacingOccurrences(of: "</parameter>", with: "\\u003c/parameter>")
+        guard text.contains("<") || text.contains("[") else { return text }
+        let tags = [
+            "<|", "<tool_call>", "</tool_call>", "<tool_response>", "</tool_response>",
+            "<function=", "<function name=", "</function>", "<parameter=", "</parameter>", "<param name=", "</param>",
+            "<arg_key>", "</arg_key>", "<arg_value>", "</arg_value>", "<tool_sep>", "<tool_def_sep>",
+            "<start_function_", "<end_function_", "<escape>", "<start_of_turn>", "<end_of_turn>",
+            "<tool_call|>", "<tool_response|>", "<tool|>", "<turn|>", "<channel|>"
+        ]
+        var result = text
+        if text.contains("<") {
+            for tag in tags where result.contains(tag) {
+                result = result.replacingOccurrences(of: tag, with: "\\u003c" + tag.dropFirst())
+            }
+        }
+        guard result.contains("[") else { return result }
+        let control = #/\[(/?AVAILABLE_TOOLS|TOOL_CALLS|ARGS|CALL_ID|/?TOOL_RESULTS|/?INST|/?SYSTEM_PROMPT)\]/#
+        return result.replacing(control) { "\\u005b\($0.1)]" }
     }
 
     static func object(_ data: Data, escapeKeys: Bool = false) throws -> [String: any Sendable] {
@@ -187,7 +195,9 @@ private nonisolated extension MLXChatRequest {
         var result: [String: any Sendable] = [:]
         for (key, value) in fields {
             let name = escapeKeys ? escaped(key) : key
-            guard !result.keys.contains(name) else { throw AgentStreamError.invalidResponse }
+            guard !result.keys.contains(name), escapeKeys || escaped(key) == key else {
+                throw AgentStreamError.invalidResponse
+            }
             result[name] = try templateValue(value, escapeKeys: escapeKeys)
         }
         return result

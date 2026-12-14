@@ -67,9 +67,15 @@ actor DeviceModelStore {
             let request = try DeviceModelRequest(offer: offer)
             let metadata = try await store.transport.fetch(request, to: nil) { _ in }
             try Task.checkCancellation()
-            var plan = try DeviceModelPlan(offer: offer, metadata: metadata)
-            let names = ["config.json", "tokenizer_config.json", DeviceModelPlan.indexName]
+            let listing = try DeviceModelPlan.Listing(offer: offer, metadata: metadata)
             var assets: [String: Data] = [:]
+            if let index = listing.index {
+                let request = try DeviceModelRequest(offer: offer, file: index)
+                assets[index.name] = try await store.transport.fetch(request, to: nil) { _ in }
+                try Task.checkCancellation()
+            }
+            var plan = try DeviceModelPlan(listing: listing, indexData: assets[DeviceModelPlan.indexName])
+            let names = ["config.json", "tokenizer_config.json"]
             for file in plan.files where names.contains(file.name) {
                 let request = try DeviceModelRequest(offer: offer, file: file)
                 let data = try await store.transport.fetch(request, to: nil) { _ in }
@@ -220,7 +226,6 @@ private extension DeviceModelStore {
         operation: @escaping @Sendable (isolated DeviceModelStore) async throws -> Value
     ) async throws -> Value {
         try checkIdle(offer)
-        guard offer.isTrusted else { throw DeviceModelStoreError.invalidMetadata }
         let id = UUID()
         let task = Task {
             try Task.checkCancellation()
@@ -274,19 +279,20 @@ private extension DeviceModelStore {
         let sizes = try disk.partialSizes(plan)
         let completed = sizes.values.reduce(0, +)
         let release = DeviceModelDownloadLog.release(offer)
-        // Publication only replaces a small manifest; the weights never need a second copy.
-        let reserved = jobs.values.reduce(Int64.zero) { $0 + $1.reservation.withLock { $0 } }
-        let required = reserved + plan.totalBytes - completed + 64 * 1_024 * 1_024
-        let available = try availableBytes(folder)
-        guard available >= required else {
-            LogManager.warning("Model storage shortfall release=\(release) required=\(required) available=\(available)")
+        // Snapshot reservations first so concurrent writes cannot overstate free space.
+        let reservations = jobs.values.map { job in job.reservation.withLock { $0 } }
+        let free = max(0, try availableBytes(folder))
+        let unreserved = reservations.reduce(free) { max(0, $0 - $1) }
+        let required = plan.totalBytes - completed
+        guard required <= unreserved - 64 * 1_024 * 1_024 else {
+            LogManager.warning("Model storage shortfall release=\(release) pending=\(required) free=\(unreserved)")
             throw DeviceModelStoreError.insufficientSpace
         }
         state.partial = plan
         try disk.publish(state, in: folder)
         LogManager.info("Model transfer release=\(release) staged=\(completed) total=\(plan.totalBytes)")
         try await transferFiles(plan, sizes: sizes, progress: progress)
-        return try publish(plan, replacing: state.installed)
+        return try await publish(plan, replacing: state.installed)
     }
 
     func transferFiles(
@@ -332,10 +338,11 @@ private extension DeviceModelStore {
 
     func publish(
         _ plan: DeviceModelPlan, replacing old: DeviceModelDisk.Receipt?
-    ) throws -> DeviceModelInstallation {
+    ) async throws -> DeviceModelInstallation {
         let directory = disk.directory(plan.offer)
         let folder = disk.repository(plan.offer)
         let receipt = try verify(plan)
+        guard try await supportsArchitecture(installation(plan)) else { throw DeviceModelStoreError.unsupported }
         try disk.publish(DeviceModelDisk.State(installed: receipt), in: folder)
         if let old {
             let oldDirectory = disk.directory(old.plan.offer)
@@ -421,9 +428,17 @@ private extension DeviceModelStore {
         if let supported = cached.supportsArchitecture { return supported }
         guard let type = cached.context?.modelType else { return false }
         let config = try Data(contentsOf: item.directory.appending(component: "config.json"))
-        let supported = await DeviceModelVerifier.supportsArchitecture(config, type: type, plan: item.plan)
+        var supported = await DeviceModelVerifier.supportsArchitecture(config, type: type, plan: item.plan)
+        if supported {
+            supported = try await DeviceModelTokenizer.supports(in: item.directory)
+            if !supported {
+                let release = DeviceModelDownloadLog.release(item.plan.offer)
+                LogManager.warning("Unsupported local tokenizer release=\(release)")
+            }
+        }
         try Task.checkCancellation()
-        guard verified[item.directory]?.receipt == cached.receipt else { return false }
+        guard verified[item.directory]?.receipt == cached.receipt,
+              try disk.snapshot(item.plan) == cached.snapshot else { return false }
         verified[item.directory]?.supportsArchitecture = supported
         return supported
     }
@@ -449,50 +464,24 @@ private extension DeviceModelStore {
         let context = "Model verification mode=\(mode) release=\(DeviceModelDownloadLog.release(plan.offer))"
         LogManager.info("\(context) files=\(plan.files.count) bytes=\(plan.totalBytes)")
         let before = try disk.snapshot(plan)
-        var hashes: [String: String] = [:]
-        var hasQuantizedWeights = false
-        var supported = true
-        var modelContext: DeviceModelContext?
-        var weightMap: [String: String]?
-        // Check the index before interpreting any shards, including after an interrupted download.
-        let index = plan.files.filter { $0.name == DeviceModelPlan.indexName }
-        for file in index + plan.files.filter({ $0.name != DeviceModelPlan.indexName }) {
-            do {
-                let result = try DeviceModelVerifier.verify(file, in: directory, plan: plan, weightMap: weightMap)
-                hashes[file.name] = result.hash
-                if let context = result.context { modelContext = context }
-                hasQuantizedWeights = hasQuantizedWeights || result.hasQuantizedWeights
-                supported = supported && result.supported
-                if let expected, hashes[file.name] != expected.hashes[file.name] {
-                    throw DeviceModelStoreError.integrity
-                }
-                if file.name == DeviceModelPlan.indexName {
-                    weightMap = try plan.weightMap(Data(contentsOf: directory.appending(component: file.name)))
-                }
-            } catch let error as DeviceModelStoreError {
-                try FileManager.default.removeItem(at: directory.appending(component: file.name))
-                let asset = DeviceModelDownloadLog.asset(file)
-                LogManager.warning("\(context) removed invalid asset=\(asset) reason=\(error.rawValue)")
-                throw error
-            }
-        }
+        let files = try DeviceModelVerifier.verifyFiles(plan, in: directory, expected: expected)
         guard try disk.snapshot(plan) == before else {
             LogManager.warning("\(context) files changed during verification")
             throw DeviceModelStoreError.integrity
         }
-        if expected == nil && !hasQuantizedWeights {
-            LogManager.warning("\(context) no quantized weights")
+        if expected == nil && files.supported && !files.matchesPrecision {
+            LogManager.warning("\(context) incompatible weight precision")
             throw DeviceModelStoreError.integrity
         }
-        if expected == nil && !supported { throw DeviceModelStoreError.unsupported }
-        let receipt = DeviceModelDisk.Receipt(plan: plan, hashes: hashes)
-        // Fresh transfers already checked the registry. A recovered receipt needs that check once per process.
+        if expected == nil && !files.supported { throw DeviceModelStoreError.unsupported }
+        let receipt = DeviceModelDisk.Receipt(plan: plan, hashes: files.hashes)
+        // Check the local tokenizer only after verifying every file, once per snapshot.
         let previous = verified[directory]
         let eligible = previous?.receipt == receipt ? previous?.supportsArchitecture : nil
-        let compatible = supported && hasQuantizedWeights
+        let compatible = files.supported && files.matchesPrecision
         verified[directory] = Verified(
-            receipt: receipt, snapshot: before, context: modelContext,
-            supportsArchitecture: compatible ? (expected == nil ? true : eligible) : false
+            receipt: receipt, snapshot: before, context: files.context,
+            supportsArchitecture: compatible ? eligible : false
         )
         LogManager.success("\(context) integrity verified supportedFormat=\(compatible)")
         return receipt

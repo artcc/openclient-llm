@@ -54,16 +54,18 @@ extension DeviceModelManager {
 #else
             let capacity = hardwareCapacity
 #endif
-            return max(0, capacity - 2 * Int(bytes) - scratchBytes)
+            let available = max(0, capacity - scratchBytes)
+            guard bytes >= 0, bytes <= available / 2 else { return 0 }
+            return available - 2 * Int(bytes)
         }
 
-        static func incompatibility(bytes: Int64, coldLoad: Bool? = nil, cacheBytes: Int = 0) -> String? {
+        static func incompatibility(bytes: Int64, coldLoad: Bool? = nil, workingBytes: Int = 0) -> String? {
 #if arch(arm64) && !targetEnvironment(simulator) && canImport(MLXLLM)
             guard let device = metalDevice, device.supportsFamily(.apple7) else {
                 return String(localized: "This model requires a newer Apple GPU.")
             }
             let budget = cacheBudget(bytes: bytes)
-            guard budget > 0, cacheBytes <= budget else {
+            guard budget > 0, workingBytes <= budget else {
                 return String(localized: "This device does not have enough memory for this model.")
             }
             guard ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else {
@@ -73,7 +75,7 @@ extension DeviceModelManager {
             guard let coldLoad else { return nil }
             // The transient second copy used during loading is released before the KV cache grows.
             let weights = Int(bytes)
-            let peak = coldLoad ? weights + max(weights, cacheBytes) : cacheBytes
+            let peak = coldLoad ? weights + max(weights, workingBytes) : workingBytes
             let headroom = UInt64(peak + scratchBytes)
 #if os(iOS)
             let available = UInt64(os_proc_available_memory())

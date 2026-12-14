@@ -12,21 +12,32 @@ import MLXLLM
 import MLXLMCommon
 
 nonisolated enum DeviceModelVerifier {
-    struct VerifiedFile {
+    struct VerifiedFiles {
+        var hashes: [String: String] = [:]
+        var context: DeviceModelContext?
+        var supported = true
+        var matchesPrecision = false
+    }
+
+    private struct VerifiedFile {
         let hash: String
-        let hasQuantizedWeights: Bool
         let supported: Bool
         var context: DeviceModelContext?
+        var tensors: [String: String] = [:]
+    }
+
+    static func verifyDigest(_ data: Data, file: DeviceModelPlan.File, offer: DeviceModelOffer) throws {
+        guard data.count == file.size else { throw DeviceModelStoreError.integrity }
+        var digest = Digest(file)
+        digest.update(data)
+        _ = try digest.verify(file, offer: offer)
     }
 
     @discardableResult
     static func verifyMetadata(
         _ data: Data, file: DeviceModelPlan.File, plan: DeviceModelPlan
     ) async throws -> DeviceModelContext? {
-        guard data.count == file.size else { throw DeviceModelStoreError.integrity }
-        var digest = Digest(file)
-        digest.update(data)
-        _ = try digest.verify(file, offer: plan.offer)
+        try verifyDigest(data, file: file, offer: plan.offer)
         if file.name == "config.json" {
             let context = try plan.validateConfiguration(data)
             guard await supportsArchitecture(data, type: context.modelType, plan: plan) else {
@@ -46,7 +57,45 @@ nonisolated enum DeviceModelVerifier {
         return supported
     }
 
-    static func verify(
+    static func verifyFiles(
+        _ plan: DeviceModelPlan, in directory: URL, expected: DeviceModelDisk.Receipt?
+    ) throws -> VerifiedFiles {
+        var files = VerifiedFiles()
+        var tensors: [String: String] = [:]
+        var weightMap: [String: String]?
+        // Check the index before interpreting any shards, including after an interrupted download.
+        let index = plan.files.filter { $0.name == DeviceModelPlan.indexName }
+        for file in index + plan.files.filter({ $0.name != DeviceModelPlan.indexName }) {
+            do {
+                let result = try verify(file, in: directory, plan: plan, weightMap: weightMap)
+                if let expected, result.hash != expected.hashes[file.name] {
+                    throw DeviceModelStoreError.integrity
+                }
+                files.hashes[file.name] = result.hash
+                if let context = result.context { files.context = context }
+                guard result.tensors.count <= DeviceModelPlan.maximumTensors - tensors.count else {
+                    throw DeviceModelStoreError.invalidMetadata
+                }
+                try tensors.merge(result.tensors) { _, _ in throw DeviceModelStoreError.integrity }
+                files.supported = files.supported && result.supported
+                if file.name == DeviceModelPlan.indexName {
+                    weightMap = try plan.weightMap(Data(contentsOf: directory.appending(component: file.name)))
+                }
+            } catch let error as DeviceModelStoreError {
+                try FileManager.default.removeItem(at: directory.appending(component: file.name))
+                let asset = DeviceModelDownloadLog.asset(file)
+                let release = DeviceModelDownloadLog.release(plan.offer)
+                LogManager.warning("Model release=\(release) removed invalid asset=\(asset) reason=\(error.rawValue)")
+                throw error
+            }
+        }
+        let packed = tensors.values.contains("U32")
+        let floating = tensors.values.contains { ["BF16", "F16", "F32"].contains($0) }
+        files.matchesPrecision = files.context?.isQuantized == packed && (packed || floating)
+        return files
+    }
+
+    private static func verify(
         _ file: DeviceModelPlan.File,
         in directory: URL,
         plan: DeviceModelPlan,
@@ -71,9 +120,9 @@ nonisolated enum DeviceModelVerifier {
         let hash = try digest.verify(file, offer: plan.offer)
         if file.isWeight {
             try handle.seek(toOffset: 0)
-            let quantized = try verifyWeights(handle, file: file, weightMap: weightMap)
-            return VerifiedFile(hash: hash, hasQuantizedWeights: quantized, supported: true)
-        } else if ["config.json", "tokenizer_config.json", "chat_template.jinja", "tokenizer.json"]
+            let tensors = try verifyWeights(handle, file: file, weightMap: weightMap)
+            return VerifiedFile(hash: hash, supported: true, tensors: tensors)
+        } else if ["config.json", "tokenizer_config.json", "chat_template.jinja"]
             .contains(file.name) {
             do {
                 let data = try Data(contentsOf: url, options: .mappedIfSafe)
@@ -87,23 +136,19 @@ nonisolated enum DeviceModelVerifier {
                         throw DeviceModelStoreError.unsupported
                     }
                     context.maxOutputTokens = defaults.outputLimit
-                    return VerifiedFile(hash: hash, hasQuantizedWeights: false, supported: true, context: context)
+                    return VerifiedFile(hash: hash, supported: true, context: context)
                 }
                 try validate(data, file: file, plan: plan)
             } catch DeviceModelStoreError.unsupported {
-                return VerifiedFile(hash: hash, hasQuantizedWeights: false, supported: false)
+                return VerifiedFile(hash: hash, supported: false)
             }
         }
-        return VerifiedFile(hash: hash, hasQuantizedWeights: false, supported: true)
+        return VerifiedFile(hash: hash, supported: true)
     }
 
     private static func validate(_ data: Data, file: DeviceModelPlan.File, plan: DeviceModelPlan) throws {
         switch file.name {
         case "tokenizer_config.json": try plan.validateTokenizer(data)
-        case "tokenizer.json":
-            guard let tokenizer = try? JSONDecoder().decode(DeviceTokenizerFile.self, from: data),
-                  tokenizer.model.type == "BPE" else { throw DeviceModelStoreError.unsupported }
-        case DeviceModelPlan.indexName: _ = try plan.weightMap(data)
         case "chat_template.jinja":
             guard let template = String(data: data, encoding: .utf8),
                   !template.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -154,7 +199,7 @@ nonisolated enum DeviceModelVerifier {
         _ handle: FileHandle,
         file: DeviceModelPlan.File,
         weightMap: [String: String]?
-    ) throws -> Bool {
+    ) throws -> [String: String] {
         guard let prefix = try handle.read(upToCount: 8), prefix.count == 8 else {
             throw DeviceModelStoreError.integrity
         }
@@ -165,31 +210,22 @@ nonisolated enum DeviceModelVerifier {
             throw DeviceModelStoreError.integrity
         }
         tensors.removeValue(forKey: "__metadata__")
-        guard (1...32_768).contains(tensors.count) else {
+        guard (1...DeviceModelPlan.maximumTensors).contains(tensors.count) else {
             throw DeviceModelStoreError.integrity
         }
         if let weightMap {
             let indexed = weightMap.filter { $0.value == file.name }
             guard Set(indexed.keys) == Set(tensors.keys) else { throw DeviceModelStoreError.integrity }
         }
-        let sections = try tensors.values.map { try $0.section() }.sorted { $0.lowerBound < $1.lowerBound }
+        let sections = try tensors.map { try $0.value.section(named: $0.key) }.sorted { $0.lowerBound < $1.lowerBound }
         var offset: Int64 = 0
         for section in sections {
             guard section.lowerBound == offset else { throw DeviceModelStoreError.integrity }
             offset = section.upperBound
         }
         guard offset == file.size - Int64(length) - 8 else { throw DeviceModelStoreError.integrity }
-        return tensors.values.contains { $0.dtype == "U32" }
+        return tensors.compactMapValues(\.dtype)
     }
-
-}
-
-private nonisolated struct DeviceTokenizerFile: Decodable {
-    struct Model: Decodable {
-        let type: String
-    }
-
-    let model: Model
 }
 
 private nonisolated struct SafeTensorDescriptor: Decodable {
@@ -202,19 +238,22 @@ private nonisolated struct SafeTensorDescriptor: Decodable {
         case offsets = "data_offsets"
     }
 
-    func section() throws -> Range<Int64> {
-        let widths: [String: Int64] = ["U32": 4, "I32": 4, "F32": 4, "BF16": 2, "F16": 2]
+    func section(named name: String) throws -> Range<Int64> {
+        // MXFP and NVFP store group scales as bytes; the packed weights are still U32.
+        let widths: [String: Int64] = ["U32": 4, "I32": 4, "F32": 4, "BF16": 2, "F16": 2, "U8": 1]
         guard let dtype, var bytes = widths[dtype], let shape, shape.count <= 8,
+              dtype != "U8" || name == "scales" || name.hasSuffix(".scales"),
               let offsets, offsets.count == 2, offsets[0] >= 0, offsets[1] > offsets[0] else {
             throw DeviceModelStoreError.integrity
         }
+        let length = offsets[1] - offsets[0]
         for dimension in shape {
-            guard dimension > 0, dimension <= 3_500_000_000 / bytes else {
+            guard dimension > 0, Int32(exactly: dimension) != nil, dimension <= length / bytes else {
                 throw DeviceModelStoreError.integrity
             }
             bytes *= dimension
         }
-        guard offsets[1] - offsets[0] == bytes else { throw DeviceModelStoreError.integrity }
+        guard length == bytes else { throw DeviceModelStoreError.integrity }
         return offsets[0]..<offsets[1]
     }
 }

@@ -81,7 +81,7 @@ final class MenuBarManager: NSObject {
         }
 
         let pop = NSPopover()
-        pop.contentSize = NSSize(width: 380, height: 540)
+        pop.contentSize = MenuBarChatView.contentSize
         pop.behavior = .transient
         pop.contentViewController = NSHostingController(
             rootView: MenuBarChatView(
