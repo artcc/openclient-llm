@@ -64,6 +64,8 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   blue and cyan glow behind the logo as the antenna lights up. Fade in the Poppins SemiBold wordmark with a subtle
   rise that settles as the robot winks. With Reduce Motion, show the final still, steady glow, and wordmark immediately.
   Start playback only during launch.
+- Keep other apps' audio playing during launch. On iOS and iPadOS, configure `.ambient` before creating the player.
+  Show the final still if another feature has configured a different nondefault category or configuration fails.
 - Use the existing loading interval. Never wait for playback to advance launch. Show a still and a small progress
   indicator if loading continues beyond the animation. Fade into destinations other than welcome over 200 ms.
 - On first run, keep the same logo, wordmark, and glow mounted as they rise into the welcome layout. Reveal the
