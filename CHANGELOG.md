@@ -9,6 +9,10 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guideli
 
 ## [1.8.5-build-158] - Unreleased
 
+### Added
+
+- A card at the top of Models shows the default model for new chats, identifies its source (On Device, Local, or Cloud), and opens its details.
+
 ### Changed
 
 - Enlarged the macOS menu bar chat window from 380 × 540 pt to 450 × 650 pt to show more of the conversation.

@@ -98,6 +98,7 @@ private extension ModelsView {
 
     @ViewBuilder
     func sections(_ state: ModelsViewModel.State) -> some View {
+        selectedChatModelSection(state)
         DeviceModelsSection(
             viewModel: viewModel,
             showsServerProgress: state == .loading && !isPullRefreshing
@@ -120,6 +121,26 @@ private extension ModelsView {
                 }
             }
             if !loaded.models.isEmpty { modelSections(loaded) }
+        }
+    }
+
+    @ViewBuilder
+    func selectedChatModelSection(_ state: ModelsViewModel.State) -> some View {
+        if let modelID = viewModel.selectedModelID, LLMModel.isDeviceID(modelID),
+           let entry = viewModel.deviceModels.entries.first(where: { $0.id == modelID }),
+           entry.offer == nil || entry.installation != nil {
+            Section {
+                SelectedChatModelCard(model: entry.model, isUnavailable: !entry.isReady) {
+                    modelForDetail = .device(modelID: modelID)
+                }
+            }
+        } else if case .loaded(let loaded) = state, let modelID = loaded.selectedModelId,
+                  let model = loaded.models.first(where: { $0.id == modelID && $0.isChatChoice }) {
+            Section {
+                SelectedChatModelCard(model: model, isUnavailable: false) {
+                    modelForDetail = .server(model: model, serverBaseURL: loaded.serverBaseURL)
+                }
+            }
         }
     }
 

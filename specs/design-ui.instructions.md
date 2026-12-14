@@ -115,6 +115,11 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 
 ## Models Catalog
 
+- When the saved chat default resolves to an installed or system device model or a chat choice in the server catalog,
+  show a compact card above On Device. Fill the entire row with the monthly Settings supporter card's accent
+  gradient. Center the source badge (On Device, Local, or Cloud) vertically with the chevron when inline, and let
+  it wrap below the text when needed. Show the model name, its usual logo, and “Default for new chats”; indicate
+  known device unavailability. Tapping the card opens the existing model details.
 - Use the same provider logo in model rows, audio rows, and model details. Match the provider, not the model ID.
   Tint monochrome templates (OpenAI, Groq, xAI, LM Studio) with the primary color in both appearances;
   preserve full-color artwork.
