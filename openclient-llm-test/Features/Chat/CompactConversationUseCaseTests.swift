@@ -13,6 +13,21 @@ import XCTest
 final class CompactConversationUseCaseTests: XCTestCase {
     // MARK: - Tests
 
+    func test_execute_serverReportsLength_doesNotAdvanceSummaryCursor() async throws {
+        let client = MockAPIClient()
+        client.requestResult = ChatCompletionResponse(id: "partial", choices: [
+            .init(message: .init(
+                role: "assistant", content: "Incomplete", reasoningContent: nil, images: nil, toolCalls: nil
+            ), finishReason: "length")
+        ], usage: nil)
+        let repository = ChatRepository(apiClient: client, attachmentRepository: MockAttachmentRepository())
+        let sut = CompactConversationUseCase(repository: repository)
+        do {
+            _ = try await sut.execute(messages: makeMessages(count: 5, characters: 600), configuration: configuration())
+            XCTFail("Expected an incomplete summary")
+        } catch CompactConversationError.invalidSummaryResponse {}
+    }
+
     func test_execute_historyExceedsContext_returnsPersistableSummary() async throws {
         // Given
         let repository = MockChatRepository()

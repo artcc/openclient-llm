@@ -67,7 +67,7 @@ private nonisolated extension AppleChatDecision {
     static func schema(for input: MCPJSONSchema, name: String, depth: Int) throws -> DynamicGenerationSchema {
         try Task.checkCancellation()
         guard depth <= 10 else { throw AppleChatError.unsupportedTools }
-        if let choices = input.anyOf, input.type == nil {
+        if let choices = alternatives(for: input) {
             return try choiceSchema(choices, name: name, depth: depth)
         }
         switch type(of: input) {
@@ -75,12 +75,29 @@ private nonisolated extension AppleChatDecision {
         case "array":
             let element = try input.items.map { try schema(for: $0, name: "\(name)Item", depth: depth + 1) }
             return .init(arrayOf: element ?? .init(type: String.self))
-        case "string": return try stringSchema(allowed: input.enum)
+        case "string": return try stringSchema(allowed: input.stringChoices)
         case "integer": return .init(type: Int.self)
         case "number": return .init(type: Double.self)
         case "boolean": return .init(type: Bool.self)
         case "null": return .null
         default: throw AppleChatError.unsupportedTools
+        }
+    }
+
+    static func alternatives(for input: MCPJSONSchema) -> [MCPJSONSchema]? {
+        guard let choices = input.anyOf else { return nil }
+        guard type(of: input) == "object" else { return input.type == nil ? choices : nil }
+        // JSON Schema applies sibling constraints to every alternative.
+        return choices.compactMap { choice in
+            guard choice.type == nil || choice.type == "object" else { return nil }
+            return MCPJSONSchema(
+                type: "object",
+                properties: (input.properties ?? [:]).merging(choice.properties ?? [:]) { _, branch in branch },
+                required: (input.required ?? []) + (choice.required ?? []),
+                description: choice.description, items: nil, enum: nil,
+                additionalProperties: choice.additionalProperties ?? input.additionalProperties,
+                anyOf: choice.anyOf
+            )
         }
     }
 

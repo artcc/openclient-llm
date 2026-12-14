@@ -10,6 +10,160 @@ import XCTest
 @testable import openclient_llm
 
 extension ChatViewModelTests {
+    func test_viewAppeared_deviceDraftAfterTemporaryUnavailability_keepsTextAttachmentsAndRoute() async throws {
+        let model = textOnlyModel(contextSize: 4_096)
+        let inventory = DeviceInventory()
+        let sut = try makeDeviceChat(inventory, isPrivateChat: false)
+        sut.state = .loaded(.init(inputText: "Question", selectedModel: model))
+        sut.send(.attachmentAdded(data: Data([1]), fileName: "note.pdf", type: .pdf))
+        sut.updateDeviceModels()
+        sut.send(.viewDisappeared)
+        inventory.readyModels = [model]
+        mockFetchModels.result = .success([LLMModel(id: "server")])
+        sut.send(.viewAppeared)
+        await sut.loadTask?.value
+
+        guard case .loaded(let state) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertEqual(state.inputText, "Question")
+        XCTAssertEqual(state.pendingAttachments.map(\.fileName), ["note.pdf"])
+        XCTAssertEqual(state.selectedModel, model)
+        XCTAssertNil(state.deviceToolConsent)
+    }
+
+    func test_send_localPreparation_keepsStoredDraftUntilAcceptance() async throws {
+        let inventory = DeviceInventory()
+        let model = textOnlyModel(contextSize: 4_096)
+        inventory.readyModels = [model]
+        let sut = try makeDeviceChat(inventory, isPrivateChat: false)
+        let chat = Conversation(modelId: model.id, messages: [ChatMessage(role: .user, content: "Earlier")])
+        sut.state = .loaded(.init(conversation: chat, messages: chat.messages, selectedModel: model))
+        sut.editComposerText("Question")
+        sut.flushDraft()
+        mockStreamMessage.chunks = [.token("Answer")]
+
+        sut.send(.sendTapped)
+        XCTAssertEqual(try sut.draftStore.record(for: chat.id)?.text, "Question")
+        sut.refreshDraft()
+        XCTAssertEqual(sut.composerText, "")
+        await sut.streamTask?.value
+        XCTAssertEqual(try sut.draftStore.record(for: chat.id)?.text, "")
+        XCTAssertEqual(mockSaveConversation.savedConversations.last?.messages.last?.content, "Answer")
+    }
+
+    func test_send_rejectedAfterNewDraftCleared_preservesExplicitClearAndSentMessage() async throws {
+        let inventory = DeviceInventory()
+        let model = textOnlyModel(contextSize: 4_096)
+        inventory.readyModels = [model]
+        let sut = try makeDeviceChat(inventory, isPrivateChat: false)
+        let chat = Conversation(modelId: model.id, messages: [ChatMessage(role: .user, content: "Earlier")])
+        sut.state = .loaded(.init(conversation: chat, messages: chat.messages, inputText: "A", selectedModel: model))
+        mockStreamMessage.error = MLXChatError.contextExceeded
+        sut.send(.sendTapped)
+        sut.editComposerText("B")
+        sut.editComposerText("")
+        sut.flushDraft()
+        await sut.streamTask?.value
+        XCTAssertEqual(sut.composerText, "")
+        XCTAssertEqual(mockSaveConversation.savedConversations.last?.messages.map(\.content), ["Earlier", "A"])
+    }
+
+    func test_send_newerStoredDraftDuringLocalGeneration_isNotClearedByPreviousTurn() async throws {
+        let inventory = DeviceInventory()
+        let model = textOnlyModel(contextSize: 4_096)
+        inventory.readyModels = [model]
+        let sut = try makeDeviceChat(inventory, isPrivateChat: false)
+        let chat = Conversation(modelId: model.id, messages: [ChatMessage(role: .user, content: "Earlier")])
+        sut.state = .loaded(.init(conversation: chat, messages: chat.messages, selectedModel: model))
+        sut.editComposerText("Question")
+        mockStreamMessage.chunks = [.token("Answer")]
+        sut.send(.sendTapped)
+        try sut.draftStore.save(text: "Newer", for: chat.id)
+        sut.refreshDraft()
+        await sut.streamTask?.value
+
+        XCTAssertEqual(sut.composerText, "Newer")
+        XCTAssertEqual(try sut.draftStore.record(for: chat.id)?.text, "Newer")
+    }
+
+    func test_send_retypedSameTextDuringGeneration_keepsNewDraft() async throws {
+        let inventory = DeviceInventory()
+        let model = textOnlyModel(contextSize: 4_096)
+        inventory.readyModels = [model]
+        let sut = try makeDeviceChat(inventory, isPrivateChat: false)
+        let chat = Conversation(modelId: model.id, messages: [ChatMessage(role: .user, content: "Earlier")])
+        sut.state = .loaded(.init(conversation: chat, messages: chat.messages, selectedModel: model))
+        sut.editComposerText("Continue")
+        mockStreamMessage.chunks = [.token("Answer")]
+        sut.send(.sendTapped)
+        sut.editComposerText("Continue")
+        sut.flushDraft()
+        await sut.streamTask?.value
+        sut.refreshDraft()
+
+        XCTAssertEqual(sut.composerText, "Continue")
+        XCTAssertEqual(try sut.draftStore.record(for: chat.id)?.text, "Continue")
+    }
+
+    func test_send_rejectedAfterAnotherWindowClearedDraft_respectsNewerRevision() async throws {
+        let inventory = DeviceInventory()
+        let model = textOnlyModel(contextSize: 4_096)
+        inventory.readyModels = [model]
+        let sut = try makeDeviceChat(inventory, isPrivateChat: false)
+        let chat = Conversation(modelId: model.id, messages: [ChatMessage(role: .user, content: "Earlier")])
+        sut.state = .loaded(.init(conversation: chat, messages: chat.messages, selectedModel: model))
+        sut.editComposerText("Question")
+        mockStreamMessage.error = MLXChatError.contextExceeded
+        sut.send(.sendTapped)
+        try sut.draftStore.save(text: "", for: chat.id)
+        sut.refreshDraft()
+        await sut.streamTask?.value
+        sut.flushDraft()
+
+        XCTAssertEqual(sut.composerText, "")
+        XCTAssertEqual(try sut.draftStore.record(for: chat.id)?.text, "")
+        XCTAssertEqual(mockSaveConversation.savedConversations.last?.messages.last?.content, "Question")
+    }
+
+    func test_fork_duringDevicePreflight_excludesProvisionalSummary() async throws {
+        let model = textOnlyModel(contextSize: 4_096)
+        let previous = ChatMessage(role: .user, content: "Earlier")
+        let chat = Conversation(modelId: model.id, messages: [previous])
+        var current = ChatViewModel.LoadedState(conversation: chat, messages: chat.messages, selectedModel: model)
+        sut.deviceTurn = .init(original: current, sendingDraft: true)
+        current.conversation?.contextSummary = "Provisional"
+        current.conversation?.contextSummaryCursorMessageId = previous.id
+        sut.state = .loaded(current)
+        mockBranchConversation.branchResult = .success(chat)
+
+        sut.forkConversation(fromMessage: previous.id)
+        await waitUntil { !self.mockBranchConversation.executedConversations.isEmpty }
+        let source = try XCTUnwrap(mockBranchConversation.executedConversations.first)
+        XCTAssertNil(source.contextSummary)
+        XCTAssertNil(source.contextSummaryCursorMessageId)
+    }
+
+    func test_updateDeviceModels_removedDefaultInEmptyChat_requiresSelectionAfterReinstall() throws {
+        let model = textOnlyModel(contextSize: 4_096)
+        let settings = MockSettingsManager()
+        let inventory = DeviceInventory()
+        let sut = try makeDeviceChat(inventory, settings: settings, isPrivateChat: false)
+        let chat = Conversation(modelId: model.id)
+        sut.state = .loaded(.init(conversation: chat, inputText: "Draft", selectedModel: model))
+        settings.setSelectedModelId(nil)
+        sut.updateDeviceModels()
+        inventory.readyModels = [model]
+        sut.updateDeviceModels()
+
+        guard case .loaded(let state) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertNil(state.selectedModel)
+        XCTAssertTrue(state.awaitingDeviceReplacement)
+        XCTAssertEqual(sut.composerText, "Draft")
+        sut.send(.conversationLoaded(chat))
+        guard case .loaded(let restored) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertNil(restored.selectedModel)
+        XCTAssertTrue(restored.awaitingDeviceReplacement)
+    }
+
     func test_viewDisappeared_duringFirstLocalSend_persistsQuestionAndAttachment() async throws {
         let inventory = DeviceInventory()
         let model = textOnlyModel(contextSize: 4_096)

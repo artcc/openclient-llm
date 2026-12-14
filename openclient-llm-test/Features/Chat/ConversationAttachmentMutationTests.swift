@@ -11,6 +11,44 @@ import XCTest
 
 @MainActor
 final class ConversationAttachmentMutationTests: XCTestCase {
+    func test_save_existingMissingPDF_keepsReferenceAndPersistsNextDeviceTurn() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let settings = MockSettingsManager()
+        settings.isCloudSyncEnabled = false
+        let repository = ConversationRepository(
+            settingsManager: settings, cloudSyncManager: MockCloudSyncManager(),
+            attachmentRepository: AttachmentRepository(baseURL: directory), baseDirectory: directory
+        )
+        let pdf = ChatMessage.Attachment(
+            type: .pdf, fileName: "note.pdf", mimeType: "application/pdf", fileRelativePath: "",
+            transientData: Data("document".utf8)
+        )
+        let base = try await repository.save(Conversation(
+            modelId: LLMModel.appleDeviceID,
+            messages: [ChatMessage(role: .user, content: "Earlier", attachments: [pdf])]
+        ))
+        let path = try XCTUnwrap(base.messages.first?.attachments.first?.fileRelativePath)
+        try FileManager.default.removeItem(at: directory.appendingPathComponent(path))
+        var next = base
+        next.messages.append(ChatMessage(role: .user, content: "Hello"))
+        next.messages.append(ChatMessage(role: .assistant, content: "Hi", generatedOnDevice: true))
+
+        try await repository.save(next, expectedBase: base)
+        let reloaded = try await repository.loadLocal()
+        XCTAssertEqual(reloaded.first?.messages.map(\.content), ["Earlier", "Hello", "Hi"])
+        XCTAssertEqual(reloaded.first?.messages.first?.attachments, base.messages.first?.attachments)
+        let saved = try XCTUnwrap(reloaded.first)
+        var duplicate = saved
+        let original = try XCTUnwrap(saved.messages.first?.attachments.first)
+        duplicate.messages.append(ChatMessage(role: .user, content: "Again", attachments: [original]))
+        do {
+            try await repository.save(duplicate, expectedBase: saved)
+            XCTFail("A new reference requires the actual file")
+        } catch CloudSyncError.missingAttachment {}
+    }
+
     func test_save_syncDisabled_transientAttachment_materializesWithConversation() async throws {
         // Given
         let documentsURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

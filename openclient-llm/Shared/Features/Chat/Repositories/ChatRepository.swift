@@ -16,6 +16,7 @@ protocol ChatRepositoryProtocol: Sendable {
         model: String,
         parameters: ModelParameters
     ) async throws -> (String, TokenUsage?)
+    func summarize(messages: [ChatMessage], model: String, parameters: ModelParameters) async throws -> String
     func streamMessage(
         messages: [ChatMessage],
         model: String,
@@ -37,6 +38,10 @@ protocol ChatRepositoryProtocol: Sendable {
 
 extension ChatRepositoryProtocol {
     var checksTokenizedPrompt: Bool { false }
+
+    func summarize(messages: [ChatMessage], model: String, parameters: ModelParameters) async throws -> String {
+        try await sendMessage(messages: messages, model: model, parameters: parameters).0
+    }
 }
 
 enum StreamChunk: Sendable {
@@ -68,13 +73,13 @@ struct ChatRepository: ChatRepositoryProtocol {
         self.requestTimeoutInterval = requestTimeoutInterval
     }
 
-    // MARK: - Public
+    // MARK: - Non-streaming completions
 
-    func sendMessage(
+    private func completion(
         messages: [ChatMessage],
         model: String,
         parameters: ModelParameters
-    ) async throws -> (String, TokenUsage?) {
+    ) async throws -> ChatCompletionResponse {
         LogManager.info("sendMessage model=\(model) messages=\(messages.count)")
         let request = ChatCompletionRequest(
             model: LLMModel.serverWireID(for: model),
@@ -89,12 +94,26 @@ struct ChatRepository: ChatRepositoryProtocol {
             toolChoice: nil
         )
 
-        let response: ChatCompletionResponse = try await apiClient.request(
+        return try await apiClient.request(
             endpoint: "chat/completions",
             method: .post,
             body: request
         )
+    }
 
+    func summarize(messages: [ChatMessage], model: String, parameters: ModelParameters) async throws -> String {
+        let response = try await completion(messages: messages, model: model, parameters: parameters)
+        guard let choice = response.choices.first, choice.finishReason != "length",
+              let content = choice.message.content else { throw CompactConversationError.invalidSummaryResponse }
+        return content
+    }
+
+    func sendMessage(
+        messages: [ChatMessage],
+        model: String,
+        parameters: ModelParameters
+    ) async throws -> (String, TokenUsage?) {
+        let response = try await completion(messages: messages, model: model, parameters: parameters)
         guard let content = response.choices.first?.message.content else {
             LogManager.error("sendMessage: no content in response")
             throw APIError.invalidResponse
@@ -110,6 +129,8 @@ struct ChatRepository: ChatRepositoryProtocol {
         LogManager.success("sendMessage done \(content.count) chars tokens=\(tokenUsage?.totalTokens ?? 0)")
         return (content, tokenUsage)
     }
+
+    // MARK: - Streaming and agent completions
 
     func streamMessage(
         messages: [ChatMessage],

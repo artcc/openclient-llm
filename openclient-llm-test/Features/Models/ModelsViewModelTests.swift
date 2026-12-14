@@ -45,6 +45,22 @@ final class ModelsViewModelTests: XCTestCase {
         XCTAssertEqual(sut.state, .loading)
     }
 
+    func test_selectedModelID_changedFromAnotherWindow_updatesWithoutRefreshingCatalog() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsManager(defaults: defaults, keychainManager: MockKeychainManager())
+        settings.setSelectedModelId(LLMModel.appleDeviceID)
+        let state = ModelsViewModel.LoadedState(models: [], selectedModelId: LLMModel.appleDeviceID)
+        sut = ModelsViewModel(state: .loaded(state), fetchModelsUseCase: mockFetchModels, settingsManager: settings)
+
+        settings.setSelectedModelId("server")
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        XCTAssertEqual(sut.selectedModelID, "server")
+    }
+
     func test_refreshAsync_noServer_skipsDiscoveryAndKeepsMissingDeviceDefault() async {
         struct UnconfiguredServer: FetchModelsUseCaseProtocol {
             let isConfigured = false

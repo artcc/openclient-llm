@@ -48,7 +48,7 @@ final class MenuBarManager: NSObject {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.updateAvailability() }
+            MainActor.assumeIsolated { self?.updateAvailability(keepChat: !DeviceModelManager.shared.isResetting) }
         }
         updateAvailability()
     }
@@ -59,11 +59,11 @@ final class MenuBarManager: NSObject {
 
     // MARK: - Private
 
-    private func updateAvailability() {
+    private func updateAvailability(keepChat: Bool = false) {
         if !DeviceModelManager.shared.readyModels.isEmpty || settingsManager.hasValidServerConfiguration() {
             setUpStatusItem()
         } else {
-            tearDownStatusItem()
+            tearDownStatusItem(keepChat: keepChat)
         }
     }
 
@@ -80,6 +80,8 @@ final class MenuBarManager: NSObject {
             button.target = self
         }
 
+        statusItem = item
+        guard popover == nil else { return }
         let pop = NSPopover()
         pop.contentSize = MenuBarChatView.contentSize
         pop.behavior = .transient
@@ -95,13 +97,12 @@ final class MenuBarManager: NSObject {
             )
         )
 
-        statusItem = item
         popover = pop
     }
 
-    private func tearDownStatusItem() {
+    private func tearDownStatusItem(keepChat: Bool) {
         popover?.close()
-        popover = nil
+        if !keepChat { popover = nil }
         isAuthorizationPending = false
         guard let statusItem else { return }
         NSStatusBar.system.removeStatusItem(statusItem)

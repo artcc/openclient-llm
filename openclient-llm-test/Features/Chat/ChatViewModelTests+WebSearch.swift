@@ -13,6 +13,47 @@ import XCTest
 
 @MainActor
 extension ChatViewModelTests {
+    func test_send_serverChatSearchConfiguredWhileOpen_updatesControlAndRegistry() async throws {
+        let settings = MockSettingsManager()
+        settings.webSearchToolName = ""
+        let chat = try makeDeviceChat(DeviceInventory(), settings: settings)
+        mockFetchModels.result = .success([LLMModel(id: "server", capabilities: [.functionCalling])])
+        chat.send(.viewAppeared)
+        await chat.loadTask?.value
+
+        settings.webSearchToolName = "search"
+        NotificationCenter.default.post(name: .builtInToolSettingsDidChange, object: nil)
+        await waitUntil {
+            guard case .loaded(let state) = chat.state else { return false }
+            return state.isWebSearchToolConfigured
+        }
+        chat.send(.webSearchToggled)
+
+        guard case .loaded(let state) = chat.state else { return XCTFail("Missing chat") }
+        XCTAssertTrue(ChatInputBarState(loadedState: state).isWebSearchEnabled)
+        XCTAssertTrue(chat.agentToolDefinitions(for: state).contains { $0.function.name == "web_search" })
+    }
+
+    func test_send_savedSearchWithoutConfiguredTool_omitsDefinitionAndGuidance() async throws {
+        let settings = MockSettingsManager()
+        settings.webSearchToolName = ""
+        mockGetChatPreferences.isWebSearchEnabled = true
+        mockFetchModels.result = .success([LLMModel(id: "server", capabilities: [.functionCalling])])
+        let agent = MockAgentStreamUseCase()
+        agent.events = [.token("Answer"), .completed]
+        let chat = try makeDeviceChat(DeviceInventory(), settings: settings, agent: agent)
+        chat.send(.viewAppeared)
+        await chat.loadTask?.value
+
+        chat.send(.inputChanged("Hello"))
+        chat.send(.sendTapped)
+        await chat.streamTask?.value
+
+        let prompt = try XCTUnwrap(agent.receivedMessages.first?.first?.content)
+        XCTAssertFalse(prompt.contains("web_search"))
+        XCTAssertFalse(agent.receivedToolNames.contains("web_search"))
+    }
+
     func test_send_webSearchToggled_flipsIsWebSearchEnabled() async throws {
         // Given
         mockFetchModels.result = .success([LLMModel(id: "gpt-4", capabilities: [.functionCalling])])

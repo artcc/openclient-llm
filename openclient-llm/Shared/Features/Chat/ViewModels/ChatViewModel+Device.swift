@@ -39,14 +39,15 @@ extension ChatViewModel.LoadedState {
     }
 
     var effectiveSearch: Bool {
-        isWebSearchEnabled && (!isDeviceChat || (deviceToolConsent != nil && isWebSearchToolConfigured))
+        isWebSearchEnabled && isWebSearchToolConfigured && (!isDeviceChat || deviceToolConsent != nil)
     }
 
     mutating func resolveSelection(preferred: String?, requiresSelection: Bool = false) {
         let saved = conversation?.modelId ?? ""
         let desired = saved.isEmpty ? preferred ?? "" : saved
         unavailableDeviceID = nil
-        awaitingDeviceReplacement = saved.isEmpty && requiresSelection
+        let provisionalDevice = messages.isEmpty && LLMModel.isDeviceID(saved)
+        awaitingDeviceReplacement = requiresSelection && (saved.isEmpty || provisionalDevice)
         if awaitingDeviceReplacement {
             selectedModel = nil
             return
@@ -105,6 +106,16 @@ extension ChatViewModel {
         if error != nil { scheduleErrorDismiss() }
     }
 
+    func resumeDeviceDraft() -> Bool {
+        guard case .loaded(let current) = state, current.isDeviceChat, current.messages.isEmpty,
+              !composerText.isEmpty || !current.pendingAttachments.isEmpty else { return false }
+        // A new chat has no durable draft yet. Refresh availability without replacing its composer or route.
+        Task { [deviceModels] in await deviceModels.refresh() }
+        updateDeviceModels()
+        reloadServerCatalogForDeviceChat()
+        return true
+    }
+
     func refreshToolsAfterModelChange(in current: LoadedState) {
         if !current.isDeviceChat {
             refreshMCPTools()
@@ -156,6 +167,9 @@ extension ChatViewModel {
             let previous = current.selectedModel
             current.selectedModel = local.first { $0.id == id }
             current.unavailableDeviceID = current.selectedModel == nil ? id : nil
+            if current.messages.isEmpty && settingsManager.requiresModelSelection {
+                current.resolveSelection(preferred: nil, requiresSelection: true)
+            }
             if current.deviceToolConsent != nil,
                current.selectedModel?.capabilities.contains(.functionCalling) != true {
                 current.deviceToolConsent = nil
@@ -297,8 +311,7 @@ extension ChatViewModel {
         guard let turn = deviceTurn, current.chatID == turn.original.chatID else { return }
         deviceTurn = nil
         guard !turn.hasProvisionalText else { return }
-        let hasDraft = editingText != nil || !current.inputText.isEmpty || !current.pendingAttachments.isEmpty
-        if turn.sendingDraft, keepSentMessage || hasDraft {
+        if turn.sendingDraft, keepSentMessage || hasNewerDraft(in: &current, since: turn.original) {
             // Cancellation can close the composer. Retain the sent message and its attachments together.
             current.messages.removeAll { $0.role == .assistant && turn.provisionalIDs.contains($0.id) }
             turn.restoreSummary(in: &current)
@@ -324,7 +337,8 @@ extension ChatViewModel {
         current.inputText = original.inputText
         current.inputRevision += 1
         current.pendingAttachments = original.pendingAttachments
-        scheduleDraftSave(current.inputText, for: current)
+        if current.submittedDraft == nil { scheduleDraftSave(current.inputText, for: current) }
+        current.submittedDraft = nil
     }
 
     func reconcilePersistedModel(in current: inout LoadedState) {

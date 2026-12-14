@@ -182,6 +182,7 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
 - Show ready entries in the existing chat selector with a readable name and on-device indicator. Allow selection as
   the default through `SettingsManager`. Downloading or discovering a model does not change the default. Refresh
   availability across open windows after install, removal, reset, or system changes without retargeting a turn.
+  Reflect default changes from other windows in Models. A new chat with a provisional ID is still a new chat.
 - After successful explicit removal, clear the default only if it still identifies the removed model. Do not mark
   uninstalled downloads as selected. Persist this cleared state separately from first run: new chats must wait for
   explicit selection, even after reinstallation, without server fallback or tool discovery. A failed or blocked
@@ -196,7 +197,9 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   removing a prior answer, or truncating history for edit-and-resend.
   Keep provisional local edits and compaction in memory until the engine accepts the turn. On rejection restore the
   transcript, preserve newer composer changes and make the rejected text available when reopening the editor.
-  Keep an already submitted message with its attachments on cancellation or when a newer draft occupies the composer.
+  Keep an already submitted message with its attachments on cancellation or after a newer composer edit, including
+  an explicit clear. Clear the stored draft revision only once its message is saved. Fork from accepted history.
+  A concurrent server selection cannot retarget newly saved on-device content when the conversation reopens.
 - Keep Version 1 conversation backups and iCloud payloads compatible. The model ID travels with the conversation;
   weights, download state, runtime caches, and remote-tool consent do not. Import, sync, and opening history never
   download models or execute tools. On-device inference does not disable the user's existing iCloud sync settings.
@@ -227,7 +230,8 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   reserve against the runtime token budget before generation. Reject an oversized latest turn without splitting it.
   When only one live MLX turn remains, pass it intact to the tokenizer in both plain and agent requests. A byte
   estimate alone cannot establish that the formatted prompt exceeds the window. Use the measured MLX prompt to
-  correct overestimates when budgeting tool results and deferred schemas, then tokenize the next request again.
+  correct estimates in either direction when budgeting tool results and deferred schemas, then tokenize the next
+  request again. Never advance the compaction cursor from a response reported as truncated.
 - Use the system-reported window for Apple. For MLX, read `max_position_embeddings` from the verified text
   configuration, including on offline recovery of older installations. Accept positive declared windows without
   a fixed token ceiling. Require a positive `vocab_size` representable as an MLX `Int32` tensor dimension.

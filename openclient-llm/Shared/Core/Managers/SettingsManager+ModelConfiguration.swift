@@ -23,6 +23,7 @@ extension SettingsManager {
     }
 
     func setSelectedModelId(_ value: String?) {
+        defer { NotificationCenter.default.post(name: .selectedModelDidChange, object: nil) }
         // An explicitly cleared default must not behave like a fresh install with automatic server selection.
         guard let value else {
             defaults.set(["requiresSelection": true], forKey: Self.selectedModelKey)

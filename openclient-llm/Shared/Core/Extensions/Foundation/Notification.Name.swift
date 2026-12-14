@@ -16,6 +16,7 @@ extension Notification.Name {
     /// ConversationListViewModel observes this to reload the list without recreating views.
     nonisolated static let conversationDidUpdate = Notification.Name("openclient.conversationDidUpdate")
     nonisolated static let chatDraftsDidChange = Notification.Name("openclient.chatDraftsDidChange")
+    nonisolated static let selectedModelDidChange = Notification.Name("openclient.selectedModelDidChange")
     nonisolated static let chatDraftDidChangeLocally = Notification.Name("openclient.chatDraftDidChangeLocally")
     nonisolated static let promptTemplatesDidChangeExternally = Notification.Name(
         "openclient.promptTemplatesDidChangeExternally"

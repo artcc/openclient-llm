@@ -265,8 +265,17 @@ nonisolated final class MCPJSONSchema: Codable, Equatable, @unchecked Sendable {
     let description: String?
     let items: MCPJSONSchema?
     let anyOf: [MCPJSONSchema]?
-    let `enum`: [String]?
+    let `enum`: [MCPCallValue]?
     let additionalProperties: MCPAdditionalProperties?
+
+    var stringChoices: [String]? {
+        guard let values = self.enum else { return nil }
+        let strings = values.compactMap { value -> String? in
+            guard case .string(let text) = value else { return nil }
+            return text
+        }
+        return strings.count == values.count ? strings : nil
+    }
 
     init(
         type: String?,
@@ -284,7 +293,7 @@ nonisolated final class MCPJSONSchema: Codable, Equatable, @unchecked Sendable {
         self.description = description
         self.items = items
         self.anyOf = anyOf
-        self.enum = `enum`
+        self.enum = `enum`?.map(MCPCallValue.string)
         self.additionalProperties = additionalProperties
     }
 
@@ -338,7 +347,7 @@ nonisolated struct MCPCallRequest: Codable, Sendable {
 
 // MARK: - MCPCallValue
 
-nonisolated indirect enum MCPCallValue: Codable, Sendable {
+nonisolated indirect enum MCPCallValue: Codable, Equatable, Sendable {
     case string(String)
     case int(Int)
     case decimal(Decimal)
