@@ -26,7 +26,9 @@ extension LLMModel {
 }
 
 extension ChatViewModel.LoadedState {
-    var isDeviceChat: Bool { selectedModel?.isOnDevice == true || unavailableDeviceID != nil }
+    var isDeviceChat: Bool {
+        selectedModel?.isOnDevice == true || unavailableDeviceID != nil || awaitingDeviceReplacement
+    }
 
     // New Chat may already have an ID before its first accepted turn.
     var hasTurnToPersist: Bool { !isDeviceChat || !messages.isEmpty }
@@ -40,10 +42,15 @@ extension ChatViewModel.LoadedState {
         isWebSearchEnabled && (!isDeviceChat || (deviceToolConsent != nil && isWebSearchToolConfigured))
     }
 
-    mutating func resolveSelection(preferred: String?) {
+    mutating func resolveSelection(preferred: String?, requiresSelection: Bool = false) {
         let saved = conversation?.modelId ?? ""
         let desired = saved.isEmpty ? preferred ?? "" : saved
         unavailableDeviceID = nil
+        awaitingDeviceReplacement = saved.isEmpty && requiresSelection
+        if awaitingDeviceReplacement {
+            selectedModel = nil
+            return
+        }
         if LLMModel.isDeviceID(desired) {
             selectedModel = availableModels.first { $0.isOnDevice && $0.id == desired }
             if selectedModel == nil { unavailableDeviceID = desired }
@@ -55,6 +62,13 @@ extension ChatViewModel.LoadedState {
 }
 
 extension ChatViewModel {
+    func resolveInitialSelection(in current: inout LoadedState) {
+        current.resolveSelection(
+            preferred: getChatPreferencesUseCase.getSelectedModelId(),
+            requiresSelection: settingsManager.requiresModelSelection
+        )
+    }
+
     struct DeviceToolConsent: Equatable {
         let chatID: UUID
         let modelID: String
@@ -118,7 +132,7 @@ extension ChatViewModel {
         current.availableModels = models.filter(\.isChatChoice) + deviceModels.readyModels
         current.modelCatalogScope = scope
         if current.selectedModel == nil && !current.isDeviceChat {
-            current.resolveSelection(preferred: getChatPreferencesUseCase.getSelectedModelId())
+            resolveInitialSelection(in: &current)
             current.errorMessage = error
             if error != nil { scheduleErrorDismiss() }
         }

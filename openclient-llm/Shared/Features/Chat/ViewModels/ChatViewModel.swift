@@ -389,7 +389,8 @@ extension ChatViewModel {
         let saved = pendingConversation?.modelId ?? ""
         let preferred = saved.isEmpty ? getChatPreferencesUseCase.getSelectedModelId() ?? "" : saved
         let local = deviceModels.readyModels
-        if !local.isEmpty || LLMModel.isDeviceID(preferred) {
+        let awaitingSelection = saved.isEmpty && settingsManager.requiresModelSelection
+        if !local.isEmpty || LLMModel.isDeviceID(preferred) || awaitingSelection {
             publishInitialState(models: local, localOnly: true)
         }
     }
@@ -455,6 +456,7 @@ extension ChatViewModel {
             cancelMCPDiscovery()
             loadedState.deviceToolConsent = nil
             loadedState.unavailableDeviceID = nil
+            loadedState.awaitingDeviceReplacement = false
             loadedState.isLoadingMCPTools = false
             clearMCPTools(scope: "", in: &loadedState)
         }

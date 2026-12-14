@@ -221,15 +221,14 @@ private extension ModelsRepository {
     /// `litellm_params.model` prefix when `model_info.litellm_provider` is absent.
     nonisolated static func inferLitellmProvider(from explicit: String?, modelParam: String?) -> String? {
         if let explicit, !explicit.isEmpty { return explicit }
-        guard let param = modelParam else { return nil }
-        if param.hasPrefix("ollama_chat/") { return "ollama_chat" }
-        if param.hasPrefix("ollama/") { return "ollama" }
-        if param.hasPrefix("hosted_vllm/") { return "hosted_vllm" }
-        if param.hasPrefix("vllm/") { return "vllm" }
-        if param.hasPrefix("openai/") { return "openai" }
-        if param.hasPrefix("anthropic/") { return "anthropic" }
-        if param.hasPrefix("gemini/") { return "gemini" }
-        if param.hasPrefix("deepseek/") { return "deepseek" }
-        return nil
+        guard let param = modelParam, let separator = param.firstIndex(of: "/") else { return nil }
+        let prefix = param[..<separator]
+        switch prefix {
+        case "ollama_chat", "ollama", "hosted_vllm", "vllm", "lm_studio",
+             "openai", "anthropic", "gemini", "deepseek", "mistral", "groq", "xai", "perplexity":
+            return String(prefix)
+        default:
+            return nil
+        }
     }
 }

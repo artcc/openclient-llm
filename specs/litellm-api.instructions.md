@@ -100,6 +100,8 @@ description: "Use when changing OpenAI-compatible or LiteLLM networking, model d
 
 - `GET /model/info` is optional LiteLLM enrichment for capabilities, provider, mode, context/output limits, pricing, and
   supported output modalities. Match enrichment to `/models` by model ID.
+- Prefer a nonempty `model_info.litellm_provider`. Otherwise, use only a recognized outer `litellm_params.model`
+  prefix for provider identity (for example, `lm_studio/mistral/...` identifies LM Studio).
 - In Models, `realtime` entries appear in a separate Realtime section when available. On load and refresh, retain the
   saved Realtime selection if eligible, otherwise select and save the first available Realtime model. This local default
   is independent of chat, STT (`audio_transcription`), and TTS (`audio_speech`) and does not enable a realtime transport.

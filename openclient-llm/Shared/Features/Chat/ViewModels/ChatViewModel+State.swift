@@ -25,6 +25,7 @@ extension ChatViewModel {
         var streamingRevision = 0
         var selectedModel: LLMModel?
         var unavailableDeviceID: String?
+        var awaitingDeviceReplacement = false
         var deviceToolConsent: DeviceToolConsent?
         var deviceImageInputAllowed = false
         var availableModels: [LLMModel] = []
@@ -102,6 +103,8 @@ extension ChatViewModel {
         let wasDevice = loadedState.isDeviceChat
         if refreshingDeviceChat && !LLMModel.isDeviceID(conversation.modelId) {
             reconcilePersistedModel(in: &loadedState)
+        } else if conversation.modelId.isEmpty && settingsManager.requiresModelSelection {
+            loadedState.resolveSelection(preferred: nil, requiresSelection: true)
         } else if LLMModel.isDeviceID(conversation.modelId) || wasDevice {
             loadedState.resolveSelection(preferred: nil)
         } else if let model = loadedState.availableModels.first(where: { $0.id == conversation.modelId }) {

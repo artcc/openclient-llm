@@ -165,17 +165,80 @@ extension DeviceModelStoreTests {
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.path))
     }
 
+    func test_remove_selectedDownload_clearsListAndRequiresSelectionAfterRestart() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let suite = "test.model-removal.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsManager(defaults: defaults, keychainManager: MockKeychainManager())
+        XCTAssertFalse(settings.requiresModelSelection)
+        let store = makeRecoveryStore()
+        let plan = try await store.prepare(offer)
+        _ = try await store.install(plan) { _ in }
+        let manager = recoveryManager(store, settings: settings)
+        let models = ModelsViewModel(
+            fetchModelsUseCase: MockFetchModelsUseCase(), settingsManager: settings, deviceModels: manager
+        )
+        await models.refreshAsync()
+        let entry = try XCTUnwrap(manager.entries.first { $0.offer == offer })
+        models.send(.modelTapped(entry.model))
+        XCTAssertEqual(models.selectedModelID, entry.id)
+
+        let removal = try XCTUnwrap(manager.send(.remove, for: entry))
+        await removal.value
+
+        XCTAssertNil(models.selectedModelID)
+        XCTAssertEqual(manager.entries.first { $0.offer == offer }?.phase, .available)
+        let restored = SettingsManager(defaults: defaults, keychainManager: MockKeychainManager())
+        XCTAssertNil(restored.getSelectedModelId())
+        XCTAssertTrue(restored.requiresModelSelection)
+        restored.setSelectedModelId("server")
+        XCTAssertFalse(settings.requiresModelSelection)
+    }
+
+    func test_remove_failedThenRetried_preservesDefaultAndLaterSelection() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let settings = MockSettingsManager()
+        let store = makeRecoveryStore()
+        let plan = try await store.prepare(offer)
+        _ = try await store.install(plan) { _ in }
+        var firstAttempt = true
+        let manager = recoveryManager(store, settings: settings) { _ in
+            if firstAttempt {
+                firstAttempt = false
+                throw DeviceModelStoreError.busy
+            }
+        }
+        await manager.refresh()
+        let entry = try XCTUnwrap(manager.entries.first { $0.offer == offer })
+        settings.setSelectedModelId(entry.id)
+
+        let failed = try XCTUnwrap(manager.send(.remove, for: entry))
+        await failed.value
+        XCTAssertEqual(settings.getSelectedModelId(), entry.id)
+        let retry = try XCTUnwrap(manager.send(.remove, for: entry))
+        settings.setSelectedModelId("server")
+        await retry.value
+
+        XCTAssertEqual(manager.entries.first { $0.offer == offer }?.phase, .available)
+        XCTAssertEqual(settings.getSelectedModelId(), "server")
+    }
+
     private var manifest: URL {
         DeviceModelDisk(root: root).repository(offer).appending(component: "state.json")
     }
 
-    private func recoveryManager(_ store: DeviceModelStore) -> DeviceModelManager {
+    private func recoveryManager(
+        _ store: DeviceModelStore,
+        settings: SettingsManagerProtocol = MockSettingsManager(),
+        unload: @escaping @MainActor (URL) async throws -> Void = { _ in }
+    ) -> DeviceModelManager {
         let runtime = DeviceModelManager.Runtime(
             appleStatus: { ("Unavailable", 4_096) }, mlxUnavailableReason: { _ in nil },
-            mlxCacheBudget: { _ in .max }, unload: { _ in }, reset: {}
+            mlxCacheBudget: { _ in .max }, unload: unload, reset: {}
         )
-        return DeviceModelManager(store: store, runtime: runtime, notifications: NotificationCenter()) { [offer] in
-            [offer]
-        }
+        return DeviceModelManager(
+            store: store, runtime: runtime, settingsManager: settings, notifications: NotificationCenter()
+        ) { [offer] in [offer] }
     }
 }

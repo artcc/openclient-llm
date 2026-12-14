@@ -308,9 +308,10 @@ private extension ConversationListViewModel {
         guard case .loaded(let loadedState) = state else { return }
 
         let savedModelId = settingsManager.getSelectedModelId()
+        let fallback = settingsManager.requiresModelSelection ? nil : loadedState.availableModels.first?.id
         let modelId = savedModelId.flatMap { LLMModel.isDeviceID($0) ? $0 : nil }
             ?? loadedState.availableModels.first(where: { $0.id == savedModelId })?.id
-            ?? loadedState.availableModels.first?.id
+            ?? fallback
             ?? savedModelId
             ?? ""
 

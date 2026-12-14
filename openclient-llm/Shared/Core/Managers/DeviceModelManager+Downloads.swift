@@ -134,11 +134,8 @@ private extension DeviceModelManager {
             var stopped = false
             do {
                 try Task.checkCancellation()
-                if let plan = try await operation(transfer.id) {
-                    next = Transfer(offer: offer, plan: plan, phase: .awaitingConfirmation)
-                } else {
-                    next = nil
-                }
+                let plan = try await operation(transfer.id)
+                next = plan.map { Transfer(offer: offer, plan: $0, phase: .awaitingConfirmation) }
             } catch {
                 let message = (error as? DeviceModelStoreError)?.errorDescription
                     ?? String(localized: "Could not update this model. Check storage and connectivity, then try again.")
@@ -157,6 +154,7 @@ private extension DeviceModelManager {
             } else if let plan = next?.plan {
                 LogManager.success("\(context) ready to confirm files=\(plan.files.count) bytes=\(plan.totalBytes)")
             } else {
+                if phase == .removing { self.didRemoveModel(entry.id) }
                 LogManager.success("\(context) completed")
             }
             self.invalidateInventory()
