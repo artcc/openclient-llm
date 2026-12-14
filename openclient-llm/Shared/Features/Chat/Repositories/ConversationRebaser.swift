@@ -40,7 +40,10 @@ private extension ConversationRebaser {
         result: inout Conversation
     ) {
         if incoming.title != base.title { result.title = incoming.title }
-        if incoming.modelId != base.modelId { result.modelId = incoming.modelId }
+        // A concurrent server selection predates the new device-only content.
+        let addsDeviceContent = LLMModel.isDeviceID(incoming.modelId) && !LLMModel.isDeviceID(result.modelId)
+            && !messagesDifferOnlyByFavourite(incoming.messages, base.messages)
+        if incoming.modelId != base.modelId || addsDeviceContent { result.modelId = incoming.modelId }
         if incoming.systemPrompt != base.systemPrompt { result.systemPrompt = incoming.systemPrompt }
         if incoming.contextWindowTokens != base.contextWindowTokens {
             result.contextWindowTokens = incoming.contextWindowTokens

@@ -67,7 +67,7 @@ description: "Use when changing automatic agent routing, tool registration, tool
   selection. Execution rechecks availability and configuration; definition order is not part of the contract.
 - Built-ins are `get_current_datetime`, `save_memory`, `delete_memory`, `web_search`, `analyze_images`,
   `list_image_attachments`, `generate_image`, and `edit_image`. Wrap them in `ConfiguredBuiltInTool` so enablement is checked
-  when advertising and when executing.
+  when advertising and when executing. A built-in enabled after a request cannot execute until advertised in a new round.
 - Memory tools are unavailable in Private Chat. Search and image tools retain the prerequisites defined in their focused
   specifications. Enabling a built-in never bypasses those prerequisites.
 - A registry lookup for an unknown name returns a bounded textual result rather than breaking the transcript.

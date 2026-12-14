@@ -22,7 +22,7 @@ applyTo: "openclient-llm/Shared/Features/Chat/{Models/{MCPTool*,ToolRegistry,Cha
 - Accept a structured call with one nonempty string `query`. Limit the JSON arguments to 4 KiB for a keyword search.
   Return a brief error for invalid or oversized input. Match keywords locally against original names, service names,
   descriptions and parameter names, including nested properties and required keys.
-  Prefer complete keyword coverage, then name matches over incidental description matches. Resolve ties
+  Prefer complete keyword coverage, then literal original names, then normalized names over description matches. Resolve ties
   deterministically. Do not analyze user messages, query another model, run remote discovery or send a search
   request to an external service.
 - Only the typed result of a successful local search can select candidates. Never infer selection from text,

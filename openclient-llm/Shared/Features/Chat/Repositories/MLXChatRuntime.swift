@@ -168,12 +168,11 @@ actor MLXChatRuntime {
         let coldLoad = resident?.installation != installation
         if coldLoad { clearResident() }
         if let verified = installation.verified {
-            guard let context = verified.context, window > 0, window <= context.positions else {
+            guard let workingBytes = verified.context?.workingBytes(for: window) else {
                 throw MLXChatError.contextExceeded
             }
             if let reason = await DeviceModelManager.Runtime.incompatibility(
-                bytes: verified.receipt.plan.totalBytes, coldLoad: coldLoad,
-                cacheBytes: window * context.cacheBytesPerToken
+                bytes: verified.receipt.plan.totalBytes, coldLoad: coldLoad, workingBytes: workingBytes
             ) {
                 throw MLXChatError.resourcePressure(reason)
             }

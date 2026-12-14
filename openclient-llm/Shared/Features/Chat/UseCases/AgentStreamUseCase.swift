@@ -245,7 +245,7 @@ private extension AgentStreamUseCase {
         let budget = toolRoundBudget(
             requestMessages: context.requestMessages, promptTokens: context.promptTokens,
             contextWindowTokens: context.loop.contextWindowTokens,
-            tools: nextTools
+            tools: context.advertised
         )
         let resultLimit = try toolResultCharacterLimit(
             budget: budget, transcript: [assistant] + toolPlaceholders, tools: nextTools, resultCount: toolCalls.count

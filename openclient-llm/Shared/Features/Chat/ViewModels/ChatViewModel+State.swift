@@ -19,6 +19,7 @@ extension ChatViewModel {
         var messages: [ChatMessage] = []
         var inputText: String = ""
         var inputRevision = 0
+        var submittedDraft: SubmittedDraft?
         var rejectedEdit: RejectedEdit?
         var isStreaming: Bool = false
         var responseRevision = 0
@@ -103,10 +104,9 @@ extension ChatViewModel {
         let wasDevice = loadedState.isDeviceChat
         if refreshingDeviceChat && !LLMModel.isDeviceID(conversation.modelId) {
             reconcilePersistedModel(in: &loadedState)
-        } else if conversation.modelId.isEmpty && settingsManager.requiresModelSelection {
-            loadedState.resolveSelection(preferred: nil, requiresSelection: true)
-        } else if LLMModel.isDeviceID(conversation.modelId) || wasDevice {
-            loadedState.resolveSelection(preferred: nil)
+        } else if LLMModel.isDeviceID(conversation.modelId) || wasDevice
+                    || (conversation.modelId.isEmpty && settingsManager.requiresModelSelection) {
+            loadedState.resolveSelection(preferred: nil, requiresSelection: settingsManager.requiresModelSelection)
         } else if let model = loadedState.availableModels.first(where: { $0.id == conversation.modelId }) {
             loadedState.selectedModel = model
         }
@@ -118,6 +118,7 @@ extension ChatViewModel {
         }
         loadedState.errorMessage = nil
         if !refreshingDeviceChat {
+            loadedState.submittedDraft = nil
             loadedState.pendingAttachments = []
             loadedState.rejectedEdit = nil
             loadedState.inputText = ""

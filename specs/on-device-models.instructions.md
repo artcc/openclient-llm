@@ -26,7 +26,7 @@ for MLX download offers. Resolve Apple availability and installed models locally
 | Apple Intelligence | Foundation Models `SystemLanguageModel.default` | Managed by the OS |
 | Qwen3 0.6B | `Qwen/Qwen3-0.6B-MLX-4bit` | First-party, smallest download |
 | Qwen3 1.7B | `Qwen/Qwen3-1.7B-MLX-4bit` | First-party, compact chat |
-| Qwen3.5 2B | `mlx-community/Qwen3.5-2B-4bit` | Third-party conversion listed in `LLMRegistry` |
+| Qwen3.5 2B | `mlx-community/Qwen3.5-2B-4bit` | Third-party conversion with nested text configuration |
 | Qwen3 4B | `Qwen/Qwen3-4B-MLX-4bit` | First-party, higher memory requirement |
 
 These are initial candidates, not a hardcoded inventory. Only offer downloads that pass the provenance and runtime
@@ -65,7 +65,7 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
 ```
 
 - Reuse `RemoteConfigManager` and its environment-specific refresh and cache behavior. Keep the development and
-  production catalogs independent. Bound the list and field sizes. Require a nonblank `name`, a canonical
+  production catalogs independent. Limit the input array to 256 entries before filtering. Require a nonblank `name`, a canonical
   `owner/repository` ID, and a full 40-hex commit SHA. Reject URLs, path traversal, branches, tags, and abbreviated
   revisions. Derive model identity from the namespaced repository ID, never the name, array position, or revision.
 - `capabilities` uses `LLMModel.Capability` raw values. MLX supports `text` (baseline for older offers), `thinking`
@@ -80,40 +80,34 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   file sizes and device resources. Use the packaged tokenizer template and MLX reasoning strategy without injecting
   model-specific prompt fragments. Any future per-offer setting belongs in this remote contract, subject to local
   validation and the same hard safety ceilings.
-  A valid empty array explicitly withdraws all new downloads. Treat missing, malformed, or conflicting data as a
-  failed catalog update, never as an empty list. Decode independently of maintenance, forced updates, and announcements.
-- Validate the list locally and reject duplicate repository IDs before replacing the last valid catalog atomically.
+  Only `[]` explicitly withdraws all new downloads. Keep the last valid catalog if the array is missing, malformed,
+  oversized, or nonempty with no usable offers. Decode independently of maintenance, forced updates, and announcements.
+- Skip malformed or invalid entries. Exclude every otherwise valid occurrence of a duplicate repository ID
+  (case-insensitive) to avoid choosing permissions or revisions by order. Log only the index and a bounded reason.
+  Replace the catalog atomically with the remaining offers in their original order.
   Use the cached list offline, or show installed models and Apple alone if none exists. Listing offers, launching,
   and chatting never query the Hub. An unsupported or unavailable offer must not hide other compatible entries.
 - Remote changes never initiate downloads, overwrite or delete installed files, interrupt a turn, or change defaults.
   Keep the local installation record for offline use and removal even after delisting. Pin each user-initiated
   transfer to its repository and revision; never silently resume against a replacement.
-- The app enforces trusted publisher identities, exact third-party registry membership, supported runtime profiles,
-  resource ceilings, and tool eligibility locally, including for cached offers. Remote data cannot add engine support,
-  add trusted publishers, supply executable code, or override consent. New models within those limits can be added
-  remotely; changes to the limits or engine support require an app release.
+- Remote Config selects Hugging Face repositories without a client-side publisher allowlist or a requirement for
+  `LLMRegistry` membership. The app enforces supported runtime profiles, resource ceilings, and tool eligibility locally,
+  including for cached offers. Remote data cannot add engine support, supply executable code, or override consent.
+  New models within those limits can be added remotely; changes to the limits or engine support require an app release.
 
 ## Publisher And Artifact Verification
 
-- Prefer compatible releases published by the original developer. First-party releases do not require a registry entry.
-  Keep the publisher allowlist independent of model families, sizes and revisions. For a registered conversion, require
-  a single original checkpoint from a trusted developer with the same variant name before the precision suffix.
-  Accept third-party conversions or quantizations only from established organizations when the **exact** Hub repository
-  ID, including publisher, variant, size, and precision, is listed in the built-in `MLXLLM.LLMRegistry` of the
-  `mlx-swift-lm` revision resolved by the project. Exclude personal uploads, mirrors, community fine-tunes, merges,
-  and adapters.
-- Check the built-in list at catalog review, on the client before contacting the Hub, and on dependency upgrades.
-  Architecture support, dynamic lookup by ID, documentation examples, and another entry from the same publisher
-  or family do not qualify. For example, the
-  [3.33.0 registry](https://github.com/ml-explore/mlx-swift-lm/blob/ca661dc6885f8603e911746838b60d312439a368/Libraries/MLXLLM/LLMModelFactory.swift#L369-L373)
-  lists `mlx-community/Qwen3.5-2B-4bit`, not its 0.8B or 4B siblings. Listing establishes source eligibility, not
-  certification of a specific weights revision. Do not automatically import the library's catalog.
+- Do not filter offers by variant keywords in repository names or require MLX or precision suffixes.
+  Check quantization and `LLMTypeRegistry` architecture support using the verified configuration.
+  For `mlx-community` conversions, `base_model` is optional attribution. Never match names against it or use
+  it to select a download. Missing, ambiguous or invalid attribution does not block a release.
 - Before publishing an offer, review the original checkpoint, publisher, conversion method and precision, license,
   and files at the pinned revision. Check that the weights, tokenizer, chat template, and configuration belong
   to the intended chat variant. Resolve missing or conflicting lineage (including Base versus chat) with independent
   evidence before inclusion. If provenance cannot be established, omit the download.
-- Show the original developer and a link to the exact release in model details. Identify third-party conversions by
-  publisher, never as official releases. Derive publisher identity from the validated repository, not the remote name.
+- Show the publisher and a link to the exact release in model details. For `mlx-community` conversions, show
+  the original developer only when the Hub declares one valid, distinct repository. Derive publisher identity
+  from the validated repository, not the remote name.
   These rules apply to app-provided downloads, not the user's configured server catalog.
 
 ## Installation And Storage
@@ -123,12 +117,40 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   Cache metadata by repository and revision. On failure, offer retry without disturbing a working installation.
 - Derive architecture, quantization, and required files from the pinned metadata and locally supported runtime
   profiles. Check the pinned configuration against the MLX text type registry before transferring weights. Validate
-  dimensions, group alignment, attention projections and cache bounds independently of repository names. Reject
-  conflicting root and nested dimensions. Recheck architecture on resume and offline recovery; keep unsupported
-  installations removable. Check for quantized tensors across the complete weight set. Select only
-  the weights, indexes, configuration, tokenizer, chat template, and notices needed offline.
-  Reject unsafe paths, incomplete file sets, unsupported formats, and excessive counts or sizes. Show the total
-  download size, license, and compatibility before the user confirms the transfer.
+  dimensions, group alignment, attention projections and cache bounds independently of repository names. Registry
+  membership alone does not decode a model. Use MLX's public configuration decoders for Qwen3, Qwen3.5/3.8,
+  Llama and Mistral to resolve defaults without instantiating the model. Guard hybrid schedule allocations,
+  divisors and linear projections. For other registered text models, require sufficient metadata to budget KV
+  memory. Infer an omitted head width only from an exact division and conservatively budget full attention
+  when the KV head count is absent. Reject conflicting root and nested dimensions and unsupported RoPE settings.
+  Require positive, representable tensor dimensions, coherent head ratios and applicable quantization alignment.
+  Use the full layer count for KV memory and reject arithmetic overflow. Do not impose app ceilings on hidden or
+  intermediate width, layers, attention heads, head width or projection size. Recheck architecture on resume and
+  offline recovery; keep unsupported installations removable.
+- Bound the Hub listing by bytes, not by sibling count. Select at most 128 files including 1–64 SafeTensors files.
+  Ignore unused files and subdirectories. Accept safe top-level weight names, including custom shard names.
+  Verify `model.safetensors.index.json` before selecting its exact files and check each shard's tensor names
+  against the index. Without an index use MLX's top-level `model*`, then `weight*`, then all SafeTensors
+  precedence. Reject incomplete numbered sets, duplicate tensor names, unsafe paths (including on recovery),
+  case collisions, unsupported formats and oversized metadata. Keep per-asset size limits for auxiliary files.
+  License metadata is informational: accept a string or list and display localized `Unknown` if unavailable.
+  Gate weight and total download sizes on the device's memory budget and unreserved disk space, without a fixed
+  byte cap. Reject overflowing totals, bound each transfer by its declared length and verify tensor shapes against
+  their byte ranges. Show the total download size, license, and compatibility before the user confirms the transfer.
+- Use MLX Swift LM's `BaseConfiguration` to read optional default and per-layer quantization. Validate the combinations
+  supported by the [pinned MLX core](https://github.com/ml-explore/mlx/blob/cfc675e9e59cb6ee29a647cf8fe87ef844eff879/python/src/ops.cpp#L4886-L4889):
+  `affine` (default) supports 1, 2, 3, 4, 5, 6 or 8 bits with groups of 32, 64 or 128; `mxfp4` and `mxfp8`
+  use 4 and 8 bits respectively with groups of 32; `nvfp4` uses 4 bits with groups of 16. Require matching
+  default mode, bits and group size in `quantization_config` when present. Accept `U8` for scale tensors only;
+  packed weights still require `U32`. Allow floating-point weights without quantization and check the declared
+  precision against the complete weight set, including on recovery. Reserve FP32 KV storage for unquantized
+  models of unknown precision.
+- Use swift-transformers' local folder configuration and strict tokenizer initializer after digest verification,
+  before publication and during offline recovery. Do not gate on a BPE model type. Guard SDK traps including
+  malformed merges, invalid Unigram indices, duplicate keys and unsupported tokenizer pipeline components.
+  Require a resolved chat template. Support `chat_template.jinja`, `chat_template.json` and embedded strings or
+  named templates with a `default`, in library precedence order. A sidecar can supply the template without
+  `tokenizer_config.json` if the library resolves the tokenizer. Never fetch a missing tokenizer from the Hub.
 - Verify file sizes and Hub-provided digests before installation. Require SHA-256 for weights. For regular Git files,
   verify the Git blob identifier using the correct object format; it is not a raw file SHA-256. Store local SHA-256
   digests with the installed revision for subsequent integrity checks. Hub metadata and files share a trust source.
@@ -160,6 +182,7 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
 - Show ready entries in the existing chat selector with a readable name and on-device indicator. Allow selection as
   the default through `SettingsManager`. Downloading or discovering a model does not change the default. Refresh
   availability across open windows after install, removal, reset, or system changes without retargeting a turn.
+  Reflect default changes from other windows in Models. A new chat with a provisional ID is still a new chat.
 - After successful explicit removal, clear the default only if it still identifies the removed model. Do not mark
   uninstalled downloads as selected. Persist this cleared state separately from first run: new chats must wait for
   explicit selection, even after reinstallation, without server fallback or tool discovery. A failed or blocked
@@ -174,7 +197,9 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   removing a prior answer, or truncating history for edit-and-resend.
   Keep provisional local edits and compaction in memory until the engine accepts the turn. On rejection restore the
   transcript, preserve newer composer changes and make the rejected text available when reopening the editor.
-  Keep an already submitted message with its attachments on cancellation or when a newer draft occupies the composer.
+  Keep an already submitted message with its attachments on cancellation or after a newer composer edit, including
+  an explicit clear. Clear the stored draft revision only once its message is saved. Fork from accepted history.
+  A concurrent server selection cannot retarget newly saved on-device content when the conversation reopens.
 - Keep Version 1 conversation backups and iCloud payloads compatible. The model ID travels with the conversation;
   weights, download state, runtime caches, and remote-tool consent do not. Import, sync, and opening history never
   download models or execute tools. On-device inference does not disable the user's existing iCloud sync settings.
@@ -205,11 +230,14 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   reserve against the runtime token budget before generation. Reject an oversized latest turn without splitting it.
   When only one live MLX turn remains, pass it intact to the tokenizer in both plain and agent requests. A byte
   estimate alone cannot establish that the formatted prompt exceeds the window. Use the measured MLX prompt to
-  correct overestimates when budgeting tool results and deferred schemas, then tokenize the next request again.
+  correct estimates in either direction when budgeting tool results and deferred schemas, then tokenize the next
+  request again. Never advance the compaction cursor from a response reported as truncated.
 - Use the system-reported window for Apple. For MLX, read `max_position_embeddings` from the verified text
-  configuration, including on offline recovery of older installations. Show the declared window separately when the
-  device's available KV budget and the model's cache cost per token require a smaller window. Do not invent limits
-  before metadata is available or infer a separate response limit from a fraction of the window.
+  configuration, including on offline recovery of older installations. Accept positive declared windows without
+  a fixed token ceiling. Require a positive `vocab_size` representable as an MLX `Int32` tensor dimension.
+  Reserve one FP32 logits row for the vocabulary before sizing the KV cache and include it in the memory check
+  for each turn. Show the declared window separately when the device budget requires a smaller window. Do not
+  invent limits before metadata is available or infer a separate response limit from a fraction of the window.
 - Apply explicit generation settings from the selected chat or global block over the checkpoint defaults, then the
   engine defaults. MLX `generation_config.json` takes precedence over legacy generation settings in `config.json`.
   Treat `max_new_tokens` (or `max_length` including input) as a default, not a hard output cap. Enforce any declared
@@ -225,8 +253,12 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
 
 ## Tools And Network Boundaries
 
-- Text streaming is the baseline. MLX requires a compatible framed JSON or XML function template and matching SDK
-  decoder. Apple uses guided generation for one structured call or a direct answer per round, with ordinary streaming
+- Text streaming is the baseline. MLX requires a verified tool template and compatible SDK decoder. Resolve the
+  tool-use template with swift-transformers precedence and use MLX's format inference and parser hints. Require
+  evidence of tool definitions, historical calls and results. Accept only formats whose complete frames can be
+  checked against structured SDK events. A verified template may supply a missing format hint. Conflicting
+  evidence disables tools, not text chat. Escape reserved control markers in untrusted template inputs.
+  Apple uses guided generation for one structured call or a direct answer per round, with ordinary streaming
   when no tools are supplied. A model name or Hub tag is insufficient. Neither SDK executes tools directly.
 - Adapt `ToolDefinition` and structured events to the existing agent protocol. For MLX, signal `.toolCallsDetected`
   on first detection, suppress provisional output, and validate the completed round before execution. If the local
@@ -267,8 +299,9 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   cannot suppress a forced update or block installed models.
 - Verify no Hub traffic before a download request. Cover missing or mismatched revision metadata, incomplete
   listings, Git blob and weight digest mismatches, and retry without switching revisions.
-- Reject unlisted third-party variants, lookalike repository names, unreviewed revisions, conflicting provenance, and changed
-  file hashes. Verify that an admitted conversion displays its actual publisher and never resolves to a moving branch.
+- Accept eligible conversions absent from the SDK catalog or with a different name from their original checkpoint.
+  Reject unsupported architectures, mismatched download repositories or revisions, and changed file hashes.
+  Verify that an admitted conversion displays its actual publisher and never resolves to a moving branch.
 - With server setup skipped, install a model, relaunch offline, and stream, stop, regenerate, edit, compact, and reopen
   a conversation. Repeat with an available Apple model without a Hub download. Verify no inference, tokenizer, tool
   discovery, or Markdown request leaves the device with server tools off, even with a configured server.

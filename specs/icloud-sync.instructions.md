@@ -116,6 +116,8 @@ deterministically; persist and verify local then cloud output; and apply deletio
 - Conversations are keyed by `Conversation.id`; the newest valid `updatedAt` wins. A tombstone rejects versions not newer
   than its deletion date. Attachments are children of conversations; referenced files are materialized, and unreferenced
   cloud folders are removed only after verified parent reconciliation.
+  Local edits can retain an already stored reference whose bytes are missing, so the file can be recovered later.
+  Require bytes for new references and for cloud reconciliation.
 - Composer drafts belong to existing conversations and reconcile by conversation UUID and their own `updatedAt`.
   An explicitly cleared draft retains an empty text revision so an older offline copy cannot reappear. Editing a draft
   does not change the conversation timestamp, history, or attachments. Drafts follow conversation deletion and purge;

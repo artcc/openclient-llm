@@ -48,6 +48,49 @@ final class MLXChatRepositoryTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(transcript.last).content.isEmpty)
     }
 
+    func test_execute_toolResultPushesEstimatePastWindow_preservesLatestTurnForTokenization() async throws {
+        let registry = ToolRegistry(tools: [GetCurrentDatetimeTool()])
+        let builder = ContextWindowBuilder()
+        var history = [ChatMessage(role: .user, content: "Hi"), ChatMessage(role: .assistant, content: "Hello")]
+        let cost = builder.estimatedInputTokens(messages: history, systemPrompt: "", tools: registry.definitions)
+        let space = builder.usableInputTokens(for: 1_024) - cost
+        history.append(ChatMessage(role: .user, content: String(repeating: "hello ", count: (space - 8) / 2)))
+        let call = Generation.toolCall(.init(function: .init(name: "get_current_datetime", arguments: [:])))
+        let repository = makeRepository([call, info(promptTokens: 700)], window: 1_024)
+        let agent = AgentStreamUseCase(repository: repository, chunkDelay: .zero)
+
+        var answer = ""
+        for try await event in agent.execute(
+            messages: history, model: "local", parameters: .default, contextWindowTokens: 1_024, toolRegistry: registry
+        ) {
+            if case .token(let token) = event { answer += token }
+        }
+        XCTAssertEqual(answer, "Done")
+    }
+
+    func test_execute_measuredPromptConsumesBudget_rejectsBeforeToolExecution() async throws {
+        let call = Generation.toolCall(.init(function: .init(name: "get_current_datetime", arguments: [:])))
+        let repository = makeRepository([call, info(promptTokens: 922)], window: 1_024)
+        let agent = AgentStreamUseCase(repository: repository, chunkDelay: .zero)
+        do {
+            for try await event in agent.execute(
+                messages: messages, model: "local", parameters: .default, contextWindowTokens: 1_024,
+                toolRegistry: ToolRegistry(tools: [GetCurrentDatetimeTool()])
+            ) {
+                if case .toolCallStarted = event { XCTFail("No room for the tool transcript") }
+            }
+            XCTFail("Expected a context error")
+        } catch ChatContextError.latestTurnExceedsContextWindow {}
+    }
+
+    func test_sendMessage_truncatedSummary_rejectsPartialContext() async throws {
+        let repository = makeRepository([.chunk("Partial"), info(.length)])
+        do {
+            _ = try await repository.sendMessage(messages: messages, model: "local", parameters: .default)
+            XCTFail("Expected the incomplete summary to be rejected")
+        } catch MLXChatError.invalidResponse {}
+    }
+
     func test_streamMessage_textAndReasoning_emitsDeltasAndRealUsageWithoutReplay() async throws {
         let repository = makeRepository([.reasoning("Think"), .chunk("Hel"), .chunk("lo"), info()])
         var text: [String] = []

@@ -64,6 +64,8 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   blue and cyan glow behind the logo as the antenna lights up. Fade in the Poppins SemiBold wordmark with a subtle
   rise that settles as the robot winks. With Reduce Motion, show the final still, steady glow, and wordmark immediately.
   Start playback only during launch.
+- Keep other apps' audio playing during launch. On iOS and iPadOS, configure `.ambient` before creating the player.
+  Show the final still if another feature has configured a different nondefault category or configuration fails.
 - Use the existing loading interval. Never wait for playback to advance launch. Show a still and a small progress
   indicator if loading continues beyond the animation. Fade into destinations other than welcome over 200 ms.
 - On first run, keep the same logo, wordmark, and glow mounted as they rise into the welcome layout. Reveal the
@@ -115,6 +117,13 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 
 ## Models Catalog
 
+- When the saved chat default resolves to an installed or system device model or a chat choice in the server catalog,
+  show a compact card above On Device. Fill the entire row with the monthly Settings supporter card's accent
+  gradient. Center the source badge (On Device, Local, or Cloud) vertically with the chevron when inline, and let
+  it wrap below the text when needed. Show the model name, its usual logo, and “Default for new chats”; indicate
+  known device unavailability. Tapping the card opens the existing model details.
+- Show the first five models in catalog order in each On Device, Local, Cloud, and audio list. Only longer lists
+  have a Show All (total) / Show Less button after the rows. Expand and collapse each section independently.
 - Use the same provider logo in model rows, audio rows, and model details. Match the provider, not the model ID.
   Tint monochrome templates (OpenAI, Groq, xAI, LM Studio) with the primary color in both appearances;
   preserve full-color artwork.

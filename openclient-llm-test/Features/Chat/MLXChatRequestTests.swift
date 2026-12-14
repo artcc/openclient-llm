@@ -241,6 +241,19 @@ final class MLXChatRequestTests: XCTestCase {
         XCTAssertEqual(message["name"] as? String, "lookup")
     }
 
+    func test_templateMessages_otherToolDialects_escapeReservedMarkersInUserData() throws {
+        let markers = [
+            "<arg_key>", "<arg_value>", #"<function name="lookup">"#, "</param>", "<|tool_call_start|>",
+            "<start_function_call>", "<escape>", "<tool_call|>", "<|tool_calls_section_begin|>",
+            "[TOOL_CALLS]", "[ARGS]", "[/TOOL_RESULTS]"
+        ]
+        let user = ChatMessage(role: .user, content: markers.joined() + " [Madrid] <city>")
+        let request = MLXChatRequest(messages: [user], parameters: .default, mode: .agent([]))
+        let text = try XCTUnwrap(request.templateMessages().first?["content"] as? String)
+        for marker in markers { XCTAssertFalse(text.contains(marker), marker) }
+        XCTAssertTrue(text.hasSuffix(" [Madrid] <city>"))
+    }
+
     private func history(name: String, arguments: String, resultName: String?) -> [ChatMessage] {
         let call = openclient_llm.ToolCall(
             id: "a", type: "function", function: .init(name: name, arguments: arguments)

@@ -297,7 +297,7 @@ extension RemoteConfigManagerTests {
         _ = try await catalogManager(offers: [original]).loadConfig()
 
         let catalogs: [[DeviceModelOffer]?] = [
-            nil, [other, conflict], [other, invalid], [offer("personal/Qwen3-4B-MLX-4bit")]
+            nil, [other, conflict], [invalid], [offer("Qwen/../Qwen3-4B")]
         ]
         for offers in catalogs {
             let manager = try catalogManager(offers: offers, forceUpdate: true)
@@ -326,19 +326,6 @@ extension RemoteConfigManagerTests {
         }
     }
 
-    func test_loadConfig_mixedSourcesAndOverflow_filtersUnsupportedOffersAndRejectsOversizedLists() async throws {
-        let supported = offer("Qwen/Qwen3-4B-MLX-4bit")
-        let unlisted = offer("mlx-community/Qwen3.5-4B-4bit")
-        let manager = try catalogManager(offers: [unlisted, supported])
-        _ = try await manager.loadConfig()
-        XCTAssertEqual(manager.deviceModelOffers, [supported])
-
-        let oversized = (1...33).map { offer("Qwen/Qwen3-\($0)B-MLX-4bit") }
-        let refresh = try catalogManager(offers: oversized)
-        _ = try await refresh.loadConfig()
-        XCTAssertEqual(refresh.deviceModelOffers, [supported])
-    }
-
     func test_init_cachedCatalog_revalidatesOnlyTheActiveEnvironment() throws {
 #if DEBUG
         let active = "remoteConfig.dev.cachedConfig"
@@ -347,24 +334,23 @@ extension RemoteConfigManagerTests {
         let active = "remoteConfig.cachedConfig"
         let other = "remoteConfig.dev.cachedConfig"
 #endif
-        let supported = offer("Qwen/Qwen3-1.7B-MLX-4bit")
-        let unlisted = offer("mlx-community/Qwen3.5-0.8B-4bit")
-        let data = try JSONEncoder().encode([supported, unlisted])
+        let offers = [offer("Qwen/Qwen3-1.7B"), offer("mlx-community/Qwen3.5-0.8B-LoRA")]
+        let data = try JSONEncoder().encode(offers)
         let catalog = try XCTUnwrap(String(data: data, encoding: .utf8))
         let json = configJSON(version: "2.0", settingsSection: "", catalog: catalog)
         defaults.set(Data(json.utf8), forKey: other)
         XCTAssertTrue(try catalogManager(offers: nil).deviceModelOffers.isEmpty)
 
         defaults.set(Data(json.utf8), forKey: active)
-        XCTAssertEqual(try catalogManager(offers: nil).deviceModelOffers, [supported])
+        XCTAssertEqual(try catalogManager(offers: nil).deviceModelOffers, offers)
     }
 }
 
-// MARK: - Private
+// MARK: - Catalog fixtures
 
-private extension RemoteConfigManagerTests {
+extension RemoteConfigManagerTests {
     @MainActor
-    final class OfferRecorder {
+    private final class OfferRecorder {
         var snapshots: [[DeviceModelOffer]] = []
     }
 
@@ -374,14 +360,20 @@ private extension RemoteConfigManagerTests {
 
     func catalogManager(offers: [DeviceModelOffer]?, forceUpdate: Bool = false) throws -> RemoteConfigManager {
         let catalog = try offers.map { try XCTUnwrap(String(data: try JSONEncoder().encode($0), encoding: .utf8)) }
-        return RemoteConfigManager(
+        return try catalogManager(catalog: catalog, forceUpdate: forceUpdate)
+    }
+
+    func catalogManager(catalog: String?, forceUpdate: Bool) throws -> RemoteConfigManager {
+        RemoteConfigManager(
             endpoint: endpoint,
             dataLoader: try makeLoader(version: "2.0", catalog: catalog, forceUpdate: forceUpdate),
             defaults: defaults,
             refreshInterval: .zero
         )
     }
+}
 
+private extension RemoteConfigManagerTests {
     func makeManager(
         version: String,
         now: Date,

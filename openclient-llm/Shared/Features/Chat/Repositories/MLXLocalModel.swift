@@ -25,7 +25,8 @@ nonisolated struct MLXLocalModel: MLXChatModel {
     init(directory: URL) async throws {
         let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         let names = Set(files.map(\.lastPathComponent))
-        guard names.isSuperset(of: ["config.json", "tokenizer.json", "tokenizer_config.json"]),
+        guard names.isSuperset(of: ["config.json", "tokenizer.json"]),
+              !names.isDisjoint(with: ["tokenizer_config.json", "chat_template.jinja", "chat_template.json"]),
               files.contains(where: { $0.pathExtension == "safetensors" }) else { throw MLXChatError.unavailable }
         for file in files {
             let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
@@ -53,8 +54,12 @@ nonisolated struct MLXLocalModel: MLXChatModel {
         return try await container.perform { context in
             try Task.checkCancellation()
             let configuration = context.configuration
-            if request.isAgent, toolTemplate?.accepts(configuration.toolCallFormat) != true {
-                throw MLXChatError.unsupportedTools
+            let format: ToolCallFormat?
+            if request.isAgent {
+                guard let toolTemplate else { throw MLXChatError.unsupportedTools }
+                format = try toolTemplate.runtimeFormat(configuration.toolCallFormat)
+            } else {
+                format = nil
             }
             let tools = try request.templateTools()
             let strategy = configuration.reasoningConfig?.promptStrategy
@@ -71,7 +76,7 @@ nonisolated struct MLXLocalModel: MLXChatModel {
             )
             let handler = MLXGenerationHandler(
                 tokenizer: context.tokenizer, prompt: tokens, stopStrings: configuration.effectiveStopStrings,
-                reasoning: configuration.reasoningConfig, template: request.isAgent ? toolTemplate : nil,
+                reasoning: configuration.reasoningConfig, template: format,
                 tools: tools, policy: parameters.toolCallPolicy
             )
             try Task.checkCancellation()
@@ -119,8 +124,9 @@ nonisolated struct MLXLocalModel: MLXChatModel {
 
 nonisolated struct MLXGenerationHandler: TokenLoopHandler {
     private let tokenizer: any MLXLMCommon.Tokenizer
-    private let template: MLXToolTemplate?
+    private let template: ToolCallFormat?
     private var pendingTokens: [Int] = []
+    private var hasCall = false
     private var decoder: TextToolTokenLoopHandler
 
     init(
@@ -128,7 +134,7 @@ nonisolated struct MLXGenerationHandler: TokenLoopHandler {
         prompt: [Int],
         stopStrings: Set<String>,
         reasoning: ReasoningConfig?,
-        template: MLXToolTemplate?,
+        template: ToolCallFormat?,
         tools: [MLXLMCommon.ToolSpec],
         policy: ToolCallPolicy
     ) {
@@ -137,7 +143,9 @@ nonisolated struct MLXGenerationHandler: TokenLoopHandler {
         decoder = TextToolTokenLoopHandler(
             tokenizer: tokenizer,
             stopStrings: stopStrings,
-            format: template?.decoderFormat ?? .xmlFunction,
+            // MLX 3.33's .json promotes unframed JSON even with recovery disabled. The Qwen
+            // decoder requires tags; verification below still enforces the selected dialect.
+            format: template == .json ? .qwen35 : (template ?? .xmlFunction),
             tools: tools,
             toolCallPolicy: policy,
             reasoning: reasoning.map {
@@ -153,25 +161,8 @@ nonisolated struct MLXGenerationHandler: TokenLoopHandler {
         logProbabilities: DeferredTokenLogProbabilities?,
         emit: (sending Generation) -> Bool
     ) -> TokenLoopDisposition {
-        guard let template else {
-            return decoder.onToken(token, logProbabilities: logProbabilities, emit: emit)
-        }
-        pendingTokens.append(token)
-        // Only a structured SDK event can trigger verification. Never search assistant text for a call.
-        let tokens = pendingTokens
-        var consumed = false
-        let disposition = decoder.onToken(token, logProbabilities: logProbabilities) { [tokenizer] event in
-            guard case .toolCall(let call) = event else { return emit(event) }
-            guard !consumed, template.matches(call, source: tokenizer.decode(tokenIds: tokens)) else {
-                return emit(.rejectedToolCall(.init(
-                    reason: .malformedSyntax, format: template.decoderFormat, rawText: ""
-                )))
-            }
-            consumed = true
-            return emit(event)
-        }
-        if consumed { pendingTokens.removeAll(keepingCapacity: true) }
-        return disposition
+        if template != nil { pendingTokens.append(token) }
+        return decode(.token(token, logProbabilities), emit: emit)
     }
 
     mutating func onStopToken(
@@ -179,19 +170,59 @@ nonisolated struct MLXGenerationHandler: TokenLoopHandler {
         logProbabilities: DeferredTokenLogProbabilities?,
         emit: (sending Generation) -> Bool
     ) -> TokenLoopDisposition {
-        decoder.onStopToken(token, logProbabilities: logProbabilities, emit: emit)
+        decode(.stop(token, logProbabilities), emit: emit)
     }
 
     mutating func onGenerationEnd(emit: (sending Generation) -> Bool) -> TokenLoopDisposition {
-        decoder.onGenerationEnd { [template] event in
-            // MLX may recover a valid inner function at EOS without the required outer closing tag.
-            if case .toolCall = event {
+        let disposition = decode(.end, emit: emit)
+        // A partial next marker can be too short for the SDK to report an incomplete call.
+        if let template, hasCall, !pendingTokens.isEmpty,
+           !tokenizer.decode(tokenIds: pendingTokens).allSatisfy(\.isWhitespace) {
+            return emit(.rejectedToolCall(.init(reason: .incompleteOutput, format: template, rawText: "")))
+                ? disposition : .cancelled
+        }
+        return disposition
+    }
+
+    private enum Step {
+        case token(Int, DeferredTokenLogProbabilities?)
+        case stop(Int, DeferredTokenLogProbabilities?)
+        case end
+
+        func process(
+            _ decoder: inout TextToolTokenLoopHandler, emit: (sending Generation) -> Bool
+        ) -> TokenLoopDisposition {
+            switch self {
+            case .token(let token, let probabilities):
+                decoder.onToken(token, logProbabilities: probabilities, emit: emit)
+            case .stop(let token, let probabilities):
+                decoder.onStopToken(token, logProbabilities: probabilities, emit: emit)
+            case .end:
+                decoder.onGenerationEnd(emit: emit)
+            }
+        }
+    }
+
+    private mutating func decode(_ step: Step, emit: (sending Generation) -> Bool) -> TokenLoopDisposition {
+        guard let template else { return step.process(&decoder, emit: emit) }
+        var consumed = false
+        let disposition = step.process(&decoder) { [tokenizer, pendingTokens, hasCall] event in
+            guard case .toolCall(let call) = event else { return emit(event) }
+            guard !consumed, let verified = MLXToolFrame.verified(
+                call, format: template, source: tokenizer.decode(tokenIds: pendingTokens), first: !hasCall
+            ) else {
                 return emit(.rejectedToolCall(.init(
-                    reason: .incompleteOutput, format: template?.decoderFormat ?? .xmlFunction, rawText: ""
+                    reason: .malformedSyntax, format: template, rawText: ""
                 )))
             }
-            return emit(event)
+            consumed = true
+            return emit(.toolCall(verified))
         }
+        if consumed {
+            pendingTokens.removeAll(keepingCapacity: true)
+            hasCall = true
+        }
+        return disposition
     }
 
     func infoEvent(_ info: GenerateCompletionInfo) -> Generation {

@@ -229,6 +229,7 @@ extension ChatViewModel {
 
     private struct PersistenceSnapshot {
         let conversation: Conversation
+        let submittedDraft: SubmittedDraft?
         let expectedBase: Conversation?
         let initialFolderID: UUID?
     }
@@ -255,6 +256,7 @@ extension ChatViewModel {
         state = .loaded(loadedState)
         return PersistenceSnapshot(
             conversation: conversation,
+            submittedDraft: loadedState.submittedDraft,
             expectedBase: expectedBase,
             initialFolderID: initialFolderID
         )
@@ -322,6 +324,7 @@ extension ChatViewModel {
                 return PersistenceResult(didPersist: false, durableConversation: nil)
             }
             applyPersistedConversation(persisted, submittedConversation: submittedConversation)
+            clearSubmittedDraft(snapshot.submittedDraft, afterSaving: persisted)
             NotificationCenter.default.post(name: .conversationDidUpdate, object: nil)
             onConversationUpdated?()
             finishPersistenceIfCurrent(generation)
@@ -347,6 +350,10 @@ extension ChatViewModel {
               loadedState.conversation?.id == persistedConversation.id else { return }
         initialFolderID = nil
         persistenceBase = persistedConversation
+        if let draft = loadedState.submittedDraft,
+           persistedConversation.messages.contains(where: { $0.id == draft.messageID }) {
+            loadedState.submittedDraft = nil
+        }
         var desiredConversation = loadedState.conversation ?? submittedConversation
         desiredConversation.messages = loadedState.messages
         desiredConversation.systemPrompt = loadedState.systemPrompt

@@ -127,6 +127,22 @@ struct LaunchSplashView: View {
             return
         }
 
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        // Another window may already be playing or recording chat audio.
+        guard session.category == .soloAmbient || session.category == .ambient else {
+            showsTitle = true
+            return
+        }
+        do {
+            try session.setCategory(.ambient)
+        } catch {
+            LogManager.error("Failed to configure the launch audio session")
+            showsTitle = true
+            return
+        }
+        #endif
+
         let player = AVPlayer(url: url)
         player.isMuted = true
         player.allowsExternalPlayback = false

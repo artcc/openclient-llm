@@ -142,7 +142,7 @@ extension ChatViewModel {
 
     func forkConversation(fromMessage messageId: UUID) {
         guard !isPrivateChat, case .loaded(let loadedState) = state,
-              let conversation = loadedState.conversation else { return }
+              let conversation = (deviceTurn?.original ?? loadedState).conversation else { return }
         let pendingSave = queuedPersistenceConversation?.id == conversation.id ? persistenceTask : nil
         let resetGeneration = persistenceResetGeneration
 

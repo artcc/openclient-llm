@@ -16,9 +16,7 @@ extension ChatViewModel {
             for await _ in notifications {
                 guard let self else { return }
                 guard case .loaded(var loadedState) = state else { continue }
-                if loadedState.isDeviceChat {
-                    loadedState.isWebSearchToolConfigured = !settingsManager.getWebSearchToolName().isEmpty
-                }
+                loadedState.isWebSearchToolConfigured = !settingsManager.getWebSearchToolName().isEmpty
                 refreshContextUsage(in: &loadedState)
                 state = .loaded(loadedState)
             }

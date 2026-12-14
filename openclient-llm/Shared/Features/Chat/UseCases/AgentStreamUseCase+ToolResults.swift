@@ -20,9 +20,9 @@ extension AgentStreamUseCase {
         let builder = ContextWindowBuilder()
         var input = builder.estimatedInputTokens(messages: messages, systemPrompt: systemPrompt)
         if repository.checksTokenizedPrompt, let promptTokens, promptTokens > 0 {
-            // The measured prompt already included direct tools. Charge them once with the next transcript.
-            let direct = builder.estimatedInputTokens(messages: [], systemPrompt: "", tools: tools)
-            input = min(input, max(0, promptTokens - direct))
+            // Replace the previous round's schemas (including deferred MCP) with the next set below.
+            let advertised = builder.estimatedInputTokens(messages: [], systemPrompt: "", tools: tools)
+            input = max(0, promptTokens - advertised)
         }
         return builder.usableInputTokens(for: contextWindowTokens) - input
     }

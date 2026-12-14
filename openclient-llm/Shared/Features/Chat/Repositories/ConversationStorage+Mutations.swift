@@ -305,20 +305,25 @@ extension ConversationStorage {
     ) throws -> (conversation: Conversation, attachmentData: [CloudAttachmentKey: Data]) {
         var conversation = conversation
         let localAttachmentData = try loadLocalAttachmentFiles()
-        let knownConversationIds = Set(try loadLocalConversations().map(\.id))
+        let local = try loadLocalConversationFiles().values
         let normalizedAttachmentData = try normalizeAttachments(
             in: &conversation,
             context: AttachmentNormalizationContext(
                 sourceData: localAttachmentData,
                 sourcePlaceholders: [],
-                knownConversationIds: knownConversationIds
+                knownConversationIds: Set(local.keys)
             )
         )
-        let requiredAttachmentKeys = try attachmentKeys(in: [conversation])
-        guard requiredAttachmentKeys.allSatisfy({
-            normalizedAttachmentData[$0] != nil || localAttachmentData[$0] != nil
-        }) else {
-            throw CloudSyncError.missingAttachment
+        for message in conversation.messages {
+            for attachment in message.attachments {
+                let key = try ConversationAttachmentPath.key(for: attachment, conversationId: conversation.id)
+                guard let key, normalizedAttachmentData[key] == nil, localAttachmentData[key] == nil else { continue }
+                // Preserve existing references for recovery. Never introduce a new reference without bytes.
+                let stored = local[conversation.id]?.messages.first { $0.id == message.id }
+                guard stored?.attachments.contains(attachment) == true else {
+                    throw CloudSyncError.missingAttachment
+                }
+            }
         }
         for (key, data) in normalizedAttachmentData {
             if let existing = localAttachmentData[key], existing != data {

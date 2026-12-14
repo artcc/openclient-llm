@@ -202,7 +202,7 @@ struct MCPTool: MCPAuthorizableToolProtocol {
             properties: nestedProperties,
             items: nestedItems,
             required: schema.required,
-            enum: schema.enum,
+            enum: schema.stringChoices,
             additionalProperties: makeAdditionalProperties(schema.additionalProperties)
         )
     }
@@ -223,24 +223,21 @@ struct MCPTool: MCPAuthorizableToolProtocol {
     private func validate(arguments: String) throws {
         guard arguments.utf8.count <= 65_536,
               let data = arguments.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: data),
-              let dictionary = object as? [String: Any] else {
+              let object = try? JSONDecoder().decode(MCPCallValue.self, from: data),
+              case .object = object else {
             throw MCPToolError.invalidArguments
         }
         guard let inputSchema else { return }
-        guard validate(dictionary, against: inputSchema, depth: 0) else {
+        guard validate(object, against: inputSchema, depth: 0) else {
             throw MCPToolError.argumentsDoNotMatchSchema
         }
     }
 
-    private func validate(_ value: Any, against schema: MCPJSONSchema, depth: Int) -> Bool {
+    private func validate(_ value: MCPCallValue, against schema: MCPJSONSchema, depth: Int) -> Bool {
         guard depth <= 10 else { return false }
         if let choices = schema.anyOf,
            !choices.contains(where: { validate(value, against: $0, depth: depth + 1) }) { return false }
-        if let allowedValues = schema.enum {
-            guard let stringValue = value as? String,
-                  allowedValues.contains(stringValue) else { return false }
-        }
+        if let allowedValues = schema.enum, !allowedValues.contains(value) { return false }
 
         if schema.type == nil,
            schema.properties != nil || schema.required != nil || schema.additionalProperties != nil {
@@ -260,26 +257,21 @@ struct MCPTool: MCPAuthorizableToolProtocol {
         }
     }
 
-    private func validatePrimitive(_ value: Any, type: String?) -> Bool {
-        switch type {
-        case "string":
-            return value is String
-        case "integer", "number":
-            // NSNumber bridges JSON 0 and 1 to Bool, but only JSON booleans have CFBoolean's type ID.
-            guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return false }
-            return type == "number" || number.doubleValue.rounded() == number.doubleValue
-        case "boolean":
-            guard let number = value as? NSNumber else { return false }
-            return CFGetTypeID(number) == CFBooleanGetTypeID()
-        case "null":
-            return value is NSNull
-        default:
-            return type == nil
+    private func validatePrimitive(_ value: MCPCallValue, type: String?) -> Bool {
+        switch (type, value) {
+        case (nil, _), ("string", .string), ("boolean", .bool), ("null", .null),
+             ("integer", .int), ("number", .int), ("number", .decimal):
+            return true
+        case ("integer", .decimal(var number)):
+            var rounded = Decimal()
+            NSDecimalRound(&rounded, &number, 0, .plain)
+            return rounded == number
+        default: return false
         }
     }
 
-    private func validateObject(_ value: Any, against schema: MCPJSONSchema, depth: Int) -> Bool {
-        guard let object = value as? [String: Any] else { return false }
+    private func validateObject(_ value: MCPCallValue, against schema: MCPJSONSchema, depth: Int) -> Bool {
+        guard case .object(let object) = value else { return false }
         let declaredProperties = schema.properties ?? [:]
         for requiredKey in schema.required ?? [] where object[requiredKey] == nil {
             return false
@@ -303,8 +295,8 @@ struct MCPTool: MCPAuthorizableToolProtocol {
         return true
     }
 
-    private func validateArray(_ value: Any, against schema: MCPJSONSchema, depth: Int) -> Bool {
-        guard let array = value as? [Any] else { return false }
+    private func validateArray(_ value: MCPCallValue, against schema: MCPJSONSchema, depth: Int) -> Bool {
+        guard case .array(let array) = value else { return false }
         guard let itemSchema = schema.items else { return true }
         return array.allSatisfy { validate($0, against: itemSchema, depth: depth + 1) }
     }

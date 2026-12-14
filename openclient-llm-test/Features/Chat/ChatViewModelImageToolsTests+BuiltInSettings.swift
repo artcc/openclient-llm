@@ -38,6 +38,7 @@ extension ChatViewModelImageToolsTests {
         let sut = makeViewModel(pending: [imageAttachment()], extraModels: [editor])
         var state = try loadedState(sut)
         state.isWebSearchEnabled = true
+        state.isWebSearchToolConfigured = true
         sut.state = .loaded(state)
         let allNames = Set(BuiltInTool.allCases.map(\.rawValue))
         XCTAssertEqual(Set(sut.agentToolDefinitions(for: state).map(\.function.name)), allNames)

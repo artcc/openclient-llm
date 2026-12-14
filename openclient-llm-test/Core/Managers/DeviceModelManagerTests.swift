@@ -6,7 +6,6 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
-import CryptoKit
 import Observation
 import XCTest
 @testable import openclient_llm
@@ -24,8 +23,8 @@ final class DeviceModelManagerTests: XCTestCase {
     private var didReset = false
     private let notifications = NotificationCenter()
 
-    func test_refresh_verifiedContext_usesModelLimitsWithinDeviceCapacity() async throws {
-        var item = try installation(offer)
+    func test_refresh_largeModel_usesModelLimitsWithinDeviceCapacity() async throws {
+        var item = try installation(offer, weightBytes: 4_000_000_000)
         item.context = DeviceModelContext(
             modelType: "synthetic", positions: 32_000, cacheBytesPerToken: 100_000, maxOutputTokens: 6_000
         )
@@ -43,6 +42,13 @@ final class DeviceModelManagerTests: XCTestCase {
         await manager.refresh()
         XCTAssertEqual(manager.readyModels.last?.maxInputTokens, 32_000)
         XCTAssertEqual(manager.readyModels.last?.maxOutputTokens, 6_000)
+    }
+
+    func test_refresh_extremeWeightSizes_rejectsOverflowAndExhaustedMemory() throws {
+        XCTAssertThrowsError(try installation(offer, weightBytes: .max)) { error in
+            XCTAssertEqual(error as? DeviceModelStoreError, .invalidMetadata)
+        }
+        XCTAssertEqual(DeviceModelManager.Runtime.cacheBudget(bytes: .max), 0)
     }
 
     func test_beginUse_appleAvailabilityChanges_rechecksAndCountsConcurrentTurns() async {
@@ -279,7 +285,7 @@ final class DeviceModelManagerTests: XCTestCase {
         let root = URL.temporaryDirectory.appending(component: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: root) }
         let storage = DeviceModelStore(
-            root: root, transport: SyntheticTransport(offer: offer), availableBytes: { _ in .max }
+            root: root, transport: SyntheticHub(), availableBytes: { _ in .max }
         )
         let published = expectation(description: "Install returned before the manager updates its inventory")
         let gate = AsyncStream<Void>.makeStream()
@@ -339,8 +345,10 @@ final class DeviceModelManagerTests: XCTestCase {
         XCTAssertTrue(settings.modelCapabilityOverrides.isEmpty)
         XCTAssertEqual(manager.readyModels, [apple])
     }
+}
 
-    private func makeManager(_ store: any DeviceModelStoring) -> DeviceModelManager {
+private extension DeviceModelManagerTests {
+    func makeManager(_ store: any DeviceModelStoring) -> DeviceModelManager {
         let runtime = DeviceModelManager.Runtime(
             appleStatus: { (self.appleReason, 4_096) },
             mlxUnavailableReason: { _ in self.mlxReason },
@@ -377,41 +385,6 @@ private actor PublishingStore: DeviceModelStoring {
         published.fulfill()
         for await _ in gate { break }
         return result
-    }
-}
-
-private struct SyntheticTransport: DeviceModelTransport {
-    let offer: DeviceModelOffer
-
-    func fetch(
-        _ request: DeviceModelRequest, to output: FileHandle?, progress: @escaping @Sendable (Int64) -> Void
-    ) async throws -> Data {
-        let header = Data(#"{"weight":{"dtype":"U32","shape":[1],"data_offsets":[0,4]}}"#.utf8)
-        let files = [
-            "model.safetensors": withUnsafeBytes(of: UInt64(header.count).littleEndian) { Data($0) }
-                + header + Data(repeating: 0, count: 4),
-            "config.json": Data("""
-            {"model_type":"qwen3","quantization":{"group_size":64,"bits":4},"head_dim":128,"rms_norm_eps":1e-6,
-             "hidden_size":2048,"intermediate_size":6144,"num_hidden_layers":28,"num_attention_heads":16,
-             "num_key_value_heads":8,"vocab_size":151936,"max_position_embeddings":40960}
-            """.utf8),
-            "tokenizer_config.json": Data(#"{"chat_template":"{{ messages }}"}"#.utf8),
-            "tokenizer.json": Data(#"{"model":{"type":"BPE"}}"#.utf8)
-        ]
-        if request.size == nil {
-            let siblings = files.map { name, bytes -> [String: Any] in
-                let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-                return ["rfilename": name, "size": bytes.count, "lfs": ["sha256": digest]]
-            }
-            return try JSONSerialization.data(withJSONObject: [
-                "id": offer.repoID, "sha": request.url.lastPathComponent,
-                "cardData": ["license": "apache-2.0"], "siblings": siblings
-            ])
-        }
-        guard let data = files[request.url.lastPathComponent] else { throw DeviceModelStoreError.transfer }
-        guard let output else { return data }
-        try output.write(contentsOf: data)
-        return Data()
     }
 }
 
@@ -480,7 +453,7 @@ private actor Store: DeviceModelStoring {
     }
 }
 
-private func installation(_ offer: DeviceModelOffer) throws -> DeviceModelInstallation {
+private func installation(_ offer: DeviceModelOffer, weightBytes: Int64 = 20) throws -> DeviceModelInstallation {
     let git = String(repeating: "a", count: 40)
     let sha = String(repeating: "b", count: 64)
     let metadata = """
@@ -488,7 +461,7 @@ private func installation(_ offer: DeviceModelOffer) throws -> DeviceModelInstal
       {"rfilename":"config.json","blobId":"\(git)","size":10},
       {"rfilename":"tokenizer_config.json","blobId":"\(git)","size":10},
       {"rfilename":"tokenizer.json","blobId":"\(git)","size":10},
-      {"rfilename":"model.safetensors","blobId":"\(git)","size":20,"lfs":{"sha256":"\(sha)"}}
+      {"rfilename":"model.safetensors","blobId":"\(git)","size":\(weightBytes),"lfs":{"sha256":"\(sha)"}}
     ]}
     """
     return DeviceModelInstallation(

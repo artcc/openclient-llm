@@ -11,6 +11,18 @@ import XCTest
 
 @MainActor
 final class MCPToolSearchToolTests: XCTestCase {
+    func test_execute_sameKeywordsWithDifferentSeparators_prioritizesLiteralName() async throws {
+        let separators = ["-", "_", "."]
+        let catalog = separators.flatMap { first in
+            separators.map { second in tool("get\(first)user\(second)profile") }
+        }
+        let sut = MCPToolSearchTool(catalog: catalog, servers: [])
+        for target in catalog {
+            let result = try await sut.execute(arguments: search(target.rawName).function.arguments)
+            XCTAssertEqual(result.mcpMatches.first, target.toolName)
+        }
+    }
+
     func test_execute_largeCatalog_defersSchemasAndLoadsOnlyMatches() async throws {
         let client = MockAPIClient()
         let target = tool("publish_report", client: client)

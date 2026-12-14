@@ -11,6 +11,46 @@ import XCTest
 
 @MainActor
 final class MCPToolTests: XCTestCase {
+    func test_appleDecision_objectWithAnyOf_keepsCommonAndAlternativeParameters() throws {
+        for type in ["", #""type":"object","#] {
+            let json = """
+            {\(type)"properties":{"searchTerm":{"type":"string"}},"required":["searchTerm"],
+             "anyOf":[{"properties":{"pageNumber":{"type":"integer"}},"required":["pageNumber"]},
+                      {"properties":{"pageCursor":{"type":"string"}},"required":["pageCursor"]}]}
+            """
+            let schema = try JSONDecoder().decode(MCPCallValue.self, from: Data(json.utf8))
+            let lookup = ToolFunctionDefinition(name: "lookup", description: "", parameters: .init(rawSchema: schema))
+            let decision = try AppleChatDecision(tools: [.init(type: "function", function: lookup)])
+            let data = try JSONEncoder().encode(decision.schema)
+            let encoded = try XCTUnwrap(String(data: data, encoding: .utf8))
+            for key in ["searchTerm", "pageNumber", "pageCursor"] {
+                XCTAssertTrue(encoded.contains(key), "Missing parameter: \(key)")
+            }
+        }
+    }
+
+    func test_validateForAuthorization_nullableNumericEnum_preservesTypesAndRejectsOtherValues() throws {
+        let json = #"""
+        {"name":"lookup","inputSchema":{"type":"object","required":["limit"],"properties":{
+          "limit":{"anyOf":[{"type":"integer","enum":[1,2]},{"type":"null"}]}
+        }}}
+        """#
+        let info = try JSONDecoder().decode(MCPToolInfo.self, from: Data(json.utf8))
+        XCTAssertTrue(info.isInputSchemaSupported)
+        let tool = MCPTool(
+            serverId: "catalog", toolName: info.prefixedName, rawName: info.name, description: "Retrieve entries",
+            parameters: MCPTool.toolParameters(from: info), repository: MockMCPToolRepository(),
+            inputSchema: try XCTUnwrap(info.inputSchema)
+        )
+        XCTAssertNoThrow(try AppleChatDecision(tools: [tool.definition]))
+        for value in ["1", "1.0", "2", "null"] {
+            XCTAssertNoThrow(try tool.validateForAuthorization(arguments: #"{"limit":\#(value)}"#))
+        }
+        for value in ["3", "true", #""1""#, "1.5"] {
+            XCTAssertThrowsError(try tool.validateForAuthorization(arguments: #"{"limit":\#(value)}"#))
+        }
+    }
+
     func test_validateForAuthorization_nullableInteger_rejectsStringAndAllowsNullOrInteger() throws {
         let json = #"""
         {"name":"lookup","inputSchema":{"type":"object","required":["limit"],"properties":{

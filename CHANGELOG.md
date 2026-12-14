@@ -5,7 +5,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+## [1.8.5-build-160] - 2026-12-14
+
+### Added
+
+- A card at the top of Models shows the default model for new chats, identifies its source (On Device, Local, or Cloud), and opens its details.
+
+### Changed
+
+- Enlarged the macOS menu bar chat window from 380 × 540 pt to 450 × 650 pt to show more of the conversation.
+- The chat model picker now uses 14 pt Poppins Regular instead of 17 pt Poppins SemiBold on iOS, iPadOS, and macOS, including the menu bar chat.
+- Remote Config now supports up to 256 MLX catalog entries and skips invalid or duplicate offers.
+- Expanded support for MLX models from Hugging Face, with model size and context limits based on device memory.
+- On-device MLX chat now supports more tool call formats and rejects ambiguous or incomplete calls.
+- Each list on the Models screen now shows up to five models by default and lets you expand or collapse longer lists independently.
+- GitHub issues and pull requests are now reserved for maintainers; users can report bugs and suggest features in the app under Settings → Suggest Features.
+
+### Fixed
+
+- The Models screen now reflects default model changes made in other windows.
+- New chats no longer reselect a removed default model automatically after reinstallation.
+- New on-device chats, including the macOS menu bar chat, keep their draft, attachments and model selection when a model becomes temporarily unavailable.
+- On-device chats now clear a submitted draft only after saving its message and preserve later edits and explicit clears across windows.
+- Forking a conversation while an on-device model prepares a reply no longer copies provisional edits or summaries.
+- A missing attachment from an earlier message no longer prevents new messages from being saved locally.
+- Open chats now reflect changes to web search settings and stop suggesting `web_search` when no search tool is configured.
+- MCP tool search now prioritizes exact names when several tools differ only by punctuation or spacing.
+- MCP tools now accept numeric choices without confusing numbers with strings or booleans.
+- Apple Intelligence now receives both shared and alternative parameters from MCP tools that use `anyOf`.
+- MLX chats now use measured token counts to budget tool results and check the latest turn before rejecting it as too long.
+- MLX and server chats no longer replace earlier context with a summary cut short by the output limit.
+
+### Security
+
+- A concurrent server model selection can no longer cause a chat with newly saved on-device messages to reopen on a server model.
+- Built-in tools enabled during a request can no longer run until the model receives them in a subsequent request.
 
 ## [1.8.0-build-157] - 2026-12-14
 

@@ -62,10 +62,11 @@ struct MCPToolSearchTool: ChatToolProtocol {
         }
         let keywords = terms(query)
         guard !keywords.isEmpty else { return ToolExecutionResult(text: "Provide service or action keywords.") }
+        let literal = query.trimmingCharacters(in: .whitespacesAndNewlines)
         var matches: [Match] = []
         for tool in catalog where tool.isAvailableForAdvertisement {
             try Task.checkCancellation()
-            if let match = match(tool, keywords: keywords) { matches.append(match) }
+            if let match = match(tool, keywords: keywords, literal: literal) { matches.append(match) }
         }
         guard !matches.isEmpty else {
             return ToolExecutionResult(text: "No matches. Try different service or action keywords.")
@@ -76,6 +77,7 @@ struct MCPToolSearchTool: ChatToolProtocol {
         }
         matches.sort {
             if $0.coverage != $1.coverage { return $0.coverage > $1.coverage }
+            if $0.literalName != $1.literalName { return $0.literalName }
             if $0.exactName != $1.exactName { return $0.exactName }
             if $0.nameMatches != $1.nameMatches { return $0.nameMatches > $1.nameMatches }
             return $0.name < $1.name
@@ -88,6 +90,7 @@ private extension MCPToolSearchTool {
     struct Match {
         let name: String
         let coverage: Int
+        let literalName: Bool
         let exactName: Bool
         let nameMatches: Int
     }
@@ -108,7 +111,7 @@ private extension MCPToolSearchTool {
             .replacingOccurrences(of: ">", with: "›")
     }
 
-    func match(_ tool: MCPTool, keywords: Set<String>) -> Match? {
+    func match(_ tool: MCPTool, keywords: Set<String>, literal: String) -> Match? {
         let service = terms(tool.serviceName)
         let action = keywords.subtracting(service)
         let original = terms(tool.rawName)
@@ -122,7 +125,7 @@ private extension MCPToolSearchTool {
         let coverage = matched.count + keywords.intersection(service).count
         let exactName = keywords == original || action == original || keywords == split || action == split
         return Match(
-            name: tool.toolName, coverage: coverage, exactName: exactName,
+            name: tool.toolName, coverage: coverage, literalName: literal == tool.rawName, exactName: exactName,
             nameMatches: action.intersection(name).count
         )
     }

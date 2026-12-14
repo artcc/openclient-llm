@@ -63,6 +63,26 @@ final class ConversationRepositorySyncTests: XCTestCase {
         XCTAssertEqual(localIds, [conversation.id])
     }
 
+    func test_save_localTurnAfterConcurrentServerSelection_preservesDeviceRouteOnReopen() async throws {
+        settingsManager.isCloudSyncEnabled = false
+        let history = [ChatMessage(role: .user, content: "Hi")]
+        let stored = try await sut.save(Conversation(modelId: LLMModel.appleDeviceID, messages: history))
+        var remote = stored
+        remote.modelId = "server"
+        remote.updatedAt = stored.updatedAt.addingTimeInterval(10)
+        cloudSyncManager.cloudConversations = [remote]
+        settingsManager.isCloudSyncEnabled = true
+        var turn = stored
+        turn.messages.append(ChatMessage(role: .assistant, content: "Local answer", generatedOnDevice: true))
+
+        try await sut.save(turn, expectedBase: stored)
+        let saved = try XCTUnwrap(cloudSyncManager.cloudConversations.first)
+        XCTAssertEqual(saved.messages.map(\.id), turn.messages.map(\.id))
+        XCTAssertEqual(saved.modelId, stored.modelId)
+        let reopened = try await sut.loadLocal().first
+        XCTAssertEqual(reopened?.modelId, stored.modelId)
+    }
+
     func test_synchronize_cloudConversation_restoresLocally() async throws {
         // Given
         let conversation = Conversation(modelId: "model")

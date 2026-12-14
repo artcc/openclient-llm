@@ -96,6 +96,7 @@ final class ModelsViewModel {
     private var deviceTask: Task<Void, Never>?
     @ObservationIgnored private var configurationChanges: AnyCancellable?
     @ObservationIgnored private var modelRemovals: AnyCancellable?
+    @ObservationIgnored private var selectionChanges: AnyCancellable?
     private var hasStartedInitialLoad = false
 
     // MARK: - Init
@@ -110,6 +111,9 @@ final class ModelsViewModel {
         self.fetchModelsUseCase = fetchModelsUseCase
         self.settingsManager = settingsManager
         self.deviceModels = deviceModels
+        selectionChanges = NotificationCenter.default.publisher(for: .selectedModelDidChange)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.reloadSelection() }
         modelRemovals = deviceModels.modelRemovals.sink { [weak self] id in
             guard let self, self.selectedModelID == id else { return }
             self.reloadSelection()

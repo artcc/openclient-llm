@@ -51,7 +51,7 @@ final class DeviceModelStoreTests: XCTestCase {
             XCTAssertThrowsError(try DeviceModelPlan(offer: offer, metadata: Data(json.utf8)))
         }
         let plan = try DeviceModelPlan(offer: offer, metadata: metadata)
-        XCTAssertThrowsError(try plan.validateConfiguration(Fixture(bits: 8).configuration))
+        XCTAssertThrowsError(try plan.validateConfiguration(Fixture(bits: 7).configuration))
         XCTAssertThrowsError(try plan.validateTokenizer(Data("{}".utf8)))
         XCTAssertThrowsError(try plan.weightMap(Data(#"{"weight_map":{"w":"../wrong.safetensors"}}"#.utf8)))
     }
@@ -70,7 +70,9 @@ final class DeviceModelStoreTests: XCTestCase {
             ("0.6B", 1_024, 3_072, 28, 16, 38_912),
             ("1.7B", 2_048, 6_144, 28, 16, 65_536),
             ("4B", 2_560, 9_728, 36, 32, 65_536),
-            ("1.2B", 1_536, 5_120, 26, 16, 32_768),
+            ("8B", 4_096, 14_336, 36, 32, 40_960),
+            ("12B", 4_096, 14_336, 48, 64, 40_960),
+            ("1.2B", 1_536, 5_120, 26, 16, 1_048_576),
         ] {
             let candidate = DeviceModelOffer(
                 name: "Synthetic", repoID: "Qwen/Qwen3-\(size)-MLX-4bit", revision: offer.revision
@@ -84,8 +86,25 @@ final class DeviceModelStoreTests: XCTestCase {
             let plan = try await DeviceModelStore(root: root, transport: hub).prepare(candidate)
             XCTAssertEqual(plan.offer, candidate)
             XCTAssertEqual(plan.context?.positions, context)
-            XCTAssertEqual(plan.context?.cacheBytesPerToken, 4 * layers * 8 * 128)
+            let bytesPerToken = 4 * layers * 8 * 128
+            XCTAssertEqual(plan.context?.cacheBytesPerToken, bytesPerToken)
+            XCTAssertEqual(plan.context?.window(cacheBudget: 8_192 * bytesPerToken + 151_936 * 4), 8_192)
+            XCTAssertEqual(plan.context?.window(cacheBudget: .max), context)
         }
+    }
+
+    func test_prepare_largeVocabulary_reservesLogitsOncePerTurn() async throws {
+        let dimensions = Fixture.qwen3Dimensions.replacingOccurrences(of: "151936", with: "524288")
+        let hub = SyntheticHub(fixture: Fixture(dimensions: dimensions))
+        let plan = try await DeviceModelStore(root: root, transport: hub).prepare(offer)
+        let context = try XCTUnwrap(plan.context)
+        let logits = 524_288 * 4
+        let budget = logits + 8_192 * context.cacheBytesPerToken
+
+        XCTAssertNil(context.window(cacheBudget: logits))
+        XCTAssertEqual(context.window(cacheBudget: budget), 8_192)
+        XCTAssertEqual(context.workingBytes(for: 8_192), budget)
+        XCTAssertNil(context.workingBytes(for: .max))
     }
 
     func test_prepare_missingOrInvalidQwen3Dimensions_failsBeforeWeights() async throws {
@@ -93,15 +112,31 @@ final class DeviceModelStoreTests: XCTestCase {
             (#""head_dim":128,"#, ""),
             (#""rms_norm_eps":1e-6,"#, ""),
             (#""head_dim":128"#, #""head_dim":0"#),
-            (#""head_dim":128"#, #""head_dim":512"#),
+            (#""head_dim":128"#, #""head_dim":-128"#),
+            (#""head_dim":128"#, #""head_dim":134217728"#),
             (#""rms_norm_eps":1e-6"#, #""rms_norm_eps":0"#),
             (#""rms_norm_eps":1e-6"#, #""rms_norm_eps":-1e-6"#),
-            (#""hidden_size":2048"#, #""hidden_size":2049"#),
+            (#""hidden_size":2048"#, #""hidden_size":0"#),
+            (#""hidden_size":2048"#, #""hidden_size":-128"#),
+            (#""hidden_size":2048"#, #""hidden_size":4097"#),
+            (#""hidden_size":2048"#, #""hidden_size":2147483648"#),
+            (#""intermediate_size":6144"#, #""intermediate_size":0"#),
+            (#""intermediate_size":6144"#, #""intermediate_size":-128"#),
+            (#""intermediate_size":6144"#, #""intermediate_size":14337"#),
+            (#""intermediate_size":6144"#, #""intermediate_size":2147483648"#),
+            (#""num_hidden_layers":28"#, #""num_hidden_layers":0"#),
+            (#""num_hidden_layers":28"#, #""num_hidden_layers":-1"#),
+            (#""num_hidden_layers":28"#, #""num_hidden_layers":\#(Int.max)"#),
             (#""num_attention_heads":16"#, #""num_attention_heads":15"#),
-            (#""num_attention_heads":16"#, #""num_attention_heads":64"#),
+            (#""num_attention_heads":16"#, #""num_attention_heads":0"#),
+            (#""num_attention_heads":16"#, #""num_attention_heads":16777216"#),
             (#""num_key_value_heads":8"#, #""num_key_value_heads":17"#),
             (#""num_key_value_heads":8"#, #""num_key_value_heads":0"#),
-            (#""max_position_embeddings":65536"#, #""max_position_embeddings":262145"#),
+            (#""vocab_size":151936"#, #""vocab_size":0"#),
+            (#""vocab_size":151936"#, #""vocab_size":-1"#),
+            (#""vocab_size":151936"#, #""vocab_size":2147483648"#),
+            (#""max_position_embeddings":65536"#, #""max_position_embeddings":0"#),
+            (#""max_position_embeddings":65536"#, #""max_position_embeddings":-1"#),
         ] {
             let dimensions = Fixture.qwen3Dimensions.replacingOccurrences(of: field, with: replacement)
             let hub = SyntheticHub(fixture: Fixture(dimensions: dimensions))
@@ -136,6 +171,42 @@ final class DeviceModelStoreTests: XCTestCase {
         XCTAssertThrowsError(try plan.validateConfiguration(mixed.configuration))
     }
 
+    func test_validateConfiguration_supportedPrecisions_preserveContextBudget() throws {
+        let fixture = Fixture()
+        let plan = try DeviceModelPlan(offer: offer, metadata: fixture.metadata(offer))
+        let expected = try plan.validateConfiguration(fixture.configuration)
+        for bits in [1, 2, 3, 4, 5, 6, 8] {
+            XCTAssertEqual(try plan.validateConfiguration(Fixture(bits: bits).configuration), expected)
+        }
+        for (mode, bits, size) in [("mxfp4", 4, 32), ("mxfp8", 8, 32), ("nvfp4", 4, 16)] {
+            let config = """
+            {"model_type":"qwen3",\(Fixture.qwen3Dimensions),
+             "quantization":{"mode":"\(mode)","bits":\(bits),"group_size":\(size),
+                             "lm_head":{"bits":8,"group_size":64},"model.embed_tokens":false}}
+            """
+            XCTAssertEqual(try plan.validateConfiguration(Data(config.utf8)), expected)
+        }
+    }
+
+    func test_validateConfiguration_invalidQuantizationOrConflictingMirror_rejectsConfiguration() throws {
+        let fixture = Fixture()
+        let plan = try DeviceModelPlan(offer: offer, metadata: fixture.metadata(offer))
+        let defaults = #"{"bits":4,"group_size":32}"#
+        for fields in [
+            #""quantization":{"mode":"affine","bits":4,"group_size":16}"#,
+            #""quantization":{"mode":"nvfp4","bits":4,"group_size":32}"#,
+            #""quantization":{"mode":"mxfp4","bits":8,"group_size":32}"#,
+            #""quantization":{"mode":"mxfp8","bits":8,"group_size":64}"#,
+            #""quantization":{"mode":"unknown","bits":4,"group_size":32}"#,
+            #""quantization":{"bits":4,"group_size":32,"lm_head":{"bits":7,"group_size":64}}"#,
+            #""quantization":\#(defaults),"quantization_config":{"bits":8,"group_size":32}"#,
+            #""quantization":\#(defaults),"quantization_config":{"mode":"mxfp4","bits":4,"group_size":32}"#
+        ] {
+            let config = #"{"model_type":"qwen3",\#(Fixture.qwen3Dimensions),\#(fields)}"#
+            XCTAssertThrowsError(try plan.validateConfiguration(Data(config.utf8)), fields)
+        }
+    }
+
     func test_install_indexedWeights_requiresQuantizedTensorsAcrossShards() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         for quantized in [false, true] {
@@ -156,7 +227,7 @@ final class DeviceModelStoreTests: XCTestCase {
 
     func test_inventory_unsupportedConfigurations_keepOfflineFilesForRemovalOnly() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        for fixture in [Fixture(modelType: "former_architecture"), Fixture(bits: 8)] {
+        for fixture in [Fixture(modelType: "former_architecture"), Fixture(bits: 7)] {
             let disk = try writeInstallation(fixture)
             let store = DeviceModelStore(root: root, transport: SyntheticHub())
             let inventory = try await store.inventory()
@@ -307,9 +378,19 @@ extension DeviceModelStoreTests {
         XCTAssertLessThan(discarded.totalBytes, inventory.totalBytes)
     }
 
-    func makeRecoveryStore(generation: Data? = nil) -> DeviceModelStore {
-        let transport = SyntheticHub(fixture: Fixture(generation: generation))
+    func makeRecoveryStore(generation: Data? = nil, byteScales: Bool = false) -> DeviceModelStore {
+        let transport = SyntheticHub(fixture: Fixture(generation: generation, byteScales: byteScales))
         return DeviceModelStore(root: root, transport: transport, availableBytes: { _ in .max })
+    }
+
+    func makeCompatibilityStore(_ customize: (inout [String: Data]) -> Void) -> DeviceModelStore {
+        var fixture = Fixture()
+        customize(&fixture.files)
+        return DeviceModelStore(root: root, transport: SyntheticHub(fixture: fixture), availableBytes: { _ in .max })
+    }
+
+    func listingMetadata() throws -> Data {
+        try Fixture().metadata(offer)
     }
 
     func makePausedStore(
@@ -360,6 +441,16 @@ extension DeviceModelStoreTests {
         XCTAssertEqual(installation.plan, plan)
     }
 
+    func test_prepare_conversionWithoutSuffix_checksActualQuantization() async throws {
+        let conversion = DeviceModelOffer(
+            name: "Synthetic", repoID: "mlx-community/Qwen3.5-2B", revision: offer.revision
+        )
+        let store = DeviceModelStore(root: root, transport: SyntheticHub(fixture: Fixture(bits: 8, nested: true)))
+        let plan = try await store.prepare(conversion)
+        XCTAssertEqual(plan.originalRepository, "Qwen/Qwen3.5-2B")
+        XCTAssertThrowsError(try plan.validateConfiguration(Fixture(bits: 7, nested: true).configuration))
+    }
+
     func test_prepare_nestedTextConfiguration_acceptsQwen35AtFourBits() async throws {
         let conversion = DeviceModelOffer(
             name: "Synthetic", repoID: "mlx-community/Qwen3.5-2B-4bit", revision: offer.revision
@@ -370,125 +461,26 @@ extension DeviceModelStoreTests {
         XCTAssertEqual(plan.context?.positions, 262_144)
         XCTAssertEqual(plan.context?.cacheBytesPerToken, 4 * 24 * 2 * 256)
         XCTAssertEqual(plan.originalRepository, "Qwen/Qwen3.5-2B")
-        for source in ["personal/Qwen3.5-2B", "Qwen/Qwen3.5-2B-Base", "Qwen/Unrelated"] {
-            let listing = try Fixture(nested: true).metadata(conversion, source: source)
-            XCTAssertThrowsError(try DeviceModelPlan(offer: conversion, metadata: listing))
+    }
+
+    func test_prepare_conversionWithDifferentName_keepsOriginForAttributionOnly() throws {
+        let conversion = DeviceModelOffer(
+            name: "Synthetic", repoID: "mlx-community/Renamed", revision: offer.revision
+        )
+        let fixture = Fixture()
+        let origin = "independent/Original"
+        let metadata = try fixture.metadata(conversion, baseModel: origin)
+        let plan = try DeviceModelPlan(offer: conversion, metadata: metadata)
+        XCTAssertEqual(plan.originalRepository, origin)
+        XCTAssertEqual(plan.offer, conversion)
+
+        let unknownOrigins: [Any?] = [nil, [String](), [origin, "other/Model"], "../Original", 42]
+        for value in unknownOrigins {
+            let listing = try fixture.metadata(conversion, baseModel: value)
+            let unattributed = try DeviceModelPlan(offer: conversion, metadata: listing)
+            XCTAssertEqual(unattributed.originalRepository, conversion.repoID)
         }
     }
 }
 
-private struct Fixture: Sendable {
-    static let qwen3Dimensions = """
-    "hidden_size":2048,"intermediate_size":6144,"num_hidden_layers":28,"num_attention_heads":16,
-    "num_key_value_heads":8,"head_dim":128,"rms_norm_eps":1e-6,"vocab_size":151936,"max_position_embeddings":65536
-    """
-
-    let configuration: Data
-    let files: [String: Data]
-
-    init(
-        bits: Int = 4, nested: Bool = false, dimensions: String = Fixture.qwen3Dimensions,
-        modelType: String = "qwen3", quantizedShards: Bool? = nil, generation: Data? = nil
-    ) {
-        let textDimensions = """
-        "hidden_size":2048,"intermediate_size":6144,"num_hidden_layers":24,"num_attention_heads":8,
-        "num_key_value_heads":2,"vocab_size":248320,"max_position_embeddings":262144
-        """
-        let profile = nested
-            ? "\"model_type\":\"qwen3_5\",\"text_config\":{\(textDimensions)}"
-            : "\"model_type\":\"\(modelType)\",\(dimensions)"
-        configuration = Data("{\(profile),\"quantization\":{\"group_size\":128,\"bits\":\(bits)}}".utf8)
-        func weights(_ key: String, _ type: String) -> Data {
-            let header = Data(#"{"\#(key)":{"dtype":"\#(type)","shape":[1],"data_offsets":[0,4]}}"#.utf8)
-            var size = UInt64(header.count).littleEndian
-            return withUnsafeBytes(of: &size) { Data($0) } + header + Data(repeating: 1, count: 4)
-        }
-        var assets = [
-            "config.json": configuration,
-            "tokenizer.json": Data(#"{"model":{"type":"BPE"}}"#.utf8),
-            "tokenizer_config.json": Data(#"{"chat_template":"{{ messages }}"}"#.utf8),
-        ]
-        assets["generation_config.json"] = generation
-        if let quantizedShards {
-            let first = "model-00001-of-00002.safetensors"
-            let second = "model-00002-of-00002.safetensors"
-            assets[first] = weights("a", "F32")
-            assets[second] = weights("b", quantizedShards ? "U32" : "F32")
-            assets[DeviceModelPlan.indexName] = Data(#"{"weight_map":{"a":"\#(first)","b":"\#(second)"}}"#.utf8)
-        } else {
-            assets["model.safetensors"] = weights("model.weight", "U32")
-        }
-        files = assets
-    }
-
-    func metadata(_ offer: DeviceModelOffer, source: String = "Qwen/Qwen3.5-2B") throws -> Data {
-        let siblings = files.map { name, data -> [String: Any] in
-            let object = Data("blob \(data.count)\u{0}".utf8) + data
-            let blob = Insecure.SHA1.hash(data: object).map { String(format: "%02x", $0) }.joined()
-            var item: [String: Any] = ["rfilename": name, "size": data.count, "blobId": blob]
-            if name.hasSuffix(".safetensors") {
-                item["lfs"] = ["sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()]
-            }
-            return item
-        }
-        return try JSONSerialization.data(withJSONObject: [
-            "id": offer.repoID, "sha": offer.revision, "siblings": siblings,
-            "cardData": ["license": "apache-2.0", "base_model": [source]],
-        ])
-    }
-}
-
-private actor SyntheticHub: DeviceModelTransport {
-    enum Fault: Sendable {
-        case configuration
-        case weight
-        case interruption
-        case rejectRange
-        case pause(XCTestExpectation, AsyncStream<Void>)
-    }
-
-    private let fixture: Fixture
-    private let fault: Fault?
-    private(set) var requests: [DeviceModelRequest] = []
-
-    init(fixture: Fixture = Fixture(), fault: Fault? = nil) {
-        self.fixture = fixture
-        self.fault = fault
-    }
-
-    func fetch(
-        _ request: DeviceModelRequest,
-        to output: FileHandle?,
-        progress: @escaping @Sendable (Int64) -> Void
-    ) async throws -> Data {
-        requests.append(request)
-        let name = request.url.lastPathComponent
-        if request.size == nil {
-            let repoID = request.url.pathComponents.dropFirst(3).prefix(2).joined(separator: "/")
-            return try fixture.metadata(DeviceModelOffer(name: "Synthetic", repoID: repoID, revision: name))
-        }
-        guard var data = fixture.files[name] else { throw DeviceModelStoreError.transfer }
-        switch (fault, name) {
-        case (.configuration, "config.json"), (.weight, "model.safetensors"):
-            data[data.count - 1] ^= 1
-        case (.interruption, "model.safetensors"):
-            try output?.write(contentsOf: data.prefix(16))
-            throw DeviceModelStoreError.transfer
-        case (.rejectRange, "model.safetensors") where request.offset > 0:
-            throw DeviceModelStoreError.invalidRange
-        case (.pause(let started, let gate), "model.safetensors")
-            where requests.count(where: { $0.url.lastPathComponent == name }) == 1:
-            try output?.write(contentsOf: data.prefix(16))
-            progress(16)
-            started.fulfill()
-            for await _ in gate { break }
-            try Task.checkCancellation()
-            data.removeFirst(16)
-        default: break
-        }
-        guard let output else { return data }
-        try output.write(contentsOf: data.dropFirst(Int(request.offset)))
-        progress(request.limit)
-        return Data()
-    }
-}
+private typealias Fixture = SyntheticHub.Fixture

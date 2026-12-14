@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/License-AGPL%20v3.0-blue?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-iOS%2026.6+%20|%20iPadOS%2026.6+%20|%20macOS%2026.6+-blue?style=flat-square" alt="iOS 26.6+, iPadOS 26.6+, macOS 26.6+" />
   <img src="https://img.shields.io/badge/Swift-6+-orange?style=flat-square&logo=swift" alt="Swift" />
-  <img src="https://img.shields.io/badge/Version-1.8.0-brightgreen?style=flat-square" alt="Version 1.8.0" />
+  <img src="https://img.shields.io/badge/Version-1.8.5-brightgreen?style=flat-square" alt="Version 1.8.5" />
 </p>
 
 OpenClient lets you chat offline on a compatible device or connect directly to your AI server. No OpenClient account or subscription is required.
@@ -197,12 +197,13 @@ This project is licensed under the [GNU Affero General Public License v3.0](LICE
 
 ## Contributing
 
-**OpenClient is not accepting external contributions at this time.** Please do not open pull requests.
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report bugs or suggest features.
+**OpenClient is not accepting external contributions at this time.** GitHub issues and pull requests are reserved for maintainers.
 
 ## Feedback
 
-To suggest features or report bugs from within the app, go to **Settings** and use the built-in feedback option powered by [Votice](https://github.com/ArtCC/votice-sdk), another open source project by the same author.
+To report a bug or suggest a feature, open **Settings → Suggest Features** in the app when available.
+This opens the feedback board powered by [Votice](https://github.com/ArtCC/votice-sdk), another open source project by the same author.
+See the [feedback guidelines](CONTRIBUTING.md#feedback) for what to include.
 
 ## Author
 

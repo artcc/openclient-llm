@@ -13,6 +13,8 @@ import SwiftUI
 struct MenuBarChatView: View {
     // MARK: - Properties
 
+    static let contentSize = CGSize(width: 450, height: 650)
+
     var onOpenInApp: (Conversation?) -> Void
     var onAuthorizationStateChanged: (Bool) -> Void = { _ in }
 
@@ -34,7 +36,7 @@ struct MenuBarChatView: View {
                 .id(chatId)
                 .allowsHitTesting(!isOpeningInApp)
         }
-        .frame(width: 380, height: 540)
+        .frame(width: Self.contentSize.width, height: Self.contentSize.height)
         .mcpToolAuthorizationPresentation(viewModel: viewModel, compact: true)
         .onChange(of: viewModel.mcpAuthorizationCoordinator.pendingBatch != nil, initial: true) { _, isPending in
             onAuthorizationStateChanged(isPending)
@@ -119,5 +121,4 @@ private extension MenuBarChatView {
 
 #Preview {
     MenuBarChatView(onOpenInApp: { _ in })
-        .frame(width: 380, height: 540)
 }

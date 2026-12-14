@@ -44,7 +44,10 @@ nonisolated struct ChatDraftStore: Sendable {
         try snapshot()[conversationId]
     }
 
-    func save(text: String, for conversationId: UUID, parentRevision: Date = .distantPast) throws {
+    func save(
+        text: String, for conversationId: UUID, parentRevision: Date = .distantPast,
+        matchingRevision: Date? = nil, replacingSubmittedRevision: Date? = nil
+    ) throws {
         let didWrite = try updateState { state in
             if let deletedAt = state.deletedParents[conversationId], parentRevision <= deletedAt { return }
             if let purgeThrough = state.purgeThrough, parentRevision <= purgeThrough { return }
@@ -52,8 +55,12 @@ nonisolated struct ChatDraftStore: Sendable {
                 guard try isRestoredParent(conversationId, revision: parentRevision, resetAt: resetAt) else { return }
             }
             let previous = state.records[conversationId]
+            if let matchingRevision, previous?.updatedAt != matchingRevision { return }
             // An explicit clear must supersede drafts not yet downloaded to this device.
-            guard text.isEmpty || previous?.text != text else { return }
+            // Retyping the submitted text starts a distinct draft even when the bytes are identical.
+            guard text.isEmpty || previous?.text != text || previous?.updatedAt == replacingSubmittedRevision else {
+                return
+            }
             // Keep local edits newer even if the previous revision came from a clock ahead of ours.
             let base = max(parentRevision, previous?.updatedAt ?? .distantPast)
             let date = max(Date(), base.addingTimeInterval(0.001))

@@ -36,7 +36,7 @@ extension ChatView {
                         selectedModel?.displayName
                         ?? String(localized: "No Model")
                     )
-                    .font(.poppins(.semiBold, size: 17, relativeTo: .headline))
+                    .font(.poppins(.regular, size: 14, relativeTo: .headline))
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .frame(maxWidth: 200)

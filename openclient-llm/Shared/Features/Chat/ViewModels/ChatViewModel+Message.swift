@@ -91,12 +91,15 @@ extension ChatViewModel {
             )
         }
         let userMessage = ChatMessage(role: .user, content: text, attachments: loadedState.pendingAttachments)
+        loadedState.errorMessage = nil
+        if let draftParent, model.isOnDevice {
+            captureSubmittedDraft(for: draftParent.id, messageID: userMessage.id, in: &loadedState)
+        }
         loadedState.messages.append(userMessage)
         loadedState.inputText = ""
         loadedState.inputRevision += 1
         loadedState.pendingAttachments = []
         loadedState.isStreaming = true
-        loadedState.errorMessage = nil
         let assistantMessage = ChatMessage(
             role: .assistant, content: "", generatedOnDevice: model.isOnDevice ? true : nil
         )
@@ -109,7 +112,7 @@ extension ChatViewModel {
                 : String(text.prefix(50))
         }
         state = .loaded(loadedState)
-        if let draftParent {
+        if let draftParent, !model.isOnDevice {
             pendingDrafts[draftParent.id] = PendingDraft(text: "", parentRevision: draftParent.updatedAt)
             flushDraft()
         }

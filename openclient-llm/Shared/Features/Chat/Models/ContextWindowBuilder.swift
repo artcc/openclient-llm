@@ -198,7 +198,11 @@ private extension ContextWindowBuilder {
         var reversedSelection: [[ChatMessage]] = []
         for group in groups.reversed() {
             let cost = group.reduce(0) { $0 + estimate($1) }
-            guard cost <= remaining else { break }
+            guard cost <= remaining else {
+                // In an MLX follow-up round older turns may have just fallen out of the window.
+                if checksTokenizedPrompt && reversedSelection.isEmpty { reversedSelection.append(group) }
+                break
+            }
             reversedSelection.append(group)
             remaining -= cost
         }

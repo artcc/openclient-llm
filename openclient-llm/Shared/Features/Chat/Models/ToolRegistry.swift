@@ -110,7 +110,8 @@ struct ToolRegistry: Sendable {
         let names = Set((advertised ?? definitions).map(\.function.name))
         return AuthorizationPlan(entries: toolCalls.map { call in
             let name = call.function.name
-            let requiresAdvertisement = tools[name] is any MCPAuthorizableToolProtocol || name == MCPToolSearchTool.name
+            let requiresAdvertisement = (advertised != nil && tools[name] != nil)
+                || tools[name] is any MCPAuthorizableToolProtocol || name == MCPToolSearchTool.name
             if requiresAdvertisement && !names.contains(name) {
                 return .denied(call, "Tool unavailable in this request. Use only supplied tools.")
             }

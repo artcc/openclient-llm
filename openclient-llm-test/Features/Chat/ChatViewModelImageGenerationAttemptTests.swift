@@ -232,7 +232,8 @@ extension ChatViewModelImageGenerationAttemptTests {
             state: .loaded(.init(
                 conversation: isPrivate ? nil : conversation, messages: conversation.messages,
                 selectedModel: selected, availableModels: [selected, specialist ?? generator],
-                modelCatalogScope: settings.getMCPAuthorizationScope(), isWebSearchEnabled: search != nil
+                modelCatalogScope: settings.getMCPAuthorizationScope(), isWebSearchEnabled: search != nil,
+                isWebSearchToolConfigured: !settings.getWebSearchToolName().isEmpty
             )),
             fetchModelsUseCase: MockFetchModelsUseCase(),
             attachmentRepository: MockAttachmentRepository(),

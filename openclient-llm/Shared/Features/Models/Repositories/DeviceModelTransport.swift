@@ -18,13 +18,12 @@ nonisolated struct DeviceModelRequest: Sendable {
     var limit: Int64 { (size ?? 1_000_000) - offset }
 
     init(offer: DeviceModelOffer, file: DeviceModelPlan.File? = nil, offset: Int64 = 0) throws {
-        guard offer.isTrusted, let hub = URL(string: "https://huggingface.co") else {
+        guard offer.hasValidFormat, let hub = URL(string: "https://huggingface.co") else {
             throw DeviceModelStoreError.invalidMetadata
         }
         if let file {
             try file.validate()
-            guard offset >= 0, offset < file.size, file.name.wholeMatch(of: /[a-zA-Z0-9_.-]+/) != nil,
-                  !file.name.contains(".."), file.name != "." else { throw DeviceModelStoreError.invalidMetadata }
+            guard offset >= 0, offset < file.size else { throw DeviceModelStoreError.invalidMetadata }
             url = hub.appending(path: offer.repoID).appending(component: "resolve")
                 .appending(component: offer.commit).appending(component: file.name)
         } else {

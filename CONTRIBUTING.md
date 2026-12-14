@@ -1,8 +1,8 @@
 # Contributing to OpenClient
 
 > [!IMPORTANT]
-> **OpenClient is not accepting external contributions at this time.** Please do not open pull requests.
-> You can still [report bugs or suggest features](#feedback) through GitHub Issues.
+> **OpenClient is not accepting external contributions at this time.** GitHub issues and pull requests are reserved for maintainers.
+> You can [send feedback](#feedback) from the app.
 
 ## Getting Started
 
@@ -45,30 +45,29 @@ SwiftLint fixes, test coverage, and opt-in LiteLLM integration checks.
 
 ## Feedback
 
-Write all GitHub issue titles and descriptions in English.
+To report a bug or suggest a feature, open **Settings → Suggest Features** in the app when available.
+Other users may see your posts on the Votice feedback board. Remove credentials and personal data before posting.
 
 ### Reporting Bugs
 
-- Use the **Bug report** form in GitHub Issues; it automatically applies the `bug` label
-- Include: app version and build, platform/OS version, steps to reproduce, expected vs actual behavior
-- Include device, backend/version, model, screenshots, or logs when relevant, with credentials and personal data removed
+- Include the app version and build, platform and OS version, steps to reproduce, and expected vs. actual behavior
+- Include the device, backend version, model, screenshots, or logs when relevant
 
 ### Suggesting Features
 
-- Use the **Feature request** form in GitHub Issues; it automatically applies the `enhancement` label
 - Describe the use case and why it would be useful
-
-### Issues
-
-- Blank issues remain available for questions or topics that do not fit either form; write these in English too
-- Add the most appropriate label whenever possible when creating an issue
-- If a branch has already been created for the work, link it to the issue in GitHub's Development section
 
 ## Maintainer Workflow
 
 The project follows Git Flow. Create feature and bug-fix branches from `develop`, use the corresponding `feature/` or
 `bugfix/` prefix, and open Pull Requests targeting `develop`. Release and hotfix branches are managed according to the
 standard Git Flow lifecycle.
+
+### Issues
+
+- Write GitHub issue titles and descriptions in English
+- Add the most appropriate label whenever possible when creating an issue
+- If a branch has already been created for the work, link it to the issue in GitHub's Development section
 
 ### Code Style
 
@@ -111,5 +110,6 @@ Be respectful and constructive. Please read and follow our [Code of Conduct](COD
 
 ## License and Contributor Agreement
 
-Accepted contributions are published under the project's license. By submitting a contribution, you agree to the
-[Contributor License Agreement](CONTRIBUTOR_LICENSE_AGREEMENT.md).
+OpenClient is not currently accepting external contributions. The [Contributor License Agreement](CONTRIBUTOR_LICENSE_AGREEMENT.md)
+describes the rights contributors retain and those they grant to the repository owner. Accepted contributions are
+published under the [project's license](LICENSE).

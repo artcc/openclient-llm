@@ -356,8 +356,8 @@ extension ChatViewModel {
 // MARK: - Private
 
 private extension ChatViewModel {
-
     func loadInitialData(restoringCurrentConversation: Bool = false) {
+        if restoringCurrentConversation && resumeDeviceDraft() { return }
         stopSpeaking()
         flushDraft()
         if restoringCurrentConversation, case .loaded(let loadedState) = state {

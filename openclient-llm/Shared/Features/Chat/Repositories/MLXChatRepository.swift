@@ -39,7 +39,7 @@ nonisolated struct MLXChatRepository: ChatRepositoryProtocol {
     ) async throws -> (String, TokenUsage?) {
         let request = MLXChatRequest(messages: messages, parameters: parameters, mode: .summary)
         let response = try await runtime.generate(request, directory: directory, contextWindow: contextWindow)
-        guard let content = response.choices.first?.message.content,
+        guard let choice = response.choices.first, choice.finishReason == "stop", let content = choice.message.content,
               !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw MLXChatError.invalidResponse
         }

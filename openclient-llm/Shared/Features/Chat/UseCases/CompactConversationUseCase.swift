@@ -96,11 +96,11 @@ struct CompactConversationUseCase: CompactConversationUseCaseProtocol {
             )
             return CompactedConversation(summary: summary, cursorMessageId: cursorMessageId)
         }
-        let response = try await repository.sendMessage(
+        let response = try await repository.summarize(
             messages: requestPrefix + source.messages,
             model: configuration.model,
             parameters: ModelParameters(maxTokens: maximumSummaryTokens)
-        ).0
+        )
         let summary = try validatedSummary(response, maximumTokens: maximumSummaryTokens, builder: builder)
         return CompactedConversation(summary: summary, cursorMessageId: cursorMessageId)
     }
@@ -194,11 +194,11 @@ private extension CompactConversationUseCase {
             guard availableTokens > 0 else { throw CompactConversationError.sourceCannotFit }
             let split = utf8Split(remaining, maximumBytes: availableTokens * 3)
             guard !split.prefix.isEmpty else { throw CompactConversationError.sourceCannotFit }
-            let response = try await repository.sendMessage(
+            let response = try await repository.summarize(
                 messages: prefix + [ChatMessage(role: .user, content: split.prefix)],
                 model: configuration.model,
                 parameters: ModelParameters(maxTokens: maximumSummaryTokens)
-            ).0
+            )
             summary = try validatedSummary(response, maximumTokens: maximumSummaryTokens, builder: builder)
             remaining = split.remainder
         }

@@ -247,7 +247,7 @@ private extension ChatViewModel {
             systemPrompt: requestSystemPrompt(
                 context.systemPrompt,
                 modelCapabilities: context.modelCapabilities,
-                webSearchEnabled: context.webSearchEnabled,
+                webSearchEnabled: tools.contains { $0.function.name == BuiltInTool.webSearch.rawValue },
                 deviceTools: context.selectedModel.isOnDevice ? tools : nil
             ),
             tools: tools
@@ -267,7 +267,7 @@ private extension ChatViewModel {
         }
         let state = resolvedLoadedState(providedState)
         if let loadedState = state, allowsServerTools(in: loadedState) {
-            if webSearchEnabled && (!loadedState.isDeviceChat || loadedState.isWebSearchToolConfigured) {
+            if webSearchEnabled && loadedState.isWebSearchToolConfigured {
                 tools.append(makeSearchTool(for: loadedState))
             }
             appendImageTools(from: loadedState, messages: messages, to: &tools)

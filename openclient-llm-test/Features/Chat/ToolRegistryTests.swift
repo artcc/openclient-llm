@@ -278,6 +278,22 @@ final class ToolRegistryTests: XCTestCase {
 
     // MARK: - Tests — built-in settings
 
+    func test_makeAuthorizationPlan_builtInEnabledAfterRequest_deniesUnadvertisedCall() async throws {
+        let settings = MockSettingsManager()
+        settings.setIsBuiltInToolEnabled(false, for: .saveMemory)
+        let tool = MockChatTool(name: "save_memory")
+        let registry = ToolRegistry(tools: [ConfiguredBuiltInTool(tool: tool, settingsManager: settings)])
+        let advertised = registry.definitions
+        let call = ToolCall(id: "call", type: "function", function: .init(name: "save_memory", arguments: "{}"))
+
+        settings.setIsBuiltInToolEnabled(true, for: .saveMemory)
+        let plan = registry.makeAuthorizationPlan(for: [call], advertised: advertised)
+        let outcomes = try await registry.resolveAuthorization(plan)
+
+        guard case .denied = outcomes.first else { return XCTFail("Tool was absent from the model request") }
+        XCTAssertEqual(registry.definitions.map(\.function.name), ["save_memory"])
+    }
+
     func test_execute_builtInDisabledAfterAuthorization_doesNotExecute() async throws {
         // Given
         let settings = MockSettingsManager()
