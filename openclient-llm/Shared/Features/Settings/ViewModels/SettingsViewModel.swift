@@ -50,6 +50,7 @@ final class SettingsViewModel {
         case mcpToolsToggled(toolIds: [String], enabled: Bool)
         case mcpToolPermissionChanged(toolId: String, permission: MCPToolPermission)
         case mcpToolsPermissionChanged(toolIds: [String], permission: MCPToolPermission)
+        case appThemeSelected(AppTheme)
         case appIconSelected(AppIcon)
     }
 
@@ -95,6 +96,7 @@ final class SettingsViewModel {
         var mcpDiscoveryRevision: Int = 0
         var isLoadingMCPTools: Bool = false
         var mcpToolsError: String?
+        var appTheme: AppTheme = .system
         var selectedAppIcon: AppIcon = .defaultIcon
         var canChangeAppIcon: Bool = false
         var isChangingAppIcon: Bool = false
@@ -206,16 +208,18 @@ final class SettingsViewModel {
 // MARK: - Internal
 
 extension SettingsViewModel {
+    private var initialServerURL: String {
+        let savedServerURL = settingsManager.getServerBaseURL()
+#if DEBUG
+        if savedServerURL.isEmpty { return Constants.URLs.serverUrl }
+#endif
+        return savedServerURL
+    }
+
     func loadSettings() {
         cancelServerChecks()
-#if DEBUG
-        let savedServerURL = settingsManager.getServerBaseURL()
-        let getServerBaseURL = savedServerURL.isEmpty ? Constants.URLs.serverUrl : savedServerURL
-#else
-        let getServerBaseURL = settingsManager.getServerBaseURL()
-#endif
         let loadedState = LoadedState(
-            serverURL: getServerBaseURL,
+            serverURL: initialServerURL,
             apiKey: settingsManager.getAPIKey(),
             customHeaders: settingsManager.getCustomHeaders(),
             chatIDHeaderName: settingsManager.getChatIDHeaderName(),
@@ -229,6 +233,7 @@ extension SettingsViewModel {
             isTipJarEnabled: isTipJarAvailable && (remoteConfigManager.currentConfig?.isTipJarEnabled ?? true),
             isFeedbackOptionVisible: remoteConfigManager.currentConfig?.isFeedbackOptionVisible ?? true,
             enabledMCPToolIds: Set(settingsManager.getEnabledMCPToolIds()),
+            appTheme: settingsManager.appTheme,
             selectedAppIcon: appIconManager.selectedIcon,
             canChangeAppIcon: appIconManager.supportsAlternateIcons,
             visibleAppIconCategories: AppIcon.Category.visibleCategories(

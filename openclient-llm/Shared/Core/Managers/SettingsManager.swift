@@ -13,6 +13,8 @@ import Foundation
 final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     // MARK: - Properties
 
+    static let appThemeKey = "appTheme"
+
     private enum Keys {
         static let isOnboardingCompleted = "isOnboardingCompleted"
         static let isCloudSyncEnabled = "isCloudSyncEnabled"
@@ -110,6 +112,11 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         }
         guard isLowercaseSHA256 else { return }
         defaults.set(value, forKey: Keys.acceptedCloudAccountFingerprint)
+    }
+
+    var appTheme: AppTheme {
+        get { defaults.string(forKey: Self.appThemeKey).flatMap(AppTheme.init(rawValue:)) ?? .system }
+        set { defaults.set(newValue.rawValue, forKey: Self.appThemeKey) }
     }
 
     func getShowTokenUsage() -> Bool {
@@ -262,6 +269,7 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         defaults.removeObject(forKey: Keys.isCloudSyncEnabled)
         defaults.removeObject(forKey: Keys.lastSuccessfulCloudSyncDate)
         defaults.removeObject(forKey: Keys.acceptedCloudAccountFingerprint)
+        defaults.removeObject(forKey: Self.appThemeKey)
         defaults.removeObject(forKey: Keys.showTokenUsage)
         defaults.removeObject(forKey: Keys.isWebSearchEnabled)
         defaults.removeObject(forKey: Keys.selectedTTSModelId)

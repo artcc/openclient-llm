@@ -35,7 +35,7 @@ jobs:
         id: changelog
         run: |
           python3 - << 'PYEOF'
-          import re, sys
+          import os, re, sys
 
           content = open('CHANGELOG.md').read()
 
@@ -51,14 +51,19 @@ jobs:
           )
           notes = m_notes.group(1).strip() if m_notes else ''
 
-          with open('RELEASE_VERSION', 'w') as f:
-              f.write(version)
+          marketing_version, _, build = version.partition('-build-')
+          title = f'OpenClient {marketing_version}'
+          if build:
+              title += f' (Build {build})'
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              print(f'version={version}', file=f)
+              print(f'title={title}', file=f)
           with open('RELEASE_NOTES.md', 'w') as f:
+              f.write('![OpenClient — Your AI, Your Way.](https://www.arturocarreterocalvo.com/openclient-llm/docs/assets/og-image.png)\n\n')
               f.write(notes)
 
           print(f'Version: {version}')
           PYEOF
-          echo "version=$(cat RELEASE_VERSION)" >> "$GITHUB_OUTPUT"
 
       - name: Create Secrets.xcconfig
         env:
@@ -252,6 +257,7 @@ jobs:
       - name: Upload DMG to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TITLE: ${{ steps.changelog.outputs.title }}
         run: |
           TAG="v${{ steps.changelog.outputs.version }}-macos"
           gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
@@ -261,7 +267,7 @@ jobs:
           git tag "$TAG"
           git push origin "$TAG"
           gh release create "$TAG" \
-            --title "$TAG" \
+            --title "$RELEASE_TITLE — macOS DMG" \
             --notes-file RELEASE_NOTES.md \
             "$DMG_PATH"
 

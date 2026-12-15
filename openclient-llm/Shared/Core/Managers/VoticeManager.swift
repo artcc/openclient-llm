@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import SwiftUI
 import VoticeSDK
 
 @MainActor
@@ -16,6 +17,31 @@ protocol VoticeManagerProtocol: Sendable {
 }
 
 final class VoticeManager: VoticeManagerProtocol {
+    static let feedbackTheme = VoticeTheme(
+        colors: Votice.createAdvancedTheme(
+            primaryColor: .appAccent,
+            secondaryColor: .secondary,
+            accentColor: .appAccent,
+            destructiveColor: .red,
+            successColor: .green,
+            warningColor: .orange,
+            inProgressColor: .indigo
+        ).colors,
+        typography: VoticeTypography(
+            largeTitle: .largeTitle,
+            title: .title,
+            title2: .title2,
+            title3: .poppins(.semiBold, size: 20, relativeTo: .title3),
+            headline: .headline,
+            subheadline: .subheadline,
+            body: .body,
+            callout: .callout,
+            footnote: .footnote,
+            caption: .caption,
+            caption2: .caption2
+        )
+    )
+
     // MARK: - Public functions
 
     func isConfigured() -> Bool {
@@ -34,17 +60,6 @@ final class VoticeManager: VoticeManagerProtocol {
                 appId: appId
             )
 
-            let poppinsConfig = VoticeFontConfiguration(
-                fontFamily: "Poppins",
-                weights: [
-                    .light: "Poppins-Light",
-                    .regular: "Poppins-Regular",
-                    .medium: "Poppins-Medium",
-                    .semiBold: "Poppins-SemiBold",
-                    .bold: "Poppins-Bold"
-                ]
-            )
-            Votice.setFonts(poppinsConfig)
             Votice.setTexts(VoticeTexts())
             Votice.setDebugLogging(enabled: false)
             Votice.setCommentIsEnabled(enabled: true)

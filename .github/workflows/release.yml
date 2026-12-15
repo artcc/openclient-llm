@@ -25,7 +25,7 @@ jobs:
         id: changelog
         run: |
           python3 - << 'PYEOF'
-          import re, sys
+          import os, re, sys
 
           content = open('CHANGELOG.md').read()
 
@@ -43,14 +43,19 @@ jobs:
           )
           notes = m_notes.group(1).strip() if m_notes else ''
 
-          with open('RELEASE_VERSION', 'w') as f:
-              f.write(version)
+          marketing_version, _, build = version.partition('-build-')
+          title = f'OpenClient {marketing_version}'
+          if build:
+              title += f' (Build {build})'
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              print(f'version={version}', file=f)
+              print(f'title={title}', file=f)
           with open('RELEASE_NOTES.md', 'w') as f:
+              f.write('![OpenClient — Your AI, Your Way.](https://www.arturocarreterocalvo.com/openclient-llm/docs/assets/og-image.png)\n\n')
               f.write(notes)
 
           print(f'Version: {version}')
           PYEOF
-          echo "version=$(cat RELEASE_VERSION)" >> "$GITHUB_OUTPUT"
 
       - name: Delete existing release and tag
         env:
@@ -71,8 +76,9 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TITLE: ${{ steps.changelog.outputs.title }}
         run: |
           TAG="v${{ steps.changelog.outputs.version }}"
           gh release create "$TAG" \
-            --title "$TAG" \
+            --title "$RELEASE_TITLE" \
             --notes-file RELEASE_NOTES.md

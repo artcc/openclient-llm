@@ -1,5 +1,5 @@
 //
-//  SettingsView+AppIcon.swift
+//  SettingsView+Appearance.swift
 //  openclient-llm
 //
 //  Created by Arturo Carretero Calvo on 26/08/2026.
@@ -12,28 +12,39 @@ import TipKit
 #endif
 
 extension SettingsView {
-    @ViewBuilder
-    func appIconSection(_ loadedState: SettingsViewModel.LoadedState) -> some View {
-#if os(iOS)
-        AppIconSettingsSection(
+    func appearanceSection(_ loadedState: SettingsViewModel.LoadedState) -> some View {
+        AppearanceSettingsSection(
             loadedState: loadedState,
-            onSelect: { viewModel.send(.appIconSelected($0)) }
+            theme: Binding(
+                get: { loadedState.appTheme },
+                set: { viewModel.send(.appThemeSelected($0)) }
+            ),
+            onSelectIcon: { viewModel.send(.appIconSelected($0)) }
         )
-#else
-        EmptyView()
-#endif
     }
 }
 
-#if os(iOS)
-private struct AppIconSettingsSection: View {
+private struct AppearanceSettingsSection: View {
     let loadedState: SettingsViewModel.LoadedState
-    let onSelect: (AppIcon) -> Void
+    @Binding var theme: AppTheme
+    let onSelectIcon: (AppIcon) -> Void
 
+#if os(iOS)
+    private let iconSize: CGFloat = 40
     @State private var isShowingSelection = false
+#endif
+
+    private var themeSymbol: String {
+        switch theme {
+        case .system: "circle.lefthalf.filled"
+        case .light: "sun.max.fill"
+        case .dark: "moon.stars.fill"
+        }
+    }
 
     var body: some View {
         Section {
+#if os(iOS)
             Button {
                 AppTips.appIconSelection.invalidate(reason: .actionPerformed)
                 isShowingSelection = true
@@ -41,7 +52,7 @@ private struct AppIconSettingsSection: View {
                 HStack(spacing: 12) {
                     AppIconPreviewImage(icon: loadedState.selectedAppIcon)
                         .scaledToFit()
-                        .frame(width: 40, height: 40)
+                        .frame(width: iconSize, height: iconSize)
                         .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -67,14 +78,45 @@ private struct AppIconSettingsSection: View {
                     isChangingIcon: loadedState.isChangingAppIcon,
                     errorMessage: loadedState.appIconError,
                     categories: loadedState.visibleAppIconCategories,
-                    onSelect: onSelect
+                    onSelect: onSelectIcon
                 )
             }
+#endif
+            Picker(selection: $theme) {
+                Text("System").tag(AppTheme.system)
+                Text("Light").tag(AppTheme.light)
+                Text("Dark").tag(AppTheme.dark)
+            } label: {
+#if os(iOS)
+                HStack(spacing: 12) {
+                    Image(systemName: themeSymbol)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: iconSize, height: iconSize)
+                        .accessibilityHidden(true)
+                    Text("Theme")
+                }
+#else
+                Label("Theme", systemImage: themeSymbol)
+#endif
+            }
+            .pickerStyle(.menu)
         } header: {
             Text(String(localized: "Appearance"))
         } footer: {
-            Text(String(localized: "Choose how OpenClient appears on your Home Screen."))
+#if os(iOS)
+            Text(String(localized: "Customize the icon and appearance of OpenClient."))
+#else
+            Text(String(localized: "Choose light or dark mode, or match the system appearance."))
+#endif
         }
     }
 }
-#endif
+
+#Preview("Appearance") {
+    @Previewable @State var theme = AppTheme.system
+    Form {
+        AppearanceSettingsSection(loadedState: .init(), theme: $theme, onSelectIcon: { _ in })
+    }
+    .formStyle(.grouped)
+}
