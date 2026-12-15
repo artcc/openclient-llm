@@ -31,6 +31,7 @@ final class MockSettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     var isCloudSyncEnabled: Bool = false
     var lastSuccessfulCloudSyncDate: Date?
     var acceptedCloudAccountFingerprint: String?
+    var appTheme: AppTheme = .system
     var showTokenUsage: Bool = true
     var globalChatModelConfiguration: ChatModelConfiguration = .default
     var isWebSearchEnabled: Bool = false
@@ -344,7 +345,9 @@ final class MockSettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     func setDismissedRemoteBannerKey(_ value: String?) {
         dismissedRemoteBannerKey = value
     }
+}
 
+extension MockSettingsManager {
     func deleteAll() {
         modelCapabilityOverrides = [:]
         globalChatModelConfiguration = .default
@@ -360,6 +363,7 @@ final class MockSettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         selectedImageGenerationModelId = nil
         lastSuccessfulCloudSyncDate = nil
         acceptedCloudAccountFingerprint = nil
+        appTheme = .system
         ttsVoices = [:]
         enabledMCPToolIds = []
         mcpToolPermissions = [:]

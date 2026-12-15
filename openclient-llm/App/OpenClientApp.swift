@@ -14,6 +14,7 @@ struct OpenClientApp: App {
 
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
+    @AppStorage(SettingsManager.appThemeKey) private var appTheme: AppTheme = .system
     @State private var shortcutManager = ShortcutManager.shared
     @State private var isObscured = false
 
@@ -40,6 +41,7 @@ struct OpenClientApp: App {
                             .animation(.easeInOut(duration: 0.2), value: isObscured)
                     }
                 }
+                .preferredColorScheme(appTheme.colorScheme)
                 .onChange(of: scenePhase) { _, newPhase in
                     guard settingsManager.getIsPrivacyScreenEnabled() else { return }
                     switch newPhase {
@@ -51,6 +53,16 @@ struct OpenClientApp: App {
                         break
                     }
                 }
+        }
+    }
+}
+
+private extension AppTheme {
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
         }
     }
 }

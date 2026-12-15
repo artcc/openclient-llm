@@ -57,6 +57,10 @@ final class MenuBarManager: NSObject {
         openMainWindow = action
     }
 
+    func updateAppearance() {
+        popover?.appearance = NSApp.appearance
+    }
+
     // MARK: - Private
 
     private func updateAvailability(keepChat: Bool = false) {
@@ -83,6 +87,7 @@ final class MenuBarManager: NSObject {
         statusItem = item
         guard popover == nil else { return }
         let pop = NSPopover()
+        pop.appearance = NSApp.appearance
         pop.contentSize = MenuBarChatView.contentSize
         pop.behavior = .transient
         pop.contentViewController = NSHostingController(

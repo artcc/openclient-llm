@@ -23,7 +23,11 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   composition requires it.
 - Apply interactive glass only to interactive elements; preserve legibility over changing backgrounds and appearances.
 - Use semantic system colors and semantic asset colors. Do not hardcode RGB or hexadecimal colors in views.
-- Follow the system appearance. Do not force light or dark mode.
+- Follow the system appearance by default. Settings > Appearance > Theme offers System, Light, and Dark on iOS,
+  iPadOS, and macOS. On iOS and iPadOS, place Theme below App Icon with matching icon sizes and aligned titles.
+  The Theme icon reflects the selected preference, even when System follows a change in device appearance.
+  Apply the selection immediately throughout the app, including the macOS menu bar chat. Store it per installation
+  and restore System on Reset App Data.
 
 ## Typography And Symbols
 
@@ -60,8 +64,8 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 ## Launch Presentation
 
 - During launch loading, play the silent, transparent blue OpenClient logo once on iOS, iPadOS, and macOS, regardless
-  of the selected app icon. Use an ice-white or midnight-blue background following system appearance. Expand a soft
-  blue and cyan glow behind the logo as the antenna lights up. Fade in the Poppins SemiBold wordmark with a subtle
+  of the selected app icon. Use an ice-white or midnight-blue background following the app's effective appearance.
+  Expand a soft blue and cyan glow behind the logo as the antenna lights up. Fade in the Poppins SemiBold wordmark with a subtle
   rise that settles as the robot winks. With Reduce Motion, show the final still, steady glow, and wordmark immediately.
   Start playback only during launch.
 - Keep other apps' audio playing during launch. On iOS and iPadOS, configure `.ambient` before creating the player.
@@ -99,6 +103,9 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 ## Settings Support
 
 - Show the Votice “Suggest Features” row unless `settings_section.feedback_option` is `false`.
+- Use scalable Poppins SemiBold for Votice's `title3` headings and semantic system fonts for all other typography roles.
+- Use OpenClient's adaptive accent for Votice actions, highlights, and accepted suggestions. Keep adaptive backgrounds
+  and secondary text. Use orange for pending, indigo for in progress, green for completed, and red for blocked or rejected.
 - Offer the Tip Jar only when RevenueCat is configured and `settings_section.tip_option` is not `false`.
   Apply this to Settings, requested presentations, banners, and What's New actions. Keep release notes visible
   when their tip action is unavailable.
