@@ -19,6 +19,11 @@ extension SettingsViewModel {
             handleCloudSyncEvent(event)
         case .showTokenUsageToggled, .privacyScreenToggled:
             handlePreferenceToggleEvent(event)
+        case .appThemeSelected(let theme):
+            guard case .loaded(var loadedState) = state else { return }
+            settingsManager.appTheme = theme
+            loadedState.appTheme = theme
+            state = .loaded(loadedState)
         case .appIconSelected(let icon):
             changeAppIcon(to: icon)
         case .modelConfigurationChanged(let configuration):

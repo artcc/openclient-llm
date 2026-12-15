@@ -5,6 +5,7 @@ Hi there! We've got some great new features for you in this update.
 • Choose an on-device model for an existing chat or set it as your default for new chats. OpenClient asks for confirmation before you switch an on-device chat to a server model.
 • Compatible models can check the date and time and use memory offline. If you have a server configured, you can turn its tools on or off for each chat.
 • Compatible models now find and load MCP tools as needed, leaving more room for your chat history.
+• In Settings → Appearance, choose light or dark mode or let OpenClient follow your system settings.
 • We’ve also fixed bugs and refined a few details to make the app more reliable in everyday use.
 
 Thanks for your continued support and for helping us build the best possible LLM client together.

@@ -32,6 +32,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applyTheme(_ theme: AppTheme) {
+        NSApp.appearance = switch theme {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+        menuBarManager.updateAppearance()
+    }
+
     func setOpenMainWindowAction(_ action: @escaping @MainActor () -> Void) {
         menuBarManager.setOpenMainWindowAction(action)
     }
