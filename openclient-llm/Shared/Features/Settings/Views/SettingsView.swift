@@ -89,7 +89,7 @@ private extension SettingsView {
             }
         }
         .sheet(isPresented: $isShowingVotice) {
-            Votice.feedbackView()
+            Votice.feedbackView(theme: VoticeManager.feedbackTheme)
         }
         .sheet(isPresented: $isShowingUserProfile) {
             UserProfileView()

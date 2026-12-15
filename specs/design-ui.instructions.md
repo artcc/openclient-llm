@@ -103,6 +103,9 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 ## Settings Support
 
 - Show the Votice “Suggest Features” row unless `settings_section.feedback_option` is `false`.
+- Use scalable Poppins SemiBold for Votice's `title3` headings and semantic system fonts for all other typography roles.
+- Use OpenClient's adaptive accent for Votice actions, highlights, and accepted suggestions. Keep adaptive backgrounds
+  and secondary text. Use orange for pending, indigo for in progress, green for completed, and red for blocked or rejected.
 - Offer the Tip Jar only when RevenueCat is configured and `settings_section.tip_option` is not `false`.
   Apply this to Settings, requested presentations, banners, and What's New actions. Keep release notes visible
   when their tip action is unavailable.
