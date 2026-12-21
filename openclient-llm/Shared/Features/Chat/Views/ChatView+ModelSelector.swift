@@ -139,7 +139,8 @@ extension ChatView {
             case .tools(let consent):
                 String(localized: """
                     For this chat, tools on \(consent.server) may receive conversation details, search queries, \
-                    prompts or selected images. External services may charge for use.
+                    prompts or selected images. Skills Hub can receive requests for skill packages. \
+                    External services may charge for use.
                     """)
             case .record(let consent), .speak(let consent, _):
                 switch consent.destination {

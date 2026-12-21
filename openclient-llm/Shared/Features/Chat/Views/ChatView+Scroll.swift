@@ -111,6 +111,7 @@ private extension ChatView {
                         isPrivateChat: isPrivateChat,
                         onSuggestionTapped: { viewModel.send(.suggestionTapped($0)) }
                     )
+                    .disabled(viewModel.isPreparingSkill)
                 } else {
                     messagesList(messageListState)
                 }

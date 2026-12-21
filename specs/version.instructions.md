@@ -32,7 +32,7 @@ An `Unreleased` entry does not change TestFlight notes or any active app-version
 - GitHub release titles use `OpenClient MAJOR.MINOR.PATCH (Build N)` with ` — macOS DMG` appended for the direct
   download. Keep the tags `vMAJOR.MINOR.PATCH-build-N` and `vMAJOR.MINOR.PATCH-build-N-macos`, respectively.
 - Start both GitHub release descriptions with the OpenClient image at
-  `https://www.arturocarreterocalvo.com/openclient-llm/docs/assets/og-image.png`, then a blank line and the changelog notes.
+  `https://github.com/artcc/openclient-llm/blob/main/docs/assets/og-image.png`, then a blank line and the changelog notes.
 
 ## Active Version Synchronization
 

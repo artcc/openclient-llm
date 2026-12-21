@@ -9,6 +9,41 @@
 import Foundation
 
 extension ChatViewModel {
+    func selectModel(_ model: LLMModel) {
+        guard case .loaded(var loadedState) = state else { return }
+        let deviceChange = model.isOnDevice || loadedState.isDeviceChat
+        if deviceChange {
+            guard !loadedState.isStreaming, !loadedState.isRecording, !loadedState.isStartingRecording,
+                  !loadedState.isTranscribing, loadedState.availableModels.contains(model) else { return }
+        }
+        if deviceChange || loadedState.selectedModel != model {
+            resetSkillSelection()
+            if activeSkillRun != nil { cancelActiveStreaming() }
+            guard case .loaded(let updated) = state else { return }
+            loadedState = updated
+        }
+        if deviceChange {
+            cancelMCPDiscovery()
+            loadedState.deviceToolConsent = nil
+            loadedState.unavailableDeviceID = nil
+            loadedState.awaitingDeviceReplacement = false
+            loadedState.isLoadingMCPTools = false
+            clearMCPTools(scope: "", in: &loadedState)
+        }
+        LogManager.info("selectModel id=\(model.id)")
+        loadedState.selectedModel = model
+        refreshContextUsage(in: &loadedState)
+        state = .loaded(loadedState)
+        saveSelectedModelUseCase.execute(modelId: model.id)
+        if loadedState.conversation != nil {
+            loadedState.conversation?.modelId = model.id
+            state = .loaded(loadedState)
+            scheduleConversationPersistence()
+        }
+        if deviceChange { refreshToolsAfterModelChange(in: loadedState) }
+        if canUseSkills && (deviceChange || skills.scope.isEmpty) { refreshSkills() }
+    }
+
     func captureModelConfiguration(for loadedState: LoadedState) -> ChatModelConfiguration {
         let configuration = effectiveModelConfiguration(for: loadedState)
         activeModelConfiguration = configuration

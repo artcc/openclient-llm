@@ -11,11 +11,15 @@ import SwiftUI
 #if os(iOS)
 struct TabBarPlacementObserver: ViewModifier {
     @Environment(\.tabBarPlacement) private var placement
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     let onChange: (TabBarPlacement) -> Void
 
     func body(content: Content) -> some View {
+        let wideTabs = UIDevice.current.userInterfaceIdiom == .pad && placement == .topBar
+            && horizontalSizeClass == .regular
         content
+            .environment(\.tabListLayout, TabListLayout(margin: wideTabs ? 32 : nil))
             .onChange(of: placement, initial: true) { _, placement in
                 guard let placement else { return }
                 onChange(placement)

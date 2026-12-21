@@ -81,6 +81,7 @@ extension ChatViewModel {
     }
 
     func loadConversation(_ conversation: Conversation) {
+        resetSkillSelection()
         cancelRecording()
         cancelAttachmentPreparation()
         cancelActiveStreaming()
@@ -128,5 +129,6 @@ extension ChatViewModel {
         refreshContextUsage(in: &loadedState)
         state = .loaded(loadedState)
         if wasDevice || loadedState.isDeviceChat { refreshToolsAfterModelChange(in: loadedState) }
+        refreshSkills()
     }
 }

@@ -32,7 +32,8 @@ description: "Use when changing OpenAI-compatible or LiteLLM networking, model d
   invalidate the existing authorization scope, like API-key changes; row identities, order, and name capitalization alone
   do not invalidate it.
 - Requests carrying custom server headers, including connection/health checks, follow same-origin redirects only, including
-  matching scheme and effective port. Requests without custom headers retain the session's existing redirect behavior.
+  matching scheme and effective port. Skills Hub always requires same-origin redirects. Other requests without custom
+  headers retain the session's existing redirect behavior.
   Capture the redirect policy with the request's header values so later settings changes cannot alter an in-flight policy.
   External downloads, browsing, and separate provider-enrichment URLs do not inherit server headers.
 
@@ -157,6 +158,8 @@ description: "Use when changing OpenAI-compatible or LiteLLM networking, model d
 
 - `POST /v1/search/{search_tool_name}` executes web search and `GET /v1/search/tools` discovers configured search tools.
   Search behavior belongs to `web-browsing.instructions.md`.
+- Skills Hub uses optional `GET /skill-hub/skills` routes. Follow `skills.instructions.md` for discovery, preview,
+  authenticated archive downloads, chat ID handling and scope checks. Hub availability is independent of MCP.
 - `GET /v1/mcp/server` discovers MCP servers, `GET /mcp-rest/tools/list?server_id=...` discovers their tools, and
   `POST /mcp-rest/tools/call` executes a tool with server ID, original tool name, and parsed object arguments.
 - After successful tool discovery, absent or empty server `allowed_tools` metadata adds no client-side restriction:

@@ -1,60 +1,44 @@
 # Running Ollama with Docker
 
-This guide shows how to self-host [Ollama](https://ollama.com) using Docker Compose so you can use it as a backend with OpenClient. It covers both CPU-only and NVIDIA GPU setups, along with a reference `.env` file and common operational commands.
+This example runs [Ollama](https://ollama.com) with Docker Compose, downloads a model and sends a first chat
+request. Start with the CPU configuration or add NVIDIA GPU support before starting the container.
 
-Configure OpenClient with Ollama's OpenAI-compatible base URL, including `/v1`, for example
-`http://your-server:11434/v1`. OpenClient appends `/models` and `/chat/completions` to the configured value and does
-not add `/v1` automatically. When LiteLLM is in front of Ollama, configure OpenClient with the LiteLLM root instead.
+Save `docker-compose.yml` and `.env` in the same directory and run the commands below from there.
+Ollama's [local API](https://docs.ollama.com/api/authentication) requires no authentication, so the example
+publishes port `11434` only on the Docker host's loopback interface. For remote access, use a VPN or an
+authenticated HTTPS reverse proxy. Keep the raw API off the public internet.
 
 ## Reference
 
-- https://ollama.com/search
+- [Docker setup](https://docs.ollama.com/docker)
+- [Model library](https://ollama.com/library)
+- [OpenAI compatibility](https://docs.ollama.com/openai)
 
 ## docker-compose.yml
 
-CPU:
-
 ```yaml
 services:
   ollama:
     image: ollama/ollama:latest
-    container_name: ollama
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     volumes:
-      - ${OLLAMA_DATA}:/root/.ollama
+      - ${OLLAMA_DATA:-./ollama-data}:/root/.ollama
     environment:
-      - OLLAMA_HOST=${OLLAMA_HOST}
-      - OLLAMA_MODELS=${OLLAMA_MODELS}
-      - OLLAMA_KEEP_ALIVE=${OLLAMA_KEEP_ALIVE}
-      - OLLAMA_MAX_LOADED_MODELS=${OLLAMA_MAX_LOADED_MODELS}
-      - OLLAMA_NUM_PARALLEL=${OLLAMA_NUM_PARALLEL}
-      - OLLAMA_MAX_QUEUE=${OLLAMA_MAX_QUEUE}
-      - OLLAMA_FLASH_ATTENTION=${OLLAMA_FLASH_ATTENTION}
+      OLLAMA_HOST: "0.0.0.0:11434"
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-5m}
+      OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-1}
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
+      OLLAMA_MAX_QUEUE: ${OLLAMA_MAX_QUEUE:-32}
     restart: unless-stopped
 ```
 
-GPU (NVIDIA):
+### Optional NVIDIA GPU support
+
+Install the NVIDIA driver and configure the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
+for Docker on the host. Add the following block under `services.ollama`, at the same indentation as `ports`:
 
 ```yaml
-services:
-  ollama:
-    image: ollama/ollama:latest
-    container_name: ollama
-    ports:
-      - "11434:11434"
-    volumes:
-      - ${OLLAMA_DATA}:/root/.ollama
-    environment:
-      - OLLAMA_HOST=${OLLAMA_HOST}
-      - OLLAMA_MODELS=${OLLAMA_MODELS}
-      - OLLAMA_KEEP_ALIVE=${OLLAMA_KEEP_ALIVE}
-      - OLLAMA_MAX_LOADED_MODELS=${OLLAMA_MAX_LOADED_MODELS}
-      - OLLAMA_NUM_PARALLEL=${OLLAMA_NUM_PARALLEL}
-      - OLLAMA_MAX_QUEUE=${OLLAMA_MAX_QUEUE}
-      - OLLAMA_FLASH_ATTENTION=${OLLAMA_FLASH_ATTENTION}
-      - NVIDIA_VISIBLE_DEVICES=${NVIDIA_VISIBLE_DEVICES}
-      - NVIDIA_DRIVER_CAPABILITIES=${NVIDIA_DRIVER_CAPABILITIES}
     deploy:
       resources:
         reservations:
@@ -62,56 +46,59 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
-    restart: unless-stopped
 ```
+
+Docker Desktop on macOS does not provide GPU passthrough for this container. For Apple silicon GPU acceleration,
+use [Ollama for macOS](https://ollama.com/download/mac).
 
 ## Reference .env
 
+These optional values keep one model loaded for five minutes after use and process one request at a time.
+If you already have model data, set `OLLAMA_DATA` to the existing directory mounted at `/root/.ollama`.
+
 ```env
-OLLAMA_DATA=/opt/docker/ollama
-OLLAMA_HOST=0.0.0.0:11434
-OLLAMA_MODELS=/root/.ollama/models
-OLLAMA_KEEP_ALIVE=24h
+OLLAMA_DATA=./ollama-data
+OLLAMA_KEEP_ALIVE=5m
 OLLAMA_MAX_LOADED_MODELS=1
 OLLAMA_NUM_PARALLEL=1
 OLLAMA_MAX_QUEUE=32
-OLLAMA_FLASH_ATTENTION=1
-NVIDIA_VISIBLE_DEVICES=all
-NVIDIA_DRIVER_CAPABILITIES=compute,utility
 ```
 
-## Operational notes
+## Start Ollama and download a model
 
-Prepare the data directory:
+Choose a model that fits your available memory. This example uses [Gemma 4](https://ollama.com/library/gemma4:12b).
+For a smaller download, replace `gemma4:12b` with `gemma4:e2b` in both the pull command and the chat request.
 
 ```bash
-sudo mkdir -p /opt/docker/ollama
-sudo chown -R 1000:1000 /opt/docker/ollama
-sudo chmod -R 755 /opt/docker/ollama
+docker compose up -d
+docker compose exec ollama ollama pull gemma4:12b
+docker compose exec ollama ollama list
 ```
 
-Useful commands:
+## Test the OpenAI-compatible API
+
+The OpenAI-compatible base URL is `http://127.0.0.1:11434/v1`. Ollama's native API uses `/api` on the same port.
 
 ```bash
-docker exec -it ollama ollama list
-docker exec -it ollama ollama run MODEL
-docker exec -it ollama ollama rm MODEL
-```
+curl -fsS http://127.0.0.1:11434/v1/models
 
-Verify the endpoint OpenClient uses:
-
-```bash
-curl http://localhost:11434/v1/models
-
-curl http://localhost:11434/v1/chat/completions \
+curl -fsS http://127.0.0.1:11434/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "MODEL",
+    "model": "gemma4:12b",
     "messages": [{"role": "user", "content": "Hello"}],
     "stream": false
   }'
 ```
 
-Ollama does not provide LiteLLM's `/model/info`, search-tool, or cost metadata endpoints. OpenClient falls back to
-`/models` and queries Ollama's native `/api/show` endpoint for best-effort capability enrichment. Features requiring
-other endpoints, including server speech services, depend on backend support.
+The first request can take longer while the model loads. Run `docker compose exec ollama ollama ps` to see
+which models are loaded and how much of each is running on the CPU or GPU.
+
+## Useful commands
+
+```bash
+docker compose exec ollama ollama run gemma4:12b  # Start an interactive chat
+docker compose exec ollama ollama show gemma4:12b # Inspect model capabilities
+docker compose logs --tail=100 ollama             # Check startup and inference logs
+docker compose down                               # Stop the service and keep downloaded models
+```

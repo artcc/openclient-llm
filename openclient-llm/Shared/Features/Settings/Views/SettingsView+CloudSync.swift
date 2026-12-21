@@ -47,17 +47,6 @@ extension SettingsView {
             ))
         }
     }
-
-    var cloudDataSheet: some View {
-        NavigationStack {
-            CloudDataManagementView()
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(String(localized: "Done")) { isShowingCloudData = false }
-                    }
-                }
-        }
-    }
 }
 
 // MARK: - Private

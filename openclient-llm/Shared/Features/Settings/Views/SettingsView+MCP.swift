@@ -65,22 +65,23 @@ extension SettingsView {
         }
     }
 
-    @ViewBuilder
     func mcpSectionFooter(_ loadedState: SettingsViewModel.LoadedState) -> some View {
-        if loadedState.isLoadingMCPTools {
-            EmptyView()
-        } else if loadedState.availableMCPServers.isEmpty {
-            Text(String(localized: """
-                MCP servers are configured in your LiteLLM server. \
-                Fetch to see what's available, enable tools, and choose their execution permissions.
-                """))
-        } else {
-            let availableTools = loadedState.availableMCPTools.filter {
-                $0.isInputSchemaSupported && !loadedState.failedMCPServerIds.contains($0.serverId)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("""
+                Requires a LiteLLM server. Manage available MCP tools and their execution permissions \
+                here or in the chat.
+                """)
+            if !loadedState.isLoadingMCPTools && !loadedState.availableMCPServers.isEmpty {
+                let tools = loadedState.availableMCPTools.filter {
+                    $0.isInputSchemaSupported && !loadedState.failedMCPServerIds.contains($0.serverId)
+                }
+                let enabled = tools.count { loadedState.enabledMCPToolIds.contains($0.id) }
+                if tools.count == 1 {
+                    Text("\(enabled) of 1 tool enabled.")
+                } else if !tools.isEmpty {
+                    Text("\(enabled) of \(tools.count) tools enabled.")
+                }
             }
-            let enabled = availableTools.filter { loadedState.enabledMCPToolIds.contains($0.id) }.count
-            let total = availableTools.count
-            Text(enabledMCPToolSummary(enabled: enabled, total: total))
         }
     }
 
@@ -88,24 +89,18 @@ extension SettingsView {
         server: MCPServerInfo,
         loadedState: SettingsViewModel.LoadedState
     ) -> some View {
-        NavigationStack {
-            let tools = loadedState.toolsForServer(server.serverId)
-            serverToolListView(server: server, tools: tools, loadedState: loadedState)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button {
-                            mcpServerSheet = nil
-                            viewModel.send(.fetchMCPToolsTapped)
-                        } label: {
-                            Image(systemName: "arrow.clockwise")
-                        }
-                        .accessibilityLabel(String(localized: "Refresh"))
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(String(localized: "Done")) { mcpServerSheet = nil }
-                    }
-                }
-        }
+        AppSheet(
+            title: Text(verbatim: server.displayName),
+            isRefreshing: loadedState.isLoadingMCPTools,
+            onRefresh: {
+                mcpServerSheet = nil
+                viewModel.send(.fetchMCPToolsTapped)
+            },
+            content: {
+                let tools = loadedState.toolsForServer(server.serverId)
+                serverToolListView(server: server, tools: tools, loadedState: loadedState)
+            }
+        )
     }
 
     func serverRowLabel(server: MCPServerInfo, enabled: Int, total: Int, isAvailable: Bool) -> some View {
@@ -221,10 +216,6 @@ extension SettingsView {
                 viewModel.send(.fetchMCPToolsTapped)
             }
         )
-        .navigationTitle(server.displayName)
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
 
     func availableMCPServerCountText(_ count: Int) -> String {
@@ -232,20 +223,6 @@ extension SettingsView {
             ? String(localized: "1 server available")
             : String(localized: "\(count) servers available")
     }
-
-    func enabledMCPToolSummary(enabled: Int, total: Int) -> String {
-        if total == 1 {
-            return String(localized: """
-                \(enabled) of 1 MCP tool enabled. \
-                Availability and permissions can also be managed from the chat input bar.
-                """)
-        }
-        return String(localized: """
-            \(enabled) of \(total) MCP tools enabled. \
-            Availability and permissions can also be managed from the chat input bar.
-            """)
-    }
-
 }
 
 extension SettingsViewModel.LoadedState {

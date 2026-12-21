@@ -31,7 +31,7 @@ extension ConversationListView {
             }
             ConversationFolderIssueView(viewModel: viewModel)
         }
-        .padding(.horizontal, hasContext ? nil : 0)
+        .padding(.horizontal, hasContext ? listLayout.margin : 0)
         .padding(.vertical, hasContext ? 4 : 0)
         .alert("New Folder", isPresented: $isNamingFolder) {
             TextField("Folder name", text: $folderNameDraft)

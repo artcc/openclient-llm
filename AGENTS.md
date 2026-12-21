@@ -65,7 +65,7 @@ scope is expressible by path. Update this table when adding or removing a spec.
 | File | Read when |
 |---|---|
 | `specs/agent-tool-calling.instructions.md` | Implementing tool calling, tool UI, or the agent loop. |
-| `specs/architecture.instructions.md` | Creating Swift files, features, targets, or changing layer boundaries. |
+| `specs/architecture.instructions.md` | Creating Swift files, features, targets, changing layer boundaries, or updating `ARCHITECTURE.md`. |
 | `specs/changelog.instructions.md` | Updating `CHANGELOG.md`. |
 | `specs/chat-visual-style.instructions.md` | Designing chat-specific SwiftUI. |
 | `specs/code-style.instructions.md` | Writing or reviewing Swift style. |
@@ -76,9 +76,10 @@ scope is expressible by path. Update this table when adding or removing a spec.
 | `specs/litellm-api.instructions.md` | Changing LiteLLM/OpenAI-compatible API integration. |
 | `specs/mcp-tool-search.instructions.md` | Changing MCP discovery in chat, deferred tool selection, round budgets, or authorization. |
 | `specs/on-device-models.instructions.md` | Implementing downloadable MLX models, Apple on-device inference, chat routing, or optional server tools for on-device chats. |
-| `specs/readme.instructions.md` | Updating `README.md`. |
+| `specs/readme.instructions.md` | Updating `README.md` or `ARCHITECTURE.md`. |
 | `specs/revenuecat.instructions.md` | Configuring RevenueCat or changing Tip Jar products, purchases, subscriptions, migration, or restoration. |
 | `specs/security.instructions.md` | Handling sensitive data, input, credentials, networking, or security review. |
+| `specs/skills.instructions.md` | Implementing LiteLLM Skills Hub discovery, controls, activation, ZIP resources, or agent integration. |
 | `specs/swiftui-multiplatform.instructions.md` | Building shared iOS, iPadOS, or macOS SwiftUI. |
 | `specs/testing.instructions.md` | Adding or changing tests, fixtures, or mocks. |
 | `specs/version.instructions.md` | Changing release versions, build metadata, or shared TestFlight and App Store release notes. |
@@ -104,5 +105,7 @@ scope is expressible by path. Update this table when adding or removing a spec.
 - Keep user-facing source strings in English and localize them. Do not edit `Localizable.xcstrings` manually.
 - Follow `.swiftlint.yml` rather than copying its numeric thresholds into guidance.
 - Verify target membership when creating or moving source files.
-- Update structural documentation when intentionally changing targets, top-level ownership, or platform strategy.
+- Before completing any change, check that `ARCHITECTURE.md` still matches the project. Update it in the same change
+  whenever the structure, target or feature boundaries, layer responsibilities, platform strategy, or documented data
+  flows change. Leave it untouched when the overview remains accurate.
 - Report what changed, what was not validated, and any remaining risks.

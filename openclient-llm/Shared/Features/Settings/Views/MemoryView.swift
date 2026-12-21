@@ -14,12 +14,11 @@ struct MemoryView: View {
     @State private var viewModel = MemoryViewModel()
     @State private var isShowingAddSheet = false
     @State private var editingItem: MemoryItem?
-    @Environment(\.dismiss) private var dismiss
 
     // MARK: - View
 
     var body: some View {
-        NavigationStack {
+        AppSheet(title: Text("Memory")) {
             Group {
                 switch viewModel.state {
                 case .loading:
@@ -30,17 +29,8 @@ struct MemoryView: View {
                     loadedView(loadedState)
                 }
             }
-            .navigationTitle(String(localized: "Memory"))
-#if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-#endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Done")) {
-                        dismiss()
-                    }
-                }
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItem(placement: .sheetAction) {
                     Button {
                         isShowingAddSheet = true
                     } label: {

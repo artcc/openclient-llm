@@ -37,10 +37,10 @@ extension ConversationListView {
             } description: {
                 Text("Start a new chat here or choose existing chats to move here.")
             } actions: {
-                Button("New Chat", systemImage: "square.and.pencil") { viewModel.send(.newConversationTapped) }
-                    .buttonStyle(.glassProminent)
-                MoveChatsHereButton(loaded: loaded, viewModel: viewModel, conversationTitle: conversationTitle)
-                    .id(loaded.folderScope)
+                emptyStateActions {
+                    MoveChatsHereButton(loaded: loaded, viewModel: viewModel, conversationTitle: conversationTitle)
+                        .id(loaded.folderScope)
+                }
             }
         }
     }
@@ -54,16 +54,7 @@ extension ConversationListView {
         } description: {
             Text(String(localized: "Start a new conversation to begin chatting"))
         } actions: {
-            VStack(spacing: 15) {
-                Button {
-                    viewModel.send(.newConversationTapped)
-                } label: {
-                    Label(String(localized: "New Chat"), systemImage: "square.and.pencil")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glassProminent)
-                .controlSize(.large)
-
+            emptyStateActions {
                 Button {
                     AppTips.privateChat.invalidate(reason: .actionPerformed)
                     onPrivateChatSelected()
@@ -71,12 +62,26 @@ extension ConversationListView {
                     Label(String(localized: "New Private Chat"), systemImage: "lock.fill")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glass)
-                .controlSize(.large)
             }
-            .padding(.top, 15)
-            .padding(.horizontal)
         }
+    }
+
+    private func emptyStateActions<Secondary: View>(@ViewBuilder secondary: () -> Secondary) -> some View {
+        VStack(spacing: 15) {
+            Button {
+                viewModel.send(.newConversationTapped)
+            } label: {
+                Label(String(localized: "New Chat"), systemImage: "square.and.pencil")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glassProminent)
+
+            secondary()
+                .buttonStyle(.glass)
+        }
+        .controlSize(.large)
+        .padding(.top, 15)
+        .padding(.horizontal)
     }
 }
 
@@ -87,17 +92,22 @@ private struct MoveChatsHereButton: View {
     @State private var isPresented = false
 
     var body: some View {
-        Button("Move Chats Here...", systemImage: "folder") { isPresented = true }
-            .disabled(loaded.conversations.isEmpty || viewModel.isSavingFolderChange)
-            .sheet(isPresented: $isPresented) {
-                MoveChatsHereSheet(
-                    loaded: loaded, destinationID: destinationID, conversationTitle: conversationTitle
-                ) { ids in
-                    if viewModel.changeFolders(.move(ids, destinationID)) != nil {
-                        isPresented = false
-                    }
+        Button {
+            isPresented = true
+        } label: {
+            Label("Move Chats Here...", systemImage: "folder")
+                .frame(maxWidth: .infinity)
+        }
+        .disabled(loaded.conversations.isEmpty || viewModel.isSavingFolderChange)
+        .sheet(isPresented: $isPresented) {
+            MoveChatsHereSheet(
+                loaded: loaded, destinationID: destinationID, conversationTitle: conversationTitle
+            ) { ids in
+                if viewModel.changeFolders(.move(ids, destinationID)) != nil {
+                    isPresented = false
                 }
             }
+        }
     }
 
     private var destinationID: UUID? {

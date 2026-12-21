@@ -51,7 +51,7 @@ jobs:
               print(f'version={version}', file=f)
               print(f'title={title}', file=f)
           with open('RELEASE_NOTES.md', 'w') as f:
-              f.write('![OpenClient — Your AI, Your Way.](https://www.arturocarreterocalvo.com/openclient-llm/docs/assets/og-image.png)\n\n')
+              f.write('![OpenClient — Your AI, Your Way.](https://github.com/artcc/openclient-llm/blob/main/docs/assets/og-image.png)\n\n')
               f.write(notes)
 
           print(f'Version: {version}')

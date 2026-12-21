@@ -11,8 +11,16 @@ import SwiftUI
 private struct ChatInputBarPreview: View {
     var model = LLMModel(id: "Preview", capabilities: [.functionCalling])
     var isStartingRecording = false
+    var isPreparingSkill = false
+    var selectedSkill: SkillInfo?
     @State private var showActions = true
-    @State private var text = "Help me review this layout."
+    @State var text = "Help me review this layout."
+
+    private var enabledSkills: [SkillInfo]? {
+        guard model.mode != .imageGeneration else { return nil }
+        guard selectedSkill != nil || text.hasPrefix("/") else { return [] }
+        return [SkillInfo(id: "1", name: "review"), SkillInfo(id: "2", name: "rewrite")]
+    }
 
     var body: some View {
         ChatInputBarView(
@@ -31,6 +39,11 @@ private struct ChatInputBarPreview: View {
             onCancelRecording: {},
             onWebSearchToggled: {},
             onMCPButtonTapped: {},
+            enabledSkills: enabledSkills,
+            selectedSkill: selectedSkill,
+            isPreparingSkill: isPreparingSkill,
+            onSkillsButtonTapped: {},
+            onSelectSkill: { _, _ in },
             showActions: $showActions,
             showImageFilePicker: .constant(false)
         )
@@ -49,8 +62,18 @@ private struct ChatInputBarPreview: View {
 }
 
 #Preview("Wide composer") {
-    ChatInputBarPreview()
+    ChatInputBarPreview(selectedSkill: SkillInfo(id: "1", name: "review"))
         .frame(width: 800)
+}
+
+#Preview("Skill suggestions") {
+    ChatInputBarPreview(text: "/re")
+        .frame(width: 320)
+}
+
+#Preview("Preparing skill") {
+    ChatInputBarPreview(isPreparingSkill: true, selectedSkill: SkillInfo(id: "1", name: "review"))
+        .frame(width: 390)
 }
 
 #Preview("Image model with vision") {

@@ -82,6 +82,9 @@ extension AgentStreamUseCase {
         let bounded: String
         if result.toolName.hasPrefix("mcp_") || result.toolName == "analyze_images" {
             bounded = MCPDisplayText.wrappedToolResultForModel(text, maximumBytes: maximumCharacters)
+        } else if SkillTool.Operation(rawValue: result.toolName) != nil, text.utf8.count > maximumCharacters {
+            // Typed skill payloads are rendered later. Only short errors or denials pass through here.
+            bounded = utf8Prefix(maximumCharacters >= 5 ? "Error" : "Err", maximumBytes: maximumCharacters)
         } else {
             guard text.utf8.count > maximumCharacters else { return result }
             let marker = "\n[Tool result truncated]"

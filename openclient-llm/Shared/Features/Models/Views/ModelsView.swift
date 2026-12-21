@@ -15,6 +15,7 @@ import UIKit
 struct ModelsView: View {
     // MARK: - Properties
 
+    @Environment(\.tabListLayout) private var listLayout
     @State private var viewModel = ModelsViewModel()
     @State private var isPullRefreshing = false
     @State private var ttsCustomVoiceTexts: [String: String] = [:]
@@ -87,8 +88,7 @@ private extension ModelsView {
                 defer { isPullRefreshing = false }
                 await viewModel.refreshAsync()
             }
-            .frame(maxWidth: 900)
-            .frame(maxWidth: .infinity)
+            .contentMargins(.horizontal, listLayout.margin, for: .scrollContent)
 #else
         Form { sections(state) }
             .formStyle(.grouped)

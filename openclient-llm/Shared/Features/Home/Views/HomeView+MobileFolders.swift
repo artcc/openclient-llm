@@ -54,7 +54,7 @@ private struct IPadFolderSidebar: View {
             MobileFolderRows(
                 history: history,
                 scope: active ? history.requestedScope : nil,
-                includesAllChats: !active || history.requestedScope != .all,
+                includesAllChats: false,
                 onSelect: onSelect,
                 onAction: { action = $0 }
             )

@@ -23,6 +23,9 @@ extension HomeView {
             set: { tab in
                 // Switching to results can write the Chats selection back before its view appears.
                 guard !isSidebarSearchFocusRequested || tab != .chats else { return }
+                if isSidebarSearchVisible, tab == .chats {
+                    mobileHistory.setFolderScope(.all)
+                }
                 dismissSidebarSearch()
                 selectedTab = tab
             }
@@ -42,15 +45,39 @@ extension HomeView {
         }
     }
 
-    var iPadSidebarSearch: some View {
-        SidebarSearchField(
-            text: $iPadSearchText,
-            isFocused: $isSidebarSearchFocused,
-            focusRequested: $isSidebarSearchFocusRequested,
-            onActivated: activateSidebarSearch
-        )
-        .padding(.horizontal, -16)
+    var iPadSidebarHeader: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sidebarBrand
+            SidebarSearchField(
+                text: $iPadSearchText,
+                isFocused: $isSidebarSearchFocused,
+                focusRequested: $isSidebarSearchFocusRequested,
+                onActivated: activateSidebarSearch
+            )
+            .padding(.horizontal, -16)
+        }
         .padding(.vertical, 8)
+    }
+
+    private var sidebarBrand: some View {
+        let logo = AppLogoImage().frame(width: 48, height: 48)
+        let title = Text("OpenClient")
+            .font(.poppins(.semiBold, size: 24, relativeTo: .title2))
+            .tracking(-0.5)
+            .foregroundStyle(.primary)
+            .textCase(nil)
+            .accessibilityAddTraits(.isHeader)
+
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) {
+                logo
+                title
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                logo
+                title.fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     func activateSidebarSearch() {

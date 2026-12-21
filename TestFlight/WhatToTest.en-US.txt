@@ -1,11 +1,9 @@
 Hi there! We've got some great new features for you in this update.
 
-• Chat offline on a compatible iPhone, iPad, or Mac with Apple Intelligence or a downloaded MLX model. No server setup is required.
-• Open Models and look for On Device to check compatibility and download sizes. You can pause and resume downloads or remove models without losing your chats.
-• Choose an on-device model for an existing chat or set it as your default for new chats. OpenClient asks for confirmation before you switch an on-device chat to a server model.
-• Compatible models can check the date and time and use memory offline. If you have a server configured, you can turn its tools on or off for each chat.
-• Compatible models now find and load MCP tools as needed, leaving more room for your chat history.
-• In Settings → Appearance, choose light or dark mode or let OpenClient follow your system settings.
+• You can now use skills from LiteLLM Skills Hub in your chats. Go to Settings → Skills to preview their instructions and enable the ones you want.
+• Type / in the chat and choose a skill for your next message. You can also pick one from the chat actions menu.
+• Models that support tools can automatically choose from your enabled skills and read their text files as needed. If you use an on-device model, you decide whether to allow server access for that chat.
+• On iPad, the OpenClient logo and name now appear above the search field in the sidebar. On Mac, look for the monochrome OpenClient logo in the menu bar to open quick chat.
 • We’ve also fixed bugs and refined a few details to make the app more reliable in everyday use.
 
 Thanks for your continued support and for helping us build the best possible LLM client together.

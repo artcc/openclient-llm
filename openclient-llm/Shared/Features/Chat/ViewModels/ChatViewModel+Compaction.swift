@@ -9,6 +9,7 @@
 import Foundation
 
 struct PendingPreflightCompaction {
+    let id = UUID()
     let assistantMessageId: UUID
     let previousSummary: String?
     let previousCursorMessageId: UUID?
@@ -24,7 +25,16 @@ extension ChatViewModel {
         systemPrompt: String,
         tools: [ToolDefinition]
     ) async throws -> ContextWindowBuilder.Context {
-        let messages = try await prepareDocumentMessages(for: sendContext)
+        let originals = try await prepareDocumentMessages(for: sendContext)
+        try Task.checkCancellation()
+        var messages = originals
+        let suffix = try activeSkillRun?.manualSuffix(
+            supportsTools: sendContext.modelCapabilities.contains(.functionCalling)
+        ) ?? ""
+        if !suffix.isEmpty {
+            guard messages.last?.role == .user else { throw SkillHubError.invalidResponse }
+            messages[messages.count - 1].content += suffix
+        }
         var summary = (text: sendContext.contextSummary, cursorMessageId: sendContext.contextSummaryCursorMessageId)
         var requestContext = try makeRequestContext(
             sendContext,
@@ -41,7 +51,7 @@ extension ChatViewModel {
         while !requestContext.excludedMessages.isEmpty {
             let compacted = try await compactBeforeSending(
                 sendContext,
-                messages: messages,
+                messages: reservingSkillBytes(suffix.utf8.count, in: originals),
                 systemPrompt: systemPrompt,
                 tools: tools,
                 summary: summary
@@ -62,6 +72,13 @@ extension ChatViewModel {
         guard let pending = pendingPreflightCompaction,
               pending.assistantMessageId == assistantMessageId else { return }
         rollbackPreflightCompaction(pending)
+    }
+
+    func reservingSkillBytes(_ count: Int, in messages: [ChatMessage]) -> [ChatMessage] {
+        guard count > 0 else { return messages }
+        var reserved = messages
+        reserved[messages.count - 1].content += String(repeating: " ", count: count)
+        return reserved
     }
 }
 
@@ -153,6 +170,9 @@ private extension ChatViewModel {
         return compacted
     }
 
+}
+
+extension ChatViewModel {
     func makeCompactionConfiguration(
         summary: (text: String?, cursorMessageId: UUID?),
         model: LLMModel,
@@ -187,6 +207,20 @@ private extension ChatViewModel {
         return newIndex > currentIndex
     }
 
+    func savePendingSummary(_ pending: PendingPreflightCompaction, awaitingSend: Bool = false) async throws {
+        pendingPreflightCompaction = pending
+        let didPersist = await persistConversation()
+        if !didPersist {
+            rollbackPreflightCompaction(pending)
+            try Task.checkCancellation()
+            throw ChatContextError.automaticCompactionFailed
+        }
+        if !awaitingSend { clearPendingPreflightCompaction(pending) }
+        try Task.checkCancellation()
+    }
+}
+
+private extension ChatViewModel {
     func persistPreflightCompaction(
         _ compacted: CompactedConversation,
         expectedSummary: String?,
@@ -215,15 +249,7 @@ private extension ChatViewModel {
         state = .loaded(currentState)
         // The local checkpoint rolls back both the summary and the turn if the engine rejects the prompt.
         guard deviceTurn == nil else { return }
-        pendingPreflightCompaction = pending
-        let didPersist = await persistConversation()
-        if !didPersist {
-            rollbackPreflightCompaction(pending)
-            try Task.checkCancellation()
-            throw ChatContextError.automaticCompactionFailed
-        }
-        clearPendingPreflightCompaction(pending)
-        try Task.checkCancellation()
+        try await savePendingSummary(pending)
         guard case .loaded(let persistedState) = state,
               isActiveStream(sendContext.assistantId),
               persistedState.selectedModel?.id == sendContext.modelId,
@@ -236,7 +262,8 @@ private extension ChatViewModel {
     }
 
     func rollbackPreflightCompaction(_ pending: PendingPreflightCompaction) {
-        guard case .loaded(var currentState) = state,
+        guard pendingPreflightCompaction?.id == pending.id,
+              case .loaded(var currentState) = state,
               currentState.conversation?.contextSummary == pending.attemptedSummary,
               currentState.conversation?.contextSummaryCursorMessageId == pending.attemptedCursorMessageId else {
             clearPendingPreflightCompaction(pending)
@@ -250,8 +277,7 @@ private extension ChatViewModel {
     }
 
     func clearPendingPreflightCompaction(_ pending: PendingPreflightCompaction) {
-        guard pendingPreflightCompaction?.assistantMessageId == pending.assistantMessageId,
-              pendingPreflightCompaction?.attemptedCursorMessageId == pending.attemptedCursorMessageId else { return }
+        guard pendingPreflightCompaction?.id == pending.id else { return }
         pendingPreflightCompaction = nil
     }
 

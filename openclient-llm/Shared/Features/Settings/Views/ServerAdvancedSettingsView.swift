@@ -15,35 +15,19 @@ struct ServerAdvancedSettingsView: View {
     @Binding var isPresented: Bool
 
     var body: some View {
-#if os(macOS)
-        VStack(spacing: 0) {
-            HStack {
-                cancelButton
-                    .buttonStyle(.plain)
-                Spacer()
-                Text("Advanced Server Settings")
-                    .font(.headline)
-                Spacer()
-                doneButton
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            Divider()
-            form
-        }
-        .frame(width: 700, height: 500)
-#else
         NavigationStack {
             form
                 .navigationTitle("Advanced Server Settings")
+#if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
+#endif
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { cancelButton }
                     ToolbarItem(placement: .confirmationAction) { doneButton }
                 }
         }
+#if os(macOS)
+        .frame(width: 700, height: 500)
 #endif
     }
 }

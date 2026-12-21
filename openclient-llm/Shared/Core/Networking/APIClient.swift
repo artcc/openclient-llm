@@ -309,6 +309,32 @@ struct APIClient: APIClientProtocol, Sendable {
     }
 }
 
+// MARK: - Skills Hub
+
+extension APIClient {
+    func skillHubRequest(_ resource: SkillHubResource) async throws -> Data {
+        try Task.checkCancellation()
+        var request = try buildRequest(
+            endpoint: "skill-hub/skills",
+            method: .get,
+            body: nil,
+            queryItems: resource.queryItems,
+            includeChatID: resource.includesChatID
+        ).request
+        try resource.prepare(&request)
+        do {
+            return try await resource.fetch(request, configuration: session.configuration)
+        } catch {
+            try Task.checkCancellation()
+            if let error = error as? URLError {
+                if error.code == .cancelled { throw CancellationError() }
+                throw mapURLError(error)
+            }
+            throw error
+        }
+    }
+}
+
 // MARK: - Private
 
 private extension APIClient {
@@ -317,11 +343,13 @@ private extension APIClient {
         method: HTTPMethod,
         body: (any Encodable & Sendable)?,
         queryItems: [URLQueryItem]? = nil,
-        timeoutInterval: TimeInterval = 60
+        timeoutInterval: TimeInterval = 60,
+        includeChatID: Bool = true
     ) throws -> (request: URLRequest, redirectDelegate: ServerRequestRedirectDelegate?) {
         let baseURL = serverBaseURLProvider()
         let customHeaders = customHeadersProvider()
         let chatIDHeaderName = chatIDHeaderNameProvider()
+        let chatID = includeChatID ? self.chatID : nil
 
         let url: URL
         if let queryItems, !queryItems.isEmpty {
@@ -446,7 +474,7 @@ private extension APIClient {
     }
 
     func mapURLError(_ error: URLError) -> APIError {
-        LogManager.error("URLError \(error.code.rawValue): \(error.localizedDescription)")
+        LogManager.error("URLError \(error.code.rawValue)")
         switch error.code {
         case .cannotFindHost, .dnsLookupFailed:
             return .networkError(String(localized: "Could not find the server. Please check the URL."))

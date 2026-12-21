@@ -28,8 +28,14 @@ struct ChatInputBarView: View {
     let onCancelRecording: () -> Void
     let onWebSearchToggled: () -> Void
     let onMCPButtonTapped: () -> Void
+    let enabledSkills: [SkillInfo]?
+    let selectedSkill: SkillInfo?
+    let isPreparingSkill: Bool
+    let onSkillsButtonTapped: () -> Void
+    let onSelectSkill: (SkillInfo?, String?) -> Void
 
     @State private var isPulsing = false
+    @FocusState var isInputFocused: Bool
     @Binding var showActions: Bool
     @Binding var showImageFilePicker: Bool
     @ScaledMetric(relativeTo: .body) private var minimumEntryWidth: CGFloat = 200
@@ -70,6 +76,8 @@ struct ChatInputBarView: View {
                         .padding(.bottom, 4)
                 }
 
+                skillControls
+
                 ZStack {
                     if state.isStartingRecording {
                         startingRecordingBar
@@ -107,78 +115,15 @@ struct ChatInputBarView: View {
 // MARK: - Private
 
 private extension ChatInputBarView {
-    var activeToolStatus: String? {
-        let activeToolNames = state.activeToolNamesById.values
-        guard !activeToolNames.isEmpty else { return nil }
-        if activeToolNames.count > 1 {
-            return String(localized: "Running \(activeToolNames.count) tool calls...")
-        }
-        if state.isSearchingWeb {
-            return String(localized: "Searching the web...")
-        }
-        guard let toolName = activeToolNames.first else { return nil }
-        switch toolName {
-        case "list_image_attachments":
-            return String(localized: "Finding image attachments...")
-        case "analyze_images":
-            if let model = state.imageToolModelNames[toolName] {
-                return String(localized: "Analyzing images with \(model)...")
-            }
-            return String(localized: "Analyzing images...")
-        case "generate_image":
-            if let model = state.imageToolModelNames[toolName] {
-                return String(localized: "Generating an image with \(model)...")
-            }
-            return String(localized: "Generating an image...")
-        case "edit_image":
-            if let model = state.imageToolModelNames[toolName] {
-                return String(localized: "Editing an image with \(model)...")
-            }
-            return String(localized: "Editing an image...")
-        case "get_current_datetime":
-            return String(localized: "Getting the current date and time...")
-        case "save_memory":
-            return String(localized: "Saving a memory...")
-        case "delete_memory":
-            return String(localized: "Deleting a memory...")
-        default:
-            break
-        }
-        let displayName = state.mcpToolDisplayNames[toolName]
-            ?? MCPDisplayText.sanitize(
-                toolName,
-                fallback: String(localized: "External tool"),
-                maximumLength: 160
-            )
-        return String(localized: "Running \(displayName)...")
-    }
-
     // MARK: Bar states
 
     var normalBar: some View {
         ChatInputLayout(minimumEntryWidth: minimumEntryWidth) {
-            HStack(spacing: 5) {
-                if state.canAttachImages || state.canUseChatActions {
-                    Group {
-                        actionsToggleButton
-
-                        if showActions {
-                            attachmentMenu
-                                .transition(.scale.combined(with: .opacity))
-
-                            if state.canUseChatActions && state.showsServerTools {
-                                webSearchButton
-                                    .transition(.scale.combined(with: .opacity))
-
-                                mcpButton
-                                    .transition(.scale.combined(with: .opacity))
-                            }
-                        }
-                    }
-                    .disabled(state.isStreaming)
-                }
+            ViewThatFits(in: .horizontal) {
+                actionGroup
+                ScrollView(.horizontal) { actionGroup }
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .fixedSize()
 
             HStack(alignment: .bottom, spacing: 8) {
                 TextField(
@@ -187,6 +132,7 @@ private extension ChatInputBarView {
                     axis: .vertical
                 )
                 .textFieldStyle(.plain)
+                .focused($isInputFocused)
                 .textSelection(.enabled)
                 .lineLimit(1...5)
 #if os(iOS)
@@ -199,12 +145,39 @@ private extension ChatInputBarView {
                     return .handled
                 }
 #endif
-                .onSubmit(onSend)
+                .onSubmit { if !isPreparingSkill && !mustStopBeforeSending { onSend() } }
                 .frame(maxWidth: .infinity, minHeight: 44)
 
                 actionButton
             }
         }
+    }
+
+    var actionGroup: some View {
+        HStack(spacing: 5) {
+            if state.canAttachImages || state.canUseChatActions {
+                actionsToggleButton
+
+                if showActions {
+                    attachmentMenu
+                        .transition(.scale.combined(with: .opacity))
+
+                    if state.canUseChatActions && state.showsServerTools {
+                        webSearchButton
+                            .transition(.scale.combined(with: .opacity))
+
+                        mcpButton
+                            .transition(.scale.combined(with: .opacity))
+
+                        if let enabledSkills {
+                            skillsButton(enabledCount: enabledSkills.count)
+                        }
+                    }
+                }
+            }
+        }
+        .fixedSize()
+        .disabled(state.isStreaming || isPreparingSkill)
     }
 
     var recordingBar: some View {
@@ -371,7 +344,8 @@ private extension ChatInputBarView {
     }
 
     var actionsToggleButton: some View {
-        let hasActive = state.canUseChatActions && (state.isWebSearchEnabled || hasEnabledMCPTool)
+        let hasActive = state.canUseChatActions
+            && (state.isWebSearchEnabled || hasEnabledMCPTool || enabledSkills?.isEmpty == false)
         return Button {
             withAnimation(.easeInOut(duration: 0.25)) {
                 showActions.toggle()
@@ -398,6 +372,10 @@ private extension ChatInputBarView {
         .accessibilityValue(hasActive && !showActions ? String(localized: "Tools enabled") : "")
     }
 
+    var mustStopBeforeSending: Bool {
+        state.isStreaming && (selectedSkill != nil || state.selectedModel?.isOnDevice == true)
+    }
+
     @ViewBuilder
     var actionButton: some View {
         let hasText = !inputText
@@ -407,12 +385,17 @@ private extension ChatInputBarView {
         let hasAttachments = state.hasPendingAttachments
         let hasTranscriptionModel = state.hasTranscriptionModel
 
-        if state.isPreparingAttachment {
+        if isPreparingSkill {
+            ProgressView()
+                .frame(minWidth: 44, minHeight: 44)
+                .accessibilityLabel("Preparing skill...")
+                .accessibilityHidden(selectedSkill != nil)
+        } else if state.isPreparingAttachment {
             ProgressView()
                 .frame(minWidth: 44, minHeight: 44)
                 .accessibilityLabel(String(localized: "Preparing image"))
         } else if state.isStreaming {
-            if (hasText || hasAttachments) && hasModel && state.selectedModel?.isOnDevice != true {
+            if (hasText || hasAttachments) && hasModel && !mustStopBeforeSending {
                 sendButton
             } else {
                 stopStreamingButton
