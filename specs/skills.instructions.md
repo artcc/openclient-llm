@@ -33,6 +33,8 @@ applyTo: "{openclient-llm/Shared/**/*Skill*.swift,openclient-llm/Shared/Core/Net
   offsets until null. Bound response bytes, pages and records. Reject loops, overflow and conflicting identities.
   Publish only a complete current generation across Chat and Settings. A successful empty catalog removes access.
   Failed or partial discovery cannot authorize stale entries or silently erase saved preferences.
+  The shared catalog coalesces overlapping discovery requests and caps each page at 1 MiB, with up to 20 pages
+  and 2,000 entries. Detail responses are limited to 128 KiB and previews to 512 KiB.
 - `GET /skill-hub/skills/{name}` supplies details. Bind the returned `id` to the exact `name`. For portable skills
   require 1–64 ASCII characters matching `^[a-z0-9]+(?:-[a-z0-9]+)*$` and encode the name as one path segment.
   Accept optional metadata, including `description`, `version` and `updated_at`.
@@ -50,8 +52,9 @@ applyTo: "{openclient-llm/Shared/**/*Skill*.swift,openclient-llm/Shared/Core/Net
   existing Keychain-backed authorization scope and exact skill identity. Persist only opaque preference identifiers
   and revision fingerprints. Keep MCP enablement, discovery generations and permissions independent.
 - Bind enablement to the observed revision. Recheck current Hub details against the enabled identity, version and
-  update timestamp at activation. Compare previously previewed instructions with the package before use. Remember
-  the first validated content fingerprint for that revision and compare later reads even if metadata is unchanged.
+  update timestamp immediately before and after the archive transfer. Compare previously previewed instructions
+  with the package before use. Remember the first validated content fingerprint for that revision and compare
+  later reads even if metadata is unchanged.
   Ignore ZIP packaging differences such as entry order and timestamps. Require renewed enablement on replacement
   or mismatch. Never substitute another skill or activate from a stale preview.
 - Check scope, discovery, enablement, revision, model, chat and cancellation before dispatch and after suspension.
@@ -82,6 +85,8 @@ applyTo: "{openclient-llm/Shared/**/*Skill*.swift,openclient-llm/Shared/Core/Net
   Never store an expanded prompt in the draft or user message.
 - Validate the selected package and context before accepting the send. On failure preserve draft, attachments and
   prior conversation; let the user retry or remove the selection. Never silently send without a requested skill.
+  Keep intermediate remote compaction summaries in memory. Persist only the final summary before dispatch, and
+  restore the previous summary and cursor if preparation is cancelled before the draft is accepted.
   Clear the selection on accepted send or chat change. Regeneration, retry, edit and fork never replay an activation.
 - Server chat models without function calling can receive manually selected instructions through ordinary streaming.
   Explain that further resource reads and automatic selection require tool support. Preserve existing on-device
@@ -124,6 +129,12 @@ applyTo: "{openclient-llm/Shared/**/*Skill*.swift,openclient-llm/Shared/Core/Net
   and total retained bytes across concurrent loads. Check declared sizes with overflow-safe arithmetic and actual
   output incrementally. Verify extracted sizes and checksums. Stop on cancellation, corruption or excess output.
   Server upload limits do not establish safe download sizes.
+- The reader accepts single-disk ZIP32 with stored or DEFLATE entries. Validate offsets and member ranges before
+  decoding, use zlib for bounded incremental DEFLATE and ZIPFoundation for CRC-32. Reject ZIP64 and unsupported
+  extensions. Limit archives to 4 MiB, 128 entries, 256 UTF-8 bytes per path, 512 KiB per file and 2 MiB expanded.
+  Reserve up to 32 MiB across readers, including potential text caches, and cap concurrent package loads at four.
+  Parse the required name and description as YAML scalars, including quoted, folded and block forms; never evaluate
+  tags, aliases or optional metadata. Limit front matter to 16 KiB.
 - Reject absolute paths, traversal, backslashes, controls, ambiguous or duplicate normalized paths, symbolic links,
   encrypted entries and unsupported archive structures. Resolve exact inventory entries only. Never resolve a
   model-provided string as a local path or URL. Read only validated UTF-8 text from an explicit allowlist including

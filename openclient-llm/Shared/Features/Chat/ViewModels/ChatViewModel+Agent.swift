@@ -11,14 +11,6 @@ import Foundation
 // MARK: - Agent streaming helpers
 
 extension ChatViewModel {
-    func agentToolDefinitions(for loadedState: LoadedState) -> [ToolDefinition] {
-        guard loadedState.selectedModel?.capabilities.contains(.functionCalling) == true else { return [] }
-        return makeToolRegistry(
-            webSearchEnabled: loadedState.effectiveSearch,
-            loadedState: loadedState
-        ).definitions
-    }
-
     func requestSystemPrompt(
         _ conversationSystemPrompt: String,
         modelCapabilities: [LLMModel.Capability],
@@ -34,8 +26,12 @@ extension ChatViewModel {
 
     func performAgentStreaming(_ context: SendMessageContext) async {
         guard case .loaded(let loadedState) = state, loadedState.chatID == context.chatID else { return }
+        if activeSkillRun == nil, context.selectedModel == loadedState.selectedModel {
+            activeSkillRun = makeSkillRun(in: loadedState)
+        }
         let registry = makeToolRegistry(
-            webSearchEnabled: context.webSearchEnabled, loadedState: loadedState, messages: context.messages
+            webSearchEnabled: context.webSearchEnabled, loadedState: loadedState,
+            messages: context.messages, skills: activeSkillRun
         )
         let toolContext = agentToolContext(for: context, registry: registry, state: loadedState)
         updateImageToolModelNames(registry: registry)
@@ -44,6 +40,8 @@ extension ChatViewModel {
         do {
             let useCase = try agentStreamUseCase ?? AgentStreamUseCase(repository: makeChatRepository(for: context))
             let allMessages = try await agentRequestMessages(context: context, registry: registry)
+            try Task.checkCancellation()
+            try activeSkillRun?.validate()
             let stream = useCase.execute(
                 messages: allMessages,
                 model: context.modelId,
@@ -53,14 +51,15 @@ extension ChatViewModel {
             )
 
             var reportedPromptTokens: Int?
-            var needsFreshContextEstimate = false
+            var needsFreshContextEstimate = activeSkillRun?.manual != nil
             for try await event in stream {
                 if context.selectedModel.isOnDevice && !toolContext.isConfigurationCurrent() {
                     throw CancellationError()
                 }
                 if case .promptUsage(let promptTokens) = event { reportedPromptTokens = promptTokens }
                 if case .toolCallStarted(let toolCall) = event,
-                   ["save_memory", "delete_memory", MCPToolSearchTool.name].contains(toolCall.function.name) {
+                   ["save_memory", "delete_memory", MCPToolSearchTool.name].contains(toolCall.function.name)
+                    || SkillTool.Operation(rawValue: toolCall.function.name) != nil {
                     needsFreshContextEstimate = true
                 }
                 guard !Task.isCancelled,
@@ -169,6 +168,7 @@ private extension ChatViewModel {
         guard case .loaded(var currentState) = state else { return }
         LogManager.error("performAgentStreaming failed type=\(type(of: error))")
         restoreRejectedDeviceTurn(in: &currentState)
+        activeSkillRun = nil
         if let index = currentState.messages.firstIndex(where: { $0.id == assistantMessageId }),
            currentState.messages[index].content.isEmpty,
            (currentState.messages[index].reasoningContent ?? "").isEmpty,
@@ -255,10 +255,14 @@ private extension ChatViewModel {
         return [ChatMessage(role: .system, content: requestContext.effectiveSystemPrompt)] + requestContext.messages
     }
 
+}
+
+extension ChatViewModel {
     func makeToolRegistry(
         webSearchEnabled: Bool,
         loadedState providedState: LoadedState? = nil,
-        messages: [ChatMessage]? = nil
+        messages: [ChatMessage]? = nil,
+        skills: SkillRun? = nil
     ) -> ToolRegistry {
         var tools: [any ChatToolProtocol] = [GetCurrentDatetimeTool()]
         if isPrivateChat == false {
@@ -277,10 +281,14 @@ private extension ChatViewModel {
             appendMCPTools(from: loadedState, to: &tools)
         }
         return ToolRegistry(
-            tools: tools, servers: state?.availableMCPServers ?? [], mcpAuthorizer: mcpAuthorizationCoordinator
+            tools: tools, servers: state?.availableMCPServers ?? [], mcpAuthorizer: mcpAuthorizationCoordinator,
+            skills: skills
         )
     }
 
+}
+
+private extension ChatViewModel {
     func resolvedLoadedState(_ providedState: LoadedState?) -> LoadedState? {
         if let providedState { return providedState }
         guard case .loaded(let loadedState) = state else { return nil }
@@ -446,6 +454,7 @@ private extension ChatViewModel {
     ) async {
         flushStreamingTextUpdates(for: assistantId)
         guard isActiveStream(assistantId), case .loaded(var finalState) = state else { return }
+        activeSkillRun = nil
         finalState.isStreaming = false
         finalState.isSearchingWeb = false
         finalState.activeToolCallIds = []

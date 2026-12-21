@@ -67,8 +67,12 @@ extension ChatViewModel {
             model: model
         ) else { return }
 
-        guard validateDeviceImages(loadedState.pendingAttachments, in: loadedState),
-              reserveModel(model, in: loadedState, sendingDraft: true) else { return }
+        guard validateDeviceImages(loadedState.pendingAttachments, in: loadedState) else { return }
+        if let selectedSkill {
+            prepareSkillSend(selectedSkill, text: text, model: model, snapshot: loadedState)
+            return
+        }
+        guard reserveModel(model, in: loadedState, sendingDraft: true) else { return }
         if activeAssistantMessageId != nil {
             cancelActiveStreaming()
             guard case .loaded(var loadedState) = state else { return }
@@ -119,10 +123,14 @@ extension ChatViewModel {
         return assistantMessage.id
     }
 
-    private func performSend(text: String, model: LLMModel, loadedState: inout LoadedState) {
+    func performSend(
+        text: String, model: LLMModel, loadedState: inout LoadedState,
+        capturedConfiguration: ChatModelConfiguration? = nil
+    ) {
         LogManager.info("sendMessage model=\(model.id) attachments=\(loadedState.pendingAttachments.count)")
 
-        let configuration = captureModelConfiguration(for: loadedState)
+        let configuration = capturedConfiguration ?? effectiveModelConfiguration(for: loadedState)
+        activeModelConfiguration = configuration
         let assistantId = prepareMessageState(text: text, model: model, loadedState: &loadedState)
         let currentMessages = loadedState.messages.filter { $0.id != assistantId }
         let systemPrompt = loadedState.systemPrompt

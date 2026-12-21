@@ -15,7 +15,7 @@ struct SettingsView: View {
 
     @Binding var requestedPresentation: SettingsPresentation?
 
-    @State var viewModel = SettingsViewModel()
+    @State var viewModel: SettingsViewModel
     @State var serverURL: String = ""
     @State var apiKey: String = ""
     @State var isAPIKeyVisible = false
@@ -24,6 +24,7 @@ struct SettingsView: View {
     @State private var isShowingUserProfile = false
     @State private var isShowingMemory = false
     @State private var isShowingTools = false
+    @State private var isShowingSkills = false
     @State private var isShowingModelParameters = false
     @State var isShowingCloudData = false
     @State var isShowingHelp = false
@@ -46,8 +47,9 @@ struct SettingsView: View {
 
     // MARK: - Init
 
-    init(requestedPresentation: Binding<SettingsPresentation?> = .constant(nil)) {
+    init(requestedPresentation: Binding<SettingsPresentation?> = .constant(nil), viewModel: SettingsViewModel? = nil) {
         _requestedPresentation = requestedPresentation
+        _viewModel = State(initialValue: viewModel ?? SettingsViewModel(skills: .shared))
     }
 
     // MARK: - View
@@ -301,6 +303,7 @@ private extension SettingsView {
                 toolsSection
                 webSearchSection(loadedState)
                 mcpSection(loadedState)
+                skillsSection(viewModel.skills)
                 supportSection(loadedState)
                 legalSection()
                 dangerSection()
@@ -316,6 +319,38 @@ private extension SettingsView {
 #if os(macOS)
                 .frame(width: 700, height: 500)
 #endif
+        }
+        .sheet(isPresented: $isShowingSkills) {
+            SkillsSheet(catalog: viewModel.skills, onRefresh: { viewModel.skills.refresh() })
+                .task { viewModel.skills.loadIfNeeded() }
+        }
+    }
+
+    func skillsSection(_ skills: SkillCatalog) -> some View {
+        let total = skills.items.count(where: \.isPortable)
+        return Section {
+            Button { isShowingSkills = true } label: {
+                settingsDestinationLabel("Manage Skills", systemImage: "books.vertical")
+            }
+            .buttonStyle(.plain)
+        } header: {
+            Text("Skills")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("""
+                    Requires a LiteLLM server with Skills Hub. Enable skills so the model can use their \
+                    instructions and resources in the chat.
+                    """)
+                if skills.isLoading {
+                    Text("Loading skills...")
+                } else if let message = skills.errorMessage {
+                    Label(message, systemImage: "exclamationmark.triangle")
+                } else if total == 1 {
+                    Text("\(skills.enabled.count) of 1 skill enabled.")
+                } else if total > 1 {
+                    Text("\(skills.enabled.count) of \(total) skills enabled.")
+                }
+            }
         }
     }
 
@@ -462,6 +497,4 @@ private extension SettingsView {
     }
 }
 
-#Preview {
-    SettingsView()
-}
+#Preview { SettingsView(viewModel: SettingsViewModel()) }

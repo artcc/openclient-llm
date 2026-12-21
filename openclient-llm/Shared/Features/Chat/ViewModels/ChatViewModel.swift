@@ -84,7 +84,7 @@ final class ChatViewModel {
     let exportConversationUseCase: ExportConversationUseCaseProtocol
     let branchConversationUseCase: BranchConversationUseCaseProtocol
     let getChatPreferencesUseCase: GetChatPreferencesUseCaseProtocol
-    private let saveSelectedModelUseCase: SaveSelectedModelUseCaseProtocol
+    let saveSelectedModelUseCase: SaveSelectedModelUseCaseProtocol
     let setWebSearchEnabledUseCase: SetWebSearchEnabledUseCaseProtocol
     let fetchMCPToolsUseCase: FetchMCPToolsUseCaseProtocol
     let settingsManager: SettingsManagerProtocol
@@ -134,6 +134,12 @@ final class ChatViewModel {
     var attachmentPreparationCount = 0
     var attachmentPreparationGeneration = 0
     var attachmentPreparationTask: Task<Void, Never>?
+    let skills: SkillCatalog
+    let skillRequester = UUID()
+    var selectedSkill: SkillInfo?
+    var skillPreparation: Task<Void, Never>?
+    @ObservationIgnored var skillObserver: NSObjectProtocol?
+    @ObservationIgnored var activeSkillRun: SkillRun?
 
     // MARK: - Init
 
@@ -141,6 +147,7 @@ final class ChatViewModel {
         conversation: Conversation? = nil,
         initialFolderID: UUID? = nil,
         isPrivateChat: Bool = false,
+        skills: SkillCatalog = SkillCatalog(),
         draftStore: ChatDraftStore = .shared,
         state: State = .loading,
         fetchModelsUseCase: FetchModelsUseCaseProtocol = FetchModelsUseCase(),
@@ -184,6 +191,7 @@ final class ChatViewModel {
             self.persistenceBase = existing
         }
         self.isPrivateChat = isPrivateChat
+        self.skills = skills
         self.draftStore = draftStore
         self.fetchModelsUseCase = fetchModelsUseCase
         self.deviceModels = deviceModels
@@ -226,6 +234,7 @@ final class ChatViewModel {
     }
 
     private func startObservingChanges() {
+        observeSkills()
         observeAppDataReset()
         observeMCPToolSettingsChanges()
         observeBuiltInToolSettingsChanges()
@@ -234,6 +243,9 @@ final class ChatViewModel {
     }
 
     isolated deinit {
+        if let skillObserver { NotificationCenter.default.removeObserver(skillObserver) }
+        skillPreparation?.cancel()
+        skills.withdraw(skillRequester)
         speechTask?.cancel()
         if speechTask != nil { playAudioUseCase.stop() }
         draftSaveTask?.cancel()
@@ -265,6 +277,7 @@ extension ChatViewModel {
     func send(_ event: Event) {
         guard !isPreparingAppHandoff else { return }
         if case .viewDisappeared = event {
+            resetSkillSelection()
             stopSpeaking()
             cancelRecording()
             cancelAttachmentPreparation()
@@ -338,6 +351,7 @@ extension ChatViewModel {
     }
 
     func resetAfterAppDataReset() {
+        resetSkillSelection()
         draftSaveTask?.cancel()
         pendingDrafts.removeAll()
         editingText = nil
@@ -429,6 +443,7 @@ extension ChatViewModel {
         }
         loadTask = nil
         refreshMCPTools()
+        refreshSkills()
     }
 
     func handleConfigurationEvent(_ event: Event) {
@@ -445,32 +460,6 @@ extension ChatViewModel {
         case .stopSpeakingTapped(let id): stopSpeaking(messageID: id)
         default: break
         }
-    }
-
-    func selectModel(_ model: LLMModel) {
-        guard case .loaded(var loadedState) = state else { return }
-        let deviceChange = model.isOnDevice || loadedState.isDeviceChat
-        if deviceChange {
-            guard !loadedState.isStreaming, !loadedState.isRecording, !loadedState.isStartingRecording,
-                  !loadedState.isTranscribing, loadedState.availableModels.contains(model) else { return }
-            cancelMCPDiscovery()
-            loadedState.deviceToolConsent = nil
-            loadedState.unavailableDeviceID = nil
-            loadedState.awaitingDeviceReplacement = false
-            loadedState.isLoadingMCPTools = false
-            clearMCPTools(scope: "", in: &loadedState)
-        }
-        LogManager.info("selectModel id=\(model.id)")
-        loadedState.selectedModel = model
-        refreshContextUsage(in: &loadedState)
-        state = .loaded(loadedState)
-        saveSelectedModelUseCase.execute(modelId: model.id)
-        if loadedState.conversation != nil {
-            loadedState.conversation?.modelId = model.id
-            state = .loaded(loadedState)
-            scheduleConversationPersistence()
-        }
-        if deviceChange { refreshToolsAfterModelChange(in: loadedState) }
     }
 
     func updateSystemPrompt(_ prompt: String) {

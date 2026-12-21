@@ -67,6 +67,7 @@ extension ChatViewModel {
         stopBackgroundPersistenceCheckpoints()
         resetStreamingTextUpdates()
         deviceTurn = nil
+        activeSkillRun = nil
         activeAssistantMessageId = nil
         streamTask = nil
         finishModelConfiguration()
@@ -453,6 +454,19 @@ extension ChatViewModel {
 
     func contextTools(for loadedState: LoadedState) -> [ToolDefinition] {
         agentToolDefinitions(for: loadedState)
+    }
+
+    func agentToolDefinitions(for loadedState: LoadedState) -> [ToolDefinition] {
+        guard loadedState.selectedModel?.capabilities.contains(.functionCalling) == true else { return [] }
+        var definitions = makeToolRegistry(
+            webSearchEnabled: loadedState.effectiveSearch,
+            loadedState: loadedState, skills: activeSkillRun
+        ).definitions
+        if activeSkillRun == nil, loadedState.selectedModel?.mode != .imageGeneration,
+           allowsServerTools(in: loadedState), !skills.permissions.isEmpty, skills.isCurrent {
+            definitions.append(SkillTool.Operation.search.definition)
+        }
+        return definitions
     }
 
     func generatedImageAttachment(

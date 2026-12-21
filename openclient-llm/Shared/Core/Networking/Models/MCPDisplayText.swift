@@ -46,14 +46,16 @@ nonisolated enum MCPDisplayText {
         return escaped
     }
 
-    static func wrappedToolResultForModel(_ value: String, maximumBytes: Int = .max) -> String {
+    static func wrappedToolResultForModel(
+        _ value: String, maximumBytes: Int = .max, requireContent: Bool = false
+    ) -> String {
         guard maximumBytes >= 2 else { return "" }
         let fullResult = encodedToolResult(value)
         guard fullResult.utf8.count > maximumBytes else { return fullResult }
         let marker = "\n[Tool result truncated]"
-        var lowerBound = 0
+        var lowerBound = requireContent ? 1 : 0
         var upperBound = value.count
-        var bestResult = encodedToolResult("")
+        var bestResult = requireContent ? "{}" : encodedToolResult("")
         while lowerBound <= upperBound {
             let candidateLength = (lowerBound + upperBound) / 2
             let candidate = String(value.prefix(candidateLength)) + marker

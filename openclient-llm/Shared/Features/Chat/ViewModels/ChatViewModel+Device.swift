@@ -172,6 +172,7 @@ extension ChatViewModel {
             }
             if current.deviceToolConsent != nil,
                current.selectedModel?.capabilities.contains(.functionCalling) != true {
+                resetSkillSelection()
                 current.deviceToolConsent = nil
                 cancelMCPDiscovery()
                 current.isLoadingMCPTools = false
@@ -209,6 +210,7 @@ extension ChatViewModel {
         if let consent {
             guard !snapshot.isStreaming, consent == serverToolOffer(for: snapshot) else { return }
         } else {
+            resetSkillSelection()
             cancelActiveStreaming()
             cancelMCPDiscovery()
         }
@@ -221,7 +223,10 @@ extension ChatViewModel {
         clearMCPTools(scope: "", in: &current)
         state = .loaded(current)
         LogManager.info("On-device chat server tools enabled=\(consent != nil)")
-        if consent != nil { refreshMCPTools() }
+        if consent != nil {
+            refreshMCPTools()
+            refreshSkills()
+        }
     }
 
     func canUseDeviceImages(in current: LoadedState) -> Bool {
@@ -333,6 +338,9 @@ extension ChatViewModel {
         turn.restoreSummary(in: &current)
         if original.conversation == nil && concurrent.isEmpty { current.conversation = nil }
         guard turn.sendingDraft else { return }
+        if let name = activeSkillRun?.manual?.name, allowsServerTools(in: current), skills.isCurrent {
+            selectedSkill = skills.enabled.first { $0.name == name }
+        }
         if original.conversation?.title.isEmpty == true && concurrent.isEmpty { current.conversation?.title = "" }
         current.inputText = original.inputText
         current.inputRevision += 1
@@ -345,6 +353,7 @@ extension ChatViewModel {
         guard let id = current.conversation?.modelId, current.selectedModel?.id != id else { return }
         if LLMModel.isDeviceID(id) {
             guard !current.isStreaming else { return }
+            resetSkillSelection()
             cancelMCPDiscovery()
             current.deviceToolConsent = nil
             current.isLoadingMCPTools = false
@@ -356,6 +365,7 @@ extension ChatViewModel {
                 current.conversation?.modelId = localID
             }
         } else if let model = current.availableModels.first(where: { $0.id == id }) {
+            resetSkillSelection()
             current.selectedModel = model
         }
     }

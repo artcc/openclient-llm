@@ -30,7 +30,7 @@ struct ChatInputLayout: Layout {
 
     private func frames(width: CGFloat?, subviews: Subviews) -> [CGRect] {
         guard subviews.count == 2 else { return [] }
-        let actions = subviews[0].sizeThatFits(.unspecified)
+        let actions = subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil))
         let availableWidth = width.flatMap { $0.isFinite ? $0 : nil } ?? (actions.width + 8 + minimumEntryWidth)
         let spacing: CGFloat = actions.width > 0 ? 8 : 0
         let wraps = actions.width + spacing + minimumEntryWidth > availableWidth

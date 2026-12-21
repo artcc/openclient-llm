@@ -316,6 +316,7 @@ extension ChatViewModel {
                     guard allowsServerTools(in: current) && !scopeChanged else { continue }
                 } else if scopeChanged {
                     cancelActiveStreaming()
+                    refreshSkills()
                 }
                 let needsRefresh = scopeChanged || mcpConfigurationNeedsRefresh()
                 if needsRefresh {

@@ -28,6 +28,8 @@ extension ChatViewModel {
             if !requestContext.effectiveSystemPrompt.isEmpty {
                 allMessages.insert(ChatMessage(role: .system, content: requestContext.effectiveSystemPrompt), at: 0)
             }
+            try Task.checkCancellation()
+            try activeSkillRun?.validate()
             let stream = useCase.execute(
                 messages: allMessages,
                 model: sendContext.modelId,
@@ -48,7 +50,7 @@ extension ChatViewModel {
             await finishStreaming(
                 assistantMessageId,
                 model: sendContext.modelId,
-                reportedPromptTokens: reportedPromptTokens
+                reportedPromptTokens: activeSkillRun == nil ? reportedPromptTokens : nil
             )
         } catch is CancellationError {
             if isActiveStream(assistantMessageId) { cancelActiveStreaming() }
@@ -96,6 +98,7 @@ private extension ChatViewModel {
            currentState.messages[index].attachments.isEmpty {
             currentState.messages.remove(at: index)
         }
+        activeSkillRun = nil
         currentState.isStreaming = false
         currentState.errorMessage = error.localizedDescription
         refreshContextUsage(in: &currentState)
@@ -139,6 +142,7 @@ private extension ChatViewModel {
         guard isActiveStream(assistantMessageId), case .loaded(var currentState) = state else { return }
         let updates = takeStreamingTextUpdates(for: assistantMessageId)
         applyStreamingTextUpdates(updates, to: &currentState, assistantMessageId: assistantMessageId)
+        activeSkillRun = nil
         currentState.isStreaming = false
         removeEmptyAssistantMessage(assistantMessageId, from: &currentState)
         refreshContextUsage(
