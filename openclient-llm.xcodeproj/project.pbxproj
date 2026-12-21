@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		801AB09D30D93F2900B68E7A /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 801AB09C30D93F2900B68E7A /* ZIPFoundation */; };
+		801AB09F30D93F3400B68E7A /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 801AB09E30D93F3400B68E7A /* ZIPFoundation */; };
 		8030C0FA30CE81E400619DE8 /* MLXHuggingFace in Frameworks */ = {isa = PBXBuildFile; productRef = 8030C0F930CE81E400619DE8 /* MLXHuggingFace */; };
 		8030C0FC30CE81E400619DE8 /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = 8030C0FB30CE81E400619DE8 /* MLXLLM */; };
 		8030C0FE30CE81E400619DE8 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = 8030C0FD30CE81E400619DE8 /* MLXLMCommon */; };
@@ -319,6 +321,7 @@
 				8084C87F2F9CC4D300F4BDC3 /* ConfettiSwiftUI in Frameworks */,
 				8042FA682F7B01E800F0E933 /* VoticeSDK in Frameworks */,
 				8030C0FE30CE81E400619DE8 /* MLXLMCommon in Frameworks */,
+				801AB09D30D93F2900B68E7A /* ZIPFoundation in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -335,6 +338,7 @@
 				8084C8812F9CC4DD00F4BDC3 /* ConfettiSwiftUI in Frameworks */,
 				8042FA6B2F7B01F800F0E933 /* VoticeSDK in Frameworks */,
 				8030C10430CE81F800619DE8 /* MLXLMCommon in Frameworks */,
+				801AB09F30D93F3400B68E7A /* ZIPFoundation in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -459,6 +463,7 @@
 				8030C0FD30CE81E400619DE8 /* MLXLMCommon */,
 				8030C10630CE826400619DE8 /* HuggingFace */,
 				8030C10B30CE828E00619DE8 /* Tokenizers */,
+				801AB09C30D93F2900B68E7A /* ZIPFoundation */,
 			);
 			productName = "openclient-llm";
 			productReference = 805E798B2F79AC9B0070CBB3 /* openclient-llm.app */;
@@ -493,6 +498,7 @@
 				8030C10330CE81F800619DE8 /* MLXLMCommon */,
 				8030C10830CE827100619DE8 /* HuggingFace */,
 				8030C10D30CE829D00619DE8 /* Tokenizers */,
+				801AB09E30D93F3400B68E7A /* ZIPFoundation */,
 			);
 			productName = "openclient-llm-macOS";
 			productReference = 8080773A2F7A66EF009BC8C4 /* OpenClient.app */;
@@ -628,6 +634,7 @@
 				8030C0F830CE81E400619DE8 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */,
 				8030C10530CE826400619DE8 /* XCRemoteSwiftPackageReference "swift-huggingface" */,
 				8030C10A30CE828E00619DE8 /* XCRemoteSwiftPackageReference "swift-transformers" */,
+				801AB09B30D93F2900B68E7A /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 805E798C2F79AC9B0070CBB3 /* Products */;
@@ -1477,6 +1484,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		801AB09B30D93F2900B68E7A /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/weichsel/ZIPFoundation.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.9.21;
+			};
+		};
 		8030C0F830CE81E400619DE8 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/ml-explore/mlx-swift-lm";
@@ -1540,6 +1555,16 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		801AB09C30D93F2900B68E7A /* ZIPFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 801AB09B30D93F2900B68E7A /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
+			productName = ZIPFoundation;
+		};
+		801AB09E30D93F3400B68E7A /* ZIPFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 801AB09B30D93F2900B68E7A /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
+			productName = ZIPFoundation;
+		};
 		8030C0F930CE81E400619DE8 /* MLXHuggingFace */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 8030C0F830CE81E400619DE8 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;

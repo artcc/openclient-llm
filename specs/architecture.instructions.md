@@ -55,7 +55,7 @@ View -> ViewModel -> UseCase -> Repository -> APIClient / local storage
 ## Structural Changes
 
 - New Swift files require the standard repository header and correct target inclusion.
-- Update `ARCHITECTURE.md` when targets, top-level ownership, layer responsibilities, or platform strategy intentionally
-  change. It is an overview, not a source inventory.
+- Check `ARCHITECTURE.md` before completing each change. Keep the overview current in the same change, following
+  the scope and style in `readme.instructions.md`.
 - Apply `concurrency.instructions.md`, `code-style.instructions.md`, and platform/UI specs in addition to this file when
   their scopes are involved.

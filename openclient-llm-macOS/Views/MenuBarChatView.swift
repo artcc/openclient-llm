@@ -19,7 +19,7 @@ struct MenuBarChatView: View {
     var onAuthorizationStateChanged: (Bool) -> Void = { _ in }
 
     @State private var chatId = UUID()
-    @State private var viewModel = ChatViewModel()
+    @State private var viewModel = ChatViewModel(skills: .shared)
     @State private var isOpeningInApp = false
 
     // MARK: - View
@@ -78,7 +78,7 @@ private extension MenuBarChatView {
             )
             Button {
                 viewModel.send(.stopStreamingTapped)
-                viewModel = ChatViewModel()
+                viewModel = ChatViewModel(skills: .shared)
                 chatId = UUID()
             } label: {
                 Image(systemName: "square.and.pencil")
@@ -111,7 +111,7 @@ private extension MenuBarChatView {
 
     func completeAppHandoff(conversation: Conversation?) {
         onOpenInApp(conversation)
-        viewModel = ChatViewModel()
+        viewModel = ChatViewModel(skills: .shared)
         chatId = UUID()
         isOpeningInApp = false
     }

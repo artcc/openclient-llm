@@ -289,6 +289,7 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
             defaults.removeObject(forKey: Keys.builtInToolEnabledPrefix + tool.rawValue)
         }
         defaults.removeObject(forKey: Keys.enabledMCPToolIds)
+        defaults.removeObject(forKey: Self.skillPreferencesKey)
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(Keys.mcpToolPermissionPrefix) {
             defaults.removeObject(forKey: key)
         }

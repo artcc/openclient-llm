@@ -145,8 +145,8 @@ offering and delegates purchases and restoration to RevenueCat, which owns trans
 | **APIClient** | Sends requests and streams responses from the configured LiteLLM/OpenAI-compatible server using `URLSession`. |
 
 `SettingsManager` exposes preferences from `UserDefaults` and delegates server configuration, credentials and the
-MCP authorization scope to `KeychainManager`. Remote Config and model downloads use separate network clients that
-do not inherit the configured server's credentials, custom headers or chat ID.
+authorization scope shared by MCP and Skills Hub to `KeychainManager`. Remote Config and model downloads use separate
+network clients that do not inherit the configured server's credentials, custom headers or chat ID.
 
 ## Platform Strategy
 
@@ -168,6 +168,8 @@ do not inherit the configured server's credentials, custom headers or chat ID.
 - **`WidgetsExtension-iOS/` / `WidgetsExtension-macOS/`** — Platform-owned plists and entitlements. Only the iOS extension
   enables complete Data Protection so sensitive widgets are hidden while the device is locked.
 - **`#if os(iOS)` / `#if os(macOS)`** — Used inside shared views for platform-specific UI variations.
+- Settings, Chat and Home reuse `AppSheet` for standard sheets with a Done action. macOS presents the skill preview
+  in a nested sheet; iOS and iPadOS use the catalog sheet's navigation stack.
 - The macOS main window uses its navigation sidebar to select chat folders. The sidebar and history share the scene's
   conversation list ViewModel; the detail pane displays the selected history or conversation.
 - On iOS and iPadOS, the Chats history, compact folder drawer and iPad tab sidebar share one scene-owned history
@@ -216,6 +218,27 @@ both `functionCalling` in the cached offer for the installed revision and a comp
 registry controls offline date, time and memory tools. Server tools require explicit consent scoped to the open chat,
 model and server authorization scope. Speech actions require separate confirmation.
 
+### Tool Discovery and Skills Hub
+
+`ToolRegistry` exposes eligible built-ins directly. For MCP, `search_mcp_tools` searches the discovered catalog
+locally. `AgentStreamUseCase` adds matching schemas to later rounds as context allows. Each round authorizes only
+the tools advertised in that request and batches MCP approval prompts before execution.
+
+Settings, Chat and the macOS menu bar share `SkillCatalog.shared`. It loads metadata through `SkillsRepository`
+and `APIClient` independently of MCP discovery. `SettingsManager` stores local enablement and fingerprints scoped
+to the server, authorization scope, skill identity and revision. On-device chats require server-tool consent even
+to search the cached catalog.
+
+`SkillRun` owns the selected packages for one model turn. Manual selection validates the package and context before
+accepting the draft and also works with server chat models without function calling. In the agent loop,
+`search_skills` searches enabled metadata locally. Later rounds can use `activate_skill` for a returned match and
+`read_skill_resource` for a listed text file. Skill content grants no tool permissions.
+
+The `SkillArchive` actor validates ZIP packages in memory and reads only `SKILL.md` and requested text resources.
+It never runs scripts or extracts files to disk. The agent preserves call IDs, names and brief status messages in
+conversation checkpoints. Raw skill arguments, instructions and resources stay out of drafts, summaries, persisted
+tool transcripts, backups and iCloud.
+
 ## Conversation Storage and Sync
 
 `ConversationListViewModel` displays local history before requesting synchronization. `ConversationRepository`
@@ -250,7 +273,7 @@ HomeView.onChange(pendingConversation)
     └── ChatView(shareItem: item)
             └── .task → processShareItemIfNeeded()
                     ├── viewModel.send(.inputChanged(text/url))
-                    ├── viewModel.send(.attachmentAdded(...)) per binary
+                    ├── viewModel.prepareSharedAttachments(...) → copies bytes before clearing the inbox
                     ├── ShareExtensionStore.clear()
                     └── HomeViewModel.send(.shareItemConsumed)
 ```

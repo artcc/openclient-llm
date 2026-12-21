@@ -19,8 +19,6 @@ struct AppIconSelectionView: View {
     let categories: [AppIcon.Category]
     let onSelect: (AppIcon) -> Void
 
-    @Environment(\.dismiss) private var dismiss
-
     private let columns = [
         GridItem(.adaptive(minimum: 88, maximum: 112), spacing: 16)
     ]
@@ -28,7 +26,7 @@ struct AppIconSelectionView: View {
     // MARK: - View
 
     var body: some View {
-        NavigationStack {
+        AppSheet(title: Text("App Icon")) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     selectedIconHeader
@@ -37,15 +35,6 @@ struct AppIconSelectionView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 24)
-            }
-            .navigationTitle(String(localized: "App Icon"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Done")) {
-                        dismiss()
-                    }
-                }
             }
         }
     }

@@ -19,18 +19,6 @@ struct MCPToolSearchTool: ChatToolProtocol {
             """
     }
 
-    static func guidedMessages(_ messages: [ChatMessage], tools: [ToolDefinition]) -> [ChatMessage] {
-        let guidance = guidance(for: tools)
-        guard !guidance.isEmpty else { return messages }
-        var request = messages
-        if let index = request.firstIndex(where: { $0.role == .system }) {
-            request[index].content += guidance
-        } else {
-            request.insert(ChatMessage(role: .system, content: guidance), at: 0)
-        }
-        return request
-    }
-
     let catalog: [MCPTool]
     let servers: [MCPServerInfo]
 

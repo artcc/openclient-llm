@@ -1,11 +1,9 @@
 ¡Hola! Esta actualización viene cargada de novedades.
 
-• Ya puedes chatear sin conexión en un iPhone, iPad o Mac compatible con Apple Intelligence o con un modelo MLX descargado. No necesitas configurar un servidor.
-• En Modelos puedes consultar qué modelos son compatibles con tu dispositivo y cuánto ocupa cada descarga. También puedes pausar y reanudar las descargas o eliminar modelos sin perder tus chats.
-• Puedes elegir un modelo del dispositivo para una conversación existente o usarlo por defecto en los chats nuevos. OpenClient te pedirá confirmación antes de pasar de un modelo del dispositivo a uno del servidor.
-• Los modelos compatibles pueden consultar la fecha y la hora y usar la memoria sin conexión. Si tienes un servidor configurado, puedes activar o desactivar sus herramientas en cada chat.
-• Los modelos compatibles ahora buscan y cargan las herramientas MCP cuando las necesitan, lo que deja más espacio para el historial del chat.
-• En Ajustes → Apariencia puedes elegir el modo claro, el oscuro o dejar que OpenClient siga la apariencia del sistema.
+• Ya puedes usar las habilidades de LiteLLM Skills Hub en tus chats. En Ajustes → Habilidades puedes revisar sus instrucciones y activar las que te interesen.
+• Escribe / en el chat y elige una habilidad para tu próximo mensaje. También puedes seleccionarla desde el menú de acciones del chat.
+• Los modelos compatibles con herramientas pueden elegir automáticamente entre las habilidades activadas y consultar sus archivos de texto cuando los necesiten. Si usas un modelo del dispositivo, tú decides si le das acceso al servidor en ese chat.
+• En el iPad, el logotipo y el nombre de OpenClient aparecen sobre el buscador de la barra lateral. En el Mac, el chat rápido se identifica con el logotipo monocromo de OpenClient en la barra de menús.
 • También hemos corregido errores y pulido pequeños detalles para que la app sea más fiable en el día a día.
 
 Gracias por seguir apoyándonos y por ayudarnos a crear juntos el mejor cliente posible para modelos de lenguaje.

@@ -10,9 +10,6 @@ import SwiftUI
 
 extension ChatView {
     func mcpToolsSheet() -> some View {
-        MCPToolsSheet(viewModel: viewModel, isPresented: $showMCPSheet)
-            #if os(macOS)
-            .frame(minWidth: 500, maxWidth: 500, minHeight: 460, maxHeight: 460)
-            #endif
+        MCPToolsSheet(viewModel: viewModel)
     }
 }

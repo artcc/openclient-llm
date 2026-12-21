@@ -43,6 +43,32 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 - For the macOS menu bar button, use the 18 pt monochrome `MenuBarLogo` vector template so AppKit controls its tint.
   Keep the button's accessibility label as “OpenClient”.
 
+## Modal Sheets
+
+- Use the same presentation for the same task wherever it opens. For standard sheets with Done, reuse `AppSheet`
+  from `Shared/Core/Views`. It owns the `NavigationStack`, title, toolbar, sizing and dismissal. Present it directly
+  from `.sheet` without a second navigation stack, custom header, divider or competing frame at the call site.
+- On iPhone, use system sheet sizing, an inline navigation title and native toolbar actions. Keep the content
+  scrollable when the keyboard or Dynamic Type reduces the available space.
+- On iPad, use the same navigation and actions as on iPhone. Let the system adapt the sheet to the available
+  window width, including multitasking. Preserve the current selection and draft across size changes.
+- On Mac, use 700 × 500 points for app-owned Settings sheets and the same views opened elsewhere. Use the native
+  navigation title and toolbar. Fill the space below the title even during loading, empty and error states.
+  Keep the title and actions visible while the content scrolls.
+- Use Done in `.confirmationAction` for informational sheets and screens where changes take effect immediately.
+  Place Refresh, Add or Reset in `.sheetAction` (`.automatic` on macOS, `.topBarLeading` on iOS and iPadOS).
+  Verify that both actions are visible and usable in a presented sheet, including with an empty list. macOS can
+  omit `.primaryAction` alongside `.confirmationAction`. Keep refresh progress in place. Reserve `.cancellationAction`
+  for cancellation. On macOS, Escape dismisses without applying a draft when a focused control does not handle it.
+  Block Done, Escape and interactive dismissal while the Tip Jar is processing a purchase or restore.
+- For draft editors, use native Cancel and Save or Done actions in `.cancellationAction` and `.confirmationAction`.
+  Disable confirmation for invalid input. Only explicit confirmation applies edits. Keep the Model Parameters
+  editor's Reset and Done behavior described below.
+- For a detail pushed within a sheet, use native Back and keep search and filters on the list. When a separate
+  sheet is needed, present it from the current sheet and dismiss only that level. Follow `skills.instructions.md`
+  for skill preview navigation and preserve the parent state when returning.
+- Leave system dialogs, pickers and SDK-owned presentations such as Votice under their respective owners.
+
 ## Interaction
 
 - Keep new or changed motion restrained, interruptible, and tied to meaningful state changes. Respect Reduce Motion when
@@ -165,6 +191,7 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 ## Advanced Server Settings
 
 - Settings > Server opens Advanced Server Settings as a native shared sheet, with Send Chat ID above Custom Headers.
+- Use the [draft editor layout](#modal-sheets) with Cancel and Done on all platforms.
 - Send Chat ID is disabled by default and reveals a header-name field when enabled. Explain that the option is needed only
   for servers requiring a conversation identifier, that OpenClient supplies a stable ID for each chat, and that model listing
   and connection tests omit it. Never ask the user to enter the ID value. Validate the name and collisions with static headers.

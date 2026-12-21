@@ -36,7 +36,9 @@ nonisolated struct AgentToolContext: Sendable {
     ) {
         self.toolRegistry = toolRegistry
         self.additionalExecutionTime = additionalExecutionTime
-        self.isConfigurationCurrent = isConfigurationCurrent
+        self.isConfigurationCurrent = {
+            isConfigurationCurrent() && toolRegistry.skillState?.loader.isCurrent() != false
+        }
     }
 }
 
@@ -146,7 +148,8 @@ nonisolated struct AgentLoopContext: Sendable {
     let model: String
     let parameters: ModelParameters
     let contextWindowTokens: Int?
-    let toolRegistry: ToolRegistry
+    var toolRegistry: ToolRegistry
+    var loadedMCP: [String] = []
     let isConfigurationCurrent: @MainActor @Sendable () -> Bool
     let timeoutController: AgentTimeoutController
     let continuation: AsyncThrowingStream<AgentEvent, Error>.Continuation
@@ -157,27 +160,26 @@ private nonisolated struct AgentRoundContext: Sendable {
     let promptTokens: Int?
     let advertised: [ToolDefinition]
     let nextIsFinal: Bool
-    let loop: AgentLoopContext
 }
 
 // MARK: - Private
 
 private extension AgentStreamUseCase {
     func runAgentLoop(messages: [ChatMessage], context: AgentLoopContext) async throws {
+        var context = context
         var conversationMessages = messages
         var toolCallCount = 0
         var aggregateUsage = TokenUsage()
         var forceFinalResponse = false
-        var loadedMCP: [String] = []
 
         for iteration in 1...Self.maxIterations {
             try Task.checkCancellation()
             LogManager.debug("agentLoop iteration=\(iteration) messages=\(conversationMessages.count)")
-            let tools = forceFinalResponse ? [] : context.toolRegistry.definitions(loadingMCP: loadedMCP)
+            let tools = forceFinalResponse ? [] : context.toolRegistry.definitions(loadingMCP: context.loadedMCP)
             let requestMessages = try rebudgetedMessages(
                 conversationMessages, contextWindowTokens: context.contextWindowTokens, tools: tools
             )
-            let guided = MCPToolSearchTool.guidedMessages(requestMessages, tools: tools)
+            let guided = ToolRegistry.guidedMessages(requestMessages, tools: tools)
             let round = try await request(context: context, messages: guided, tools: tools)
             let response = round.response
             aggregateUsage = emitUsage(response.usage, aggregate: aggregateUsage, continuation: context.continuation)
@@ -196,10 +198,10 @@ private extension AgentStreamUseCase {
                     choice: choice,
                     conversationMessages: &conversationMessages,
                     toolCallCount: &toolCallCount,
-                    loadedMCP: &loadedMCP,
-                    context: AgentRoundContext(
+                    context: &context,
+                    round: AgentRoundContext(
                         requestMessages: requestMessages, promptTokens: response.usage?.promptTokens,
-                        advertised: tools, nextIsFinal: iteration + 1 == Self.maxIterations, loop: context
+                        advertised: tools, nextIsFinal: iteration + 1 == Self.maxIterations
                     )
                 )
             } else if try await handleFinalChoice(
@@ -222,13 +224,13 @@ private extension AgentStreamUseCase {
         choice: ChatCompletionResponse.Choice,
         conversationMessages: inout [ChatMessage],
         toolCallCount: inout Int,
-        loadedMCP: inout [String],
-        context: AgentRoundContext
+        context: inout AgentLoopContext,
+        round: AgentRoundContext
     ) async throws -> Bool {
         guard let toolCalls = choice.message.toolCalls, Set(toolCalls.map(\.id)).count == toolCalls.count else {
             throw AgentStreamError.invalidResponse
         }
-        guard try yieldNativeImages(choice, continuation: context.loop.continuation) else {
+        guard try yieldNativeImages(choice, continuation: context.continuation) else {
             throw CancellationError()
         }
         let remaining = max(0, Self.maxToolCalls - toolCallCount)
@@ -237,42 +239,39 @@ private extension AgentStreamUseCase {
         let rejected = Array(toolCalls.dropFirst(executableCount))
         toolCallCount += executable.count
         let assistant = ChatMessage(role: .assistant, content: choice.message.content ?? "", toolCalls: toolCalls)
-        let willForceFinal = context.nextIsFinal || toolCallCount >= Self.maxToolCalls || !rejected.isEmpty
-        let nextTools = willForceFinal ? [] : context.loop.toolRegistry.definitions
+        let willForceFinal = round.nextIsFinal || toolCallCount >= Self.maxToolCalls || !rejected.isEmpty
+        let nextTools = willForceFinal ? [] : context.toolRegistry.definitions
         let toolPlaceholders = toolCalls.map {
             ChatMessage(role: .tool, content: "", toolCallId: $0.id, toolName: $0.function.name)
         }
         let budget = toolRoundBudget(
-            requestMessages: context.requestMessages, promptTokens: context.promptTokens,
-            contextWindowTokens: context.loop.contextWindowTokens,
-            tools: context.advertised
+            requestMessages: round.requestMessages, promptTokens: round.promptTokens,
+            contextWindowTokens: context.contextWindowTokens, tools: round.advertised
         )
         let resultLimit = try toolResultCharacterLimit(
             budget: budget, transcript: [assistant] + toolPlaceholders, tools: nextTools, resultCount: toolCalls.count
         )
         let executedResults = try await authorizedToolResults(
-            executable,
-            advertised: context.advertised,
-            context: context.loop,
-            maximumCharacters: resultLimit
+            executable, advertised: round.advertised, context: context, maximumCharacters: resultLimit
         )
         try Task.checkCancellation()
-        guard context.loop.isConfigurationCurrent() else { throw AgentStreamError.configurationChanged }
+        guard context.isConfigurationCurrent() else { throw AgentStreamError.configurationChanged }
         let results = orderedResults(
-            toolCalls: toolCalls,
-            executed: executedResults,
-            rejected: rejected,
-            maximumBytes: resultLimit
+            toolCalls: toolCalls, executed: executedResults, rejected: rejected, maximumBytes: resultLimit
         )
         var transcript = [assistant] + results.map(toolMessage)
-        if !loadedMCP.isEmpty || results.contains(where: { !$0.executionResult.mcpMatches.isEmpty }) {
-            loadedMCP = willForceFinal ? [] : selectMCPTools(
-                results, previous: loadedMCP, context: context.loop, transcript: transcript, budget: budget
+        try applySkillResults(
+            results, to: &transcript, registry: &context.toolRegistry, budget: budget, isFinal: willForceFinal
+        )
+        if !context.loadedMCP.isEmpty || results.contains(where: { !$0.executionResult.mcpMatches.isEmpty }) {
+            context.loadedMCP = willForceFinal ? [] : selectMCPTools(
+                results, previous: context.loadedMCP, context: context, transcript: transcript, budget: budget
             )
-            updateSearchResults(in: &transcript, results: results, loaded: loadedMCP, maximumBytes: resultLimit)
+            updateSearchResults(in: &transcript, results: results, loaded: context.loadedMCP, maximumBytes: resultLimit)
         }
         conversationMessages.append(contentsOf: transcript)
-        context.loop.continuation.yield(.transcriptAppended(transcript))
+        let checkpoint = skillSafeCheckpoint(transcript, state: context.toolRegistry.skillState)
+        context.continuation.yield(.transcriptAppended(checkpoint))
         return willForceFinal
     }
 
@@ -289,6 +288,10 @@ private extension AgentStreamUseCase {
         let authorized = outcomes.compactMap { outcome -> ToolRegistry.AuthorizedInvocation? in
             guard case .authorized(let invocation) = outcome else { return nil }
             return invocation
+        }
+        if maximumCharacters == 0,
+           authorized.contains(where: { SkillTool.Operation(rawValue: $0.toolCall.function.name) != nil }) {
+            throw ChatContextError.latestTurnExceedsContextWindow
         }
         let denied = outcomes.compactMap { outcome -> ToolCallResult? in
             guard case .denied(let toolCall, let reason) = outcome else { return nil }
@@ -319,7 +322,7 @@ private extension AgentStreamUseCase {
     ) async throws -> [ToolCallResult] {
         try await withThrowingTaskGroup(of: ToolCallResult.self) { group in
             for invocation in invocations {
-                continuation.yield(.toolCallStarted(invocation.toolCall))
+                continuation.yield(.toolCallStarted(skillSafeCall(invocation.toolCall)))
                 group.addTask {
                     try await executeToolCall(
                         invocation,
@@ -336,7 +339,7 @@ private extension AgentStreamUseCase {
                 results.append(bounded)
                 continuation.yield(.toolCallCompleted(
                     toolCallId: bounded.toolCallId,
-                    result: bounded.executionResult.text,
+                    result: skillSafeStatus(bounded.toolName, text: bounded.executionResult.text),
                     searchResults: bounded.executionResult.searchResults
                 ))
             }

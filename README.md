@@ -51,7 +51,7 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 | **On Device** | Chat offline with Apple Intelligence or a downloaded MLX model on a compatible iPhone, iPad, or Mac. |
 | **Your server** | Connect to LiteLLM, Ollama, or another server that implements the OpenAI-compatible endpoints you use. |
 | **Rich conversations** | Stream Markdown, attach images and PDFs, use speech features, and generate images with compatible models. |
-| **Tools and agents** | Use server-configured web search, function calling, and MCP tools exposed through LiteLLM. |
+| **Tools and agents** | Use server-configured web search, function calling, MCP tools, and skills from LiteLLM Skills Hub. |
 | **Apple ecosystem** | Sync with iCloud and use Share Sheet, Shortcuts, widgets, Control Center, and the macOS menu bar companion. |
 | **Open source** | Review, modify, and share the complete project under the GNU AGPL v3.0. |
 
@@ -66,8 +66,9 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 - Generate images with dedicated LiteLLM image models and receive images returned in chat-completion streams
 - Web search powered by your server's configured provider (Brave, Firecrawl, and more)
 - Agentic tool-calling loop for models that support function calling
-- Compatible on-device models can use date, time and memory offline. Enable server tools per chat for configured web search, image tools and MCP. Manage individual built-ins in **Settings → Tools**.
+- Compatible on-device models can use date, time and memory offline. Enable server tools per chat for configured web search, image tools, MCP and Skills Hub. Manage individual built-ins in **Settings → Tools**.
 - MCP (Model Context Protocol) tools — connect to external services (GitHub, filesystems, databases, and more) through MCP servers configured on your LiteLLM backend; discover, enable, and execute them from the chat input bar
+- **[LiteLLM Skills Hub](LiteLLM.md#skills-hub)** — preview and enable skills in **Settings → Skills** or from the chat input bar. Type `/name` and select a suggestion to include the skill's instructions in your next message. Models with function calling can also find and activate enabled skills automatically and read their text resources on demand. OpenClient never runs scripts from skill packages.
 - Favourite any message to bookmark it and jump back instantly
 - Custom system prompt and model parameters (temperature, max tokens, top-p) per conversation
 
@@ -115,6 +116,7 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 | Liquid Glass | Design language (iOS 26+) |
 | async/await | Concurrency |
 | URLSession + SSE | Networking & streaming |
+| ZIPFoundation + zlib | CRC-32 verification and in-memory decompression of skill packages |
 | Keychain | Secure storage |
 | SwiftLintPlugins | Build-time code linting |
 | ConfettiSwiftUI | Tip-jar celebration effect |

@@ -19,6 +19,7 @@ final class MockCompactConversationUseCase: CompactConversationUseCaseProtocol, 
     var onExecute: ((Int, CompactionConfiguration) -> Void)?
     private(set) var callCount = 0
     private(set) var receivedConfigurations: [CompactionConfiguration] = []
+    private(set) var receivedMessages: [[ChatMessage]] = []
 
     // MARK: - Execute
 
@@ -28,6 +29,7 @@ final class MockCompactConversationUseCase: CompactConversationUseCaseProtocol, 
     ) async throws -> CompactedConversation? {
         callCount += 1
         receivedConfigurations.append(configuration)
+        receivedMessages.append(messages)
         onExecute?(callCount, configuration)
         if let error { throw error }
         return results.isEmpty ? result : results.removeFirst()

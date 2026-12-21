@@ -12,22 +12,12 @@ struct HelpView: View {
     // MARK: - Properties
 
     @State private var didResetTips = false
-    @Environment(\.dismiss) private var dismiss
 
     // MARK: - View
 
     var body: some View {
-        NavigationStack {
+        AppSheet(title: Text("Help")) {
             helpContent
-                .navigationTitle(String(localized: "Help"))
-#if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-#endif
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(String(localized: "Done")) { dismiss() }
-                    }
-                }
         }
     }
 }

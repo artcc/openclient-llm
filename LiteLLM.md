@@ -1,16 +1,17 @@
 # Running LiteLLM with Docker
 
-This guide shows how to self-host [LiteLLM](https://docs.litellm.ai) as an OpenAI-compatible proxy using Docker Compose so you can use it as a backend with OpenClient. It covers the full stack: Postgres for persistence, a reference `config.yaml` with both local (Ollama) and cloud models, and common operational commands.
+This example runs [LiteLLM](https://docs.litellm.ai) and PostgreSQL with Docker Compose. It routes chat requests to
+an existing Ollama server and includes optional examples for OpenAI, DeepSeek and web search.
 
-Configure OpenClient with the proxy root, for example `http://your-server:4000`, not
-`http://your-server:4000/v1`. OpenClient appends endpoint paths verbatim: core requests use `/models`,
-`/model/info`, and `/chat/completions`; audio and search requests use their explicit `/v1/...` paths.
+Create a directory for `docker-compose.yml`, `.env` and `config.yaml`. Run the commands below from that directory.
+The example publishes the gateway on `127.0.0.1:4000`. For remote clients, use a private network or an HTTPS reverse
+proxy and restrict access to the admin dashboard.
 
 ## Reference
 
-- https://docs.litellm.ai/docs/proxy/deploy
-- https://docs.litellm.ai/docs/proxy/configs
-- https://github.com/BerriAI/litellm
+- [Docker quickstart](https://docs.litellm.ai/docs/proxy/docker_quick_start)
+- [Proxy configuration](https://docs.litellm.ai/docs/proxy/configs)
+- [Virtual keys](https://docs.litellm.ai/docs/proxy/virtual_keys)
 
 ## docker-compose.yml
 
@@ -22,10 +23,10 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: litellm
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: litellm
     volumes:
-      - /opt/docker/litellm/pgdata:/var/lib/postgresql/data
+      - ./pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U litellm -d litellm"]
       interval: 10s
@@ -33,25 +34,25 @@ services:
       retries: 5
 
   litellm:
-    image: docker.litellm.ai/berriai/litellm-database:main-stable
+    image: docker.litellm.ai/berriai/litellm:latest
     container_name: litellm
     restart: unless-stopped
     depends_on:
       litellm-db:
         condition: service_healthy
     volumes:
-      - /opt/docker/litellm/config.yaml:/app/config.yaml
+      - ./config.yaml:/app/config.yaml:ro
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
     environment:
-      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
-      DATABASE_URL: ${DATABASE_URL}
-      OPENAI_API_KEY: ${OPENAI_API_KEY}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
-      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
-      FIRECRAWL_API_KEY: ${FIRECRAWL_API_KEY}
-      BRAVE_API_KEY: ${BRAVE_API_KEY}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?Set LITELLM_SALT_KEY in .env}
+      DATABASE_URL: postgresql://litellm:${POSTGRES_PASSWORD}@litellm-db:5432/litellm
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      FIRECRAWL_API_KEY: ${FIRECRAWL_API_KEY:-}
+      BRAVE_API_KEY: ${BRAVE_API_KEY:-}
+      LINKUP_API_KEY: ${LINKUP_API_KEY:-}
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -59,67 +60,66 @@ services:
 
 ## Reference .env
 
+For a **new installation**, generate three different values with `openssl rand -hex 32`. Use the hex password
+directly in the database URL above. Keep `.env` private and outside version control. Back up `LITELLM_SALT_KEY`
+with your secrets: changing it makes stored provider credentials unreadable.
+
 ```env
-LITELLM_MASTER_KEY=sk-your-master-key
-POSTGRES_PASSWORD=your-postgres-password
-DATABASE_URL=postgresql://litellm:your-postgres-password@litellm-db:5432/litellm
-OPENAI_API_KEY=your-openai-api-key
-ANTHROPIC_API_KEY=your-anthropic-api-key
-GOOGLE_API_KEY=your-google-api-key
-DEEPSEEK_API_KEY=your-deepseek-api-key
-FIRECRAWL_API_KEY=your-firecrawl-api-key
-BRAVE_API_KEY=your-brave-api-key
+LITELLM_MASTER_KEY=sk-REPLACE_WITH_FIRST_HEX_VALUE
+LITELLM_SALT_KEY=sk-REPLACE_WITH_SECOND_HEX_VALUE
+POSTGRES_PASSWORD=REPLACE_WITH_THIRD_HEX_VALUE
+
+# Fill in only the providers you use.
+OPENAI_API_KEY=
+DEEPSEEK_API_KEY=
+FIRECRAWL_API_KEY=
+BRAVE_API_KEY=
+LINKUP_API_KEY=
 ```
 
 ## Reference config.yaml
 
-Create at `/opt/docker/litellm/config.yaml`:
+Keep only the models you have access to. For a local-only setup, keep the Ollama entry and remove the cloud
+entries and the entire `search_tools` section. For cloud-only use, remove the Ollama entry.
+
+Set `api_base` to the [Ollama](https://docs.litellm.ai/docs/providers/ollama) address **as seen from the LiteLLM
+container**, without `/v1`. The example assumes an Ollama service named `ollama` on the same Docker network.
+For a server running on the Docker host, use `http://host.docker.internal:11434` if it listens on an interface
+reachable from the container. `localhost` inside the container points to LiteLLM itself.
 
 ```yaml
 model_list:
-  # Ollama — Google
+  # Chat — Ollama
   - model_name: gemma4:12b
     litellm_params:
       model: ollama_chat/gemma4:12b
-      api_base: http://your_ollama_ip_server:11434
+      api_base: http://ollama:11434
 
-  # DeepSeek
+  # Chat — DeepSeek
   - model_name: deepseek-v4-flash
     litellm_params:
       model: deepseek/deepseek-v4-flash
       api_key: os.environ/DEEPSEEK_API_KEY
 
-  - model_name: deepseek-v4-pro
-    litellm_params:
-      model: deepseek/deepseek-v4-pro
-      api_key: os.environ/DEEPSEEK_API_KEY
-
-  # OpenAI
+  # Chat — OpenAI
   - model_name: gpt-5.6-sol
     litellm_params:
       model: openai/gpt-5.6-sol
       api_key: os.environ/OPENAI_API_KEY
 
-  - model_name: gpt-5.6-terra
-    litellm_params:
-      model: openai/gpt-5.6-terra
-      api_key: os.environ/OPENAI_API_KEY
-
-  - model_name: gpt-5.6-luna
-    litellm_params:
-      model: openai/gpt-5.6-luna
-      api_key: os.environ/OPENAI_API_KEY
-
+  # Text to speech
   - model_name: tts-1
     litellm_params:
       model: openai/tts-1
       api_key: os.environ/OPENAI_API_KEY
 
+  # Speech to text
   - model_name: gpt-4o-mini-transcribe
     litellm_params:
       model: openai/gpt-4o-mini-transcribe
       api_key: os.environ/OPENAI_API_KEY
 
+  # Image generation
   - model_name: gpt-image-2
     litellm_params:
       model: openai/gpt-image-2
@@ -151,75 +151,89 @@ litellm_settings:
   route_all_chat_openai_to_responses: true
 ```
 
-## Operational notes
+## Start the gateway
 
-Prepare the data directory:
+For a self-contained local example, add this service under `services:` in `docker-compose.yml` if you do not
+already run Ollama. Docker Compose makes it reachable at `http://ollama:11434` without publishing another port.
 
-```bash
-sudo mkdir -p /opt/docker/litellm
-sudo chown -R 1000:1000 /opt/docker/litellm
+```yaml
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ./ollama-data:/root/.ollama
 ```
 
-Create the configuration file:
-
-```bash
-sudo nano /opt/docker/litellm/config.yaml
-```
-
-Start the service:
+Start the services and check readiness. The first startup can take a moment while LiteLLM prepares the database.
 
 ```bash
 docker compose up -d
+docker compose ps
+curl -fsS http://127.0.0.1:4000/health/readiness
 ```
 
-Verify the proxy is running:
+If you added the Ollama service above, download the model before sending the first request:
 
 ```bash
-curl http://localhost:4000/health/readiness
+docker compose exec ollama ollama pull gemma4:12b
 ```
 
-List available models:
+## Create a virtual key and test chat
+
+Open [the admin dashboard](http://127.0.0.1:4000/ui). For this setup, sign in as `admin` with `LITELLM_MASTER_KEY`.
+Go to **Virtual Keys → Create New Key** and grant access to the models you need. Keep the master key for
+administration. Give each client its own virtual key.
+
+In Bash, enter the virtual key when prompted. Use the same terminal for the examples below.
 
 ```bash
-curl http://localhost:4000/models \
-  -H "Authorization: Bearer sk-your-master-key"
+LITELLM_URL=http://127.0.0.1:4000
+read -rsp "LiteLLM virtual key: " LITELLM_API_KEY
+echo
+curl -fsS "$LITELLM_URL/models" -H "Authorization: Bearer $LITELLM_API_KEY"
 ```
 
-Test a chat completion against a local model:
+Use a chat model ID from the list. If you choose a cloud model, the request may incur provider charges.
 
 ```bash
-curl http://localhost:4000/chat/completions \
+curl -fsS "$LITELLM_URL/chat/completions" \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer sk-your-master-key" \
+  -H "Authorization: Bearer $LITELLM_API_KEY" \
   -d '{
-    "model": "qwen3:14b",
+    "model": "gemma4:12b",
     "messages": [{"role": "user", "content": "Hello"}]
   }'
 ```
 
-Internal DNS (e.g. Pi-hole):
+## Skills Hub
 
-- `litellm.yourdomain.com` → `192.168.x.x`
+The optional [Skills Hub API](https://docs.litellm.ai/docs/skills_gateway/api) requires LiteLLM **1.110.0 or later**
+and up-to-date database migrations. Use the gateway root for these routes.
 
-## Notes
+If chat works but the catalog returns `403`, check the virtual key's **Allowed Routes**. For example, a key
+restricted to `llm_api_routes` may also need `/skill-hub/skills` to list the catalog. Check the individual routes
+for the operations you need:
 
-- `LITELLM_MASTER_KEY` must start with `sk-`. Generate one with:
+| Request | Purpose |
+|---|---|
+| `GET /skill-hub/skills` | List visible skills |
+| `GET /skill-hub/skills/{name}` | Read metadata |
+| `GET /skill-hub/skills/{name}/content` | Preview `SKILL.md` |
+| `GET /skill-hub/skills/{name}/archive` | Download the portable ZIP |
+
+Test with the client's virtual key:
 
 ```bash
-echo "sk-$(openssl rand -hex 32)"
+curl -fsS "$LITELLM_URL/skill-hub/skills?offset=0&limit=100" \
+  -H "Authorization: Bearer $LITELLM_API_KEY"
 ```
 
-  It is used in the `Authorization` header for every API call:
+If the catalog loads but a private skill is missing, check [Allowed Skills](https://docs.litellm.ai/docs/skills_gateway/access)
+on the key and its team. When both specify a list, the skill must appear on both.
 
-```bash
-Authorization: Bearer sk-xxxxxxxx...
-```
+## Operational notes
 
-Any client (app, n8n, curl, etc.) must include it to use LiteLLM.
-
-- `host.docker.internal` resolves to the host IP via `extra_hosts`, required for LiteLLM to reach Ollama running on the host.
-- The `litellm-database` image includes Postgres support for virtual keys and cost tracking. Use `litellm:main-stable` if you don't need a database.
-- The admin dashboard is available at `https://litellm.yourdomain.com/ui`.
-- OpenClient's basic model listing and chat work without `/model/info`; model metadata and capabilities are then best-effort.
-- Image output is supported when a configured model/provider returns image data in chat-completion stream chunks.
-  OpenClient does not call LiteLLM's dedicated image-generation endpoint.
+- Check startup errors with `docker compose logs --tail=100 litellm`.
+- After changing `config.yaml`, restart the proxy with `docker compose restart litellm`. After editing `.env`, run `docker compose up -d` to apply the new environment.
+- PostgreSQL stores its data in `./pgdata`. Keep the original data path and credentials when adapting an existing installation.
+- The example follows the Docker quickstart's `latest` tag. Pin a tested release or digest and back up the database before upgrading a persistent deployment.

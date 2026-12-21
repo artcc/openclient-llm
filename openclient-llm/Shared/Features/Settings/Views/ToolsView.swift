@@ -12,30 +12,18 @@ struct ToolsView: View {
     // MARK: - Properties
 
     @State private var viewModel = ToolsViewModel()
-    @Environment(\.dismiss) private var dismiss
 
     // MARK: - View
 
     var body: some View {
-        NavigationStack {
-            Group {
-                switch viewModel.state {
-                case .loading:
-                    ProgressView()
-                        .accessibilityLabel(String(localized: "Loading tools..."))
-                        .tint(.secondary)
-                case .loaded(let loadedState):
-                    toolsList(loadedState)
-                }
-            }
-            .navigationTitle(String(localized: "Tools"))
-#if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-#endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Done")) { dismiss() }
-                }
+        AppSheet(title: Text("Tools")) {
+            switch viewModel.state {
+            case .loading:
+                ProgressView()
+                    .accessibilityLabel(String(localized: "Loading tools..."))
+                    .tint(.secondary)
+            case .loaded(let loadedState):
+                toolsList(loadedState)
             }
         }
         .task { viewModel.send(.viewAppeared) }

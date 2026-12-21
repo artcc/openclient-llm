@@ -32,6 +32,8 @@ description: "Use when deciding how OpenClient SwiftUI code and behavior are sha
   toolbars, and window behavior deliberately for each platform.
 - Let iPadOS adapt to size class, input method, and available width; do not treat it as either a stretched iPhone or a Mac.
 - Preserve system-provided chrome and behavior. Do not recreate it in shared content or layer custom Liquid Glass over it.
+- Follow [Modal Sheets](design-ui.instructions.md#modal-sheets) for shared sheet containers, platform sizing,
+  navigation and toolbar actions.
 - Guard platform-only APIs at the narrowest useful scope and keep unsupported code out of the other target's compilation.
 - Share user-visible capability where appropriate, but allow platform-native routes to that capability to differ.
 

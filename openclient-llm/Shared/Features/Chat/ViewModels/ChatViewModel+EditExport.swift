@@ -35,6 +35,7 @@ extension ChatViewModel {
     }
 
     func regenerateLastResponse() {
+        cancelSkillPreparation()
         guard case .loaded(var loadedState) = state,
               !loadedState.isStreaming,
               let model = loadedState.selectedModel else { return }
@@ -83,6 +84,7 @@ extension ChatViewModel {
     }
 
     func editAndResend(id: UUID, newContent: String) {
+        cancelSkillPreparation()
         guard case .loaded(var loadedState) = state,
               !loadedState.isStreaming,
               let model = loadedState.selectedModel else { return }
@@ -141,6 +143,7 @@ extension ChatViewModel {
     }
 
     func forkConversation(fromMessage messageId: UUID) {
+        cancelSkillPreparation()
         guard !isPrivateChat, case .loaded(let loadedState) = state,
               let conversation = (deviceTurn?.original ?? loadedState).conversation else { return }
         let pendingSave = queuedPersistenceConversation?.id == conversation.id ? persistenceTask : nil

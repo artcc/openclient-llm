@@ -24,40 +24,25 @@ struct CloudDataManagementView: View {
     // MARK: - View
 
     var body: some View {
-        Group {
-#if os(macOS)
-            VStack(spacing: 0) {
-                Text(String(localized: "Manage iCloud Data"))
-                    .font(.title2)
-                    .fontWeight(.semibold)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding()
-                Divider()
-                content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-#else
+        AppSheet(title: Text("Manage iCloud Data")) {
             content
-                .navigationTitle(String(localized: "Manage iCloud Data"))
-                .navigationBarTitleDisplayMode(.inline)
-#endif
         }
-            .alert(
-                confirmationTitle,
-                isPresented: confirmationBinding
-            ) {
-                Button(String(localized: "Cancel"), role: .cancel) {
-                    viewModel.send(.deletionCancelled)
-                }
-                Button(String(localized: "Delete"), role: .destructive) {
-                    viewModel.send(.deletionConfirmed)
-                }
-            } message: {
-                Text(confirmationMessage)
+        .alert(
+            confirmationTitle,
+            isPresented: confirmationBinding
+        ) {
+            Button(String(localized: "Cancel"), role: .cancel) {
+                viewModel.send(.deletionCancelled)
             }
-            .task {
-                viewModel.send(.viewAppeared)
+            Button(String(localized: "Delete"), role: .destructive) {
+                viewModel.send(.deletionConfirmed)
             }
+        } message: {
+            Text(confirmationMessage)
+        }
+        .task {
+            viewModel.send(.viewAppeared)
+        }
     }
 }
 
@@ -427,8 +412,8 @@ private extension CloudDataManagementView {
 }
 
 #Preview {
-    NavigationStack {
-        CloudDataManagementView(viewModel: CloudDataManagementViewModel(state: .loaded(.init(
+    CloudDataManagementView(
+        viewModel: CloudDataManagementViewModel(state: .loaded(.init(
             sections: [
                 .init(
                     category: .conversations,
@@ -457,6 +442,6 @@ private extension CloudDataManagementView {
                 )
             ],
             hasInventoryFailures: false
-        ))))
-    }
+        )))
+    )
 }

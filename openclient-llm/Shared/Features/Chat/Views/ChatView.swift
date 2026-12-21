@@ -28,6 +28,7 @@ struct ChatView: View {
     @State private var showCameraPicker: Bool = false
     @State private var showImageFilePicker: Bool = false
     @State var showMCPSheet: Bool = false
+    @State private var skillsPresentation: SkillsPresentation?
     @State var showActions: Bool = false
     @State var serverAction: ServerAction?
     @State var editingMessage: ChatMessage?
@@ -65,7 +66,8 @@ struct ChatView: View {
         _viewModel = State(initialValue: viewModel ?? ChatViewModel(
             conversation: conversation,
             initialFolderID: shareItem == nil && urlSchemeText == nil && !isMenuBarPresentation ? initialFolderID : nil,
-            isPrivateChat: isPrivateChat
+            isPrivateChat: isPrivateChat,
+            skills: .shared
         ))
         conversationInput = conversation.map(ChatConversationInput.init)
         self.isPrivateChat = isPrivateChat
@@ -316,6 +318,17 @@ private extension ChatView {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 composer(loadedState)
             }
+            .sheet(item: $skillsPresentation) { presentation in
+                SkillsSheet(
+                    catalog: viewModel.skills,
+                    onRefresh: {
+                        guard canPresentSkills(for: presentation.id) else { return }
+                        viewModel.refreshSkills()
+                    },
+                    hasAccess: { canPresentSkills(for: presentation.id) },
+                    onSelect: { viewModel.selectSkill($0) }
+                )
+            }
             .modifier(ChatDropModifier(
                 onItems: {
                     AppTips.chatAttachments.invalidate(reason: .actionPerformed)
@@ -343,7 +356,9 @@ private extension ChatView {
     }
 
     func composer(_ loadedState: ChatViewModel.LoadedState) -> some View {
-        VStack(spacing: 0) {
+        let chatID = loadedState.chatID
+        let canUseSkills = viewModel.canUseSkills
+        return VStack(spacing: 0) {
             if isMenuBarPresentation { modelSelector(using: viewModel) }
             deviceStatus(loadedState)
             errorBanner(loadedState.errorMessage)
@@ -368,12 +383,40 @@ private extension ChatView {
                     viewModel.send(.mcpButtonTapped)
                     showActions = false
                 },
+                enabledSkills: canUseSkills ? enabledSkills(in: loadedState) : nil,
+                selectedSkill: canUseSkills ? viewModel.selectedSkill : nil,
+                isPreparingSkill: viewModel.isPreparingSkill,
+                onSkillsButtonTapped: {
+                    guard canPresentSkills(for: chatID) else { return }
+                    skillsPresentation = SkillsPresentation(id: chatID)
+                    viewModel.refreshSkills()
+                    showActions = false
+                },
+                onSelectSkill: { skill, prefix in
+                    guard canPresentSkills(for: chatID) else { return }
+                    viewModel.selectSkill(skill, replacingPrefix: prefix)
+                },
                 showActions: $showActions,
                 showImageFilePicker: $showImageFilePicker
             )
         }
         .frame(maxWidth: 800)
         .frame(maxWidth: .infinity)
+    }
+
+    struct SkillsPresentation: Identifiable {
+        let id: UUID
+    }
+
+    func canPresentSkills(for chatID: UUID) -> Bool {
+        guard case .loaded(let current) = viewModel.state else { return false }
+        return current.chatID == chatID && viewModel.canUseSkills
+    }
+
+    func enabledSkills(in current: ChatViewModel.LoadedState) -> [SkillInfo] {
+        let skills = viewModel.skills
+        guard !current.isStreaming, !skills.isLoading, skills.errorMessage == nil else { return [] }
+        return skills.enabled
     }
 
     func handleViewDisappeared() {
@@ -433,4 +476,4 @@ private extension ChatView {
     }
 }
 
-#Preview { ChatView() }
+#Preview { ChatView(viewModel: ChatViewModel()) }

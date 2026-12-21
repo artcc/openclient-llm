@@ -5,10 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.8.10-build-163] - Unreleased
+## [1.8.10-build-164] - Unreleased
 
 ### Added
 
+- Added LiteLLM Skills Hub to Settings and Chat on iOS, iPadOS, and macOS, with instruction previews, per-skill controls, and explicit `/name` selection for the next message.
+- Models with tool support can search enabled skills, load their instructions, and read text resources on demand, with server access subject to consent in on-device chats.
 - The iPad sidebar now shows the OpenClient logo and name above the search field.
 
 ### Changed
