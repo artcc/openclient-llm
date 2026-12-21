@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.8.10-build-164] - Unreleased
+## [1.8.10-build-165] - Unreleased
 
 ### Added
 
@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - GitHub release notes for OpenClient and the macOS DMG now use the header image from the repository.
 - The macOS menu bar now uses a monochrome OpenClient logo for quick chat.
+- Chat history, search results, Models, and Settings now use consistent 32 pt side margins in regular-width iPad windows with tabs at the top.
 
 ## [1.8.5-build-162] - 2026-12-15
 

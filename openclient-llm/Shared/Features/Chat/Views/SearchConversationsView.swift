@@ -12,6 +12,7 @@ struct SearchConversationsView: View {
     // MARK: - Properties
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.tabListLayout) private var listLayout
 
     @State private var viewModel = ConversationListViewModel()
     @State private var localSearchText = ""
@@ -136,7 +137,7 @@ private extension SearchConversationsView {
             .safeAreaInset(edge: .top, spacing: 0) {
                 if sidebarFolderHistory == nil {
                     ConversationFolderIssueView(viewModel: viewModel)
-                        .padding(.horizontal)
+                        .padding(.horizontal, listLayout.margin)
                 }
             }
             .navigationDestination(item: $selectedConversation) { conversation in
@@ -172,13 +173,14 @@ private extension SearchConversationsView {
                 } label: {
                     conversationRow(conversation, folderName: loadedState.folderName(for: conversation.id))
                 }
+                .buttonStyle(.plain)
                 .accessibilityValue(conversation.isPinned ? String(localized: "Pinned") : "")
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 4, trailing: 2))
+                .listRowInsets(listLayout.conversationRowInsets)
             }
         }
         .listStyle(.plain)
-        .frame(maxWidth: 900)
+        .frame(maxWidth: listLayout.maximumWidth)
         .frame(maxWidth: .infinity)
     }
 
@@ -229,7 +231,6 @@ private extension SearchConversationsView {
         .padding(.vertical, 8)
 #endif
         .contentShape(RoundedRectangle(cornerRadius: 14))
-        .buttonStyle(.plain)
     }
 
     func conversationTitle(_ conversation: Conversation) -> String {

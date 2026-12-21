@@ -36,6 +36,7 @@ struct SettingsView: View {
     @State private var shouldRequestReviewAfterSync = false
     @FocusState var focusedField: Field?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.tabListLayout) private var listLayout
     let liteLLMHintText = String(localized: "Optimised for LiteLLM. Any OpenAI-compatible server also works.")
     private let settingsManager: SettingsManagerProtocol = SettingsManager()
     private let appReviewManager: AppReviewManagerProtocol = AppReviewManager()
@@ -294,6 +295,7 @@ private extension SettingsView {
             }
 #if os(iOS)
             .scrollDismissesKeyboard(.immediately)
+            .contentMargins(.horizontal, listLayout.margin, for: .scrollContent)
 #elseif os(macOS)
             .formStyle(.grouped)
 #endif

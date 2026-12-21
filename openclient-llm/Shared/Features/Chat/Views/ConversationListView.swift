@@ -17,6 +17,7 @@ struct ConversationListView: View {
     // MARK: - Properties
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.tabListLayout) var listLayout
     @State private var hasBeenActive = false
     @State private var didEnterBackground = false
 
@@ -315,7 +316,7 @@ private extension ConversationListView {
                     ForEach(section.conversations) { conversation in
                         conversationRow(conversation, loadedState: loadedState)
                             .listRowBackground(Color.clear)
-                            .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 4, trailing: 2))
+                            .listRowInsets(listLayout.conversationRowInsets)
                             .contextMenu {
                                 moveMenu(ids: [conversation.id], loaded: loadedState)
                                 conversationContextMenu(conversation)
@@ -337,7 +338,7 @@ private extension ConversationListView {
         }
         .listStyle(.plain)
 #if os(iOS)
-        .frame(maxWidth: 900)
+        .frame(maxWidth: listLayout.maximumWidth)
 #endif
         .frame(maxWidth: .infinity)
 #if os(iOS)
@@ -402,7 +403,7 @@ private extension ConversationListView {
         }
         .foregroundStyle(.secondary)
         .textCase(nil)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, listLayout.margin ?? 10)
         .padding(.vertical, 5)
         .frame(maxWidth: .infinity, alignment: .leading)
         .listRowInsets(EdgeInsets())
@@ -437,7 +438,7 @@ private extension ConversationListView {
                     }
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, listLayout.margin ?? 16)
             .padding(.vertical, 6)
         }
     }

@@ -40,6 +40,10 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   still. The selected Home Screen icon appears in-app only in the Settings icon row and picker on iOS and iPadOS.
 - In the iPad tab sidebar, place the logo and Poppins SemiBold OpenClient name above the search field. Stack them
   when they cannot fit side by side.
+- In regular-width iPad windows with tabs at the top, use 32 pt horizontal margins for history, search results,
+  Models and Settings. Keep native navigation titles. With the sidebar visible, retain the 900 pt maximum for
+  history, search results and Models and the native Settings margins.
+  Keep chat messages and the composer aligned in their own centered 800 pt maximum reading column.
 - For the macOS menu bar button, use the 18 pt monochrome `MenuBarLogo` vector template so AppKit controls its tint.
   Keep the button's accessibility label as “OpenClient”.
 

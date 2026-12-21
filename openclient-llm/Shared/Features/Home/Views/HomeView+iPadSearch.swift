@@ -23,6 +23,9 @@ extension HomeView {
             set: { tab in
                 // Switching to results can write the Chats selection back before its view appears.
                 guard !isSidebarSearchFocusRequested || tab != .chats else { return }
+                if isSidebarSearchVisible, tab == .chats {
+                    mobileHistory.setFolderScope(.all)
+                }
                 dismissSidebarSearch()
                 selectedTab = tab
             }
