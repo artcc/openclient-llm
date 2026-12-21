@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/License-AGPL%20v3.0-blue?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-iOS%2026.6+%20|%20iPadOS%2026.6+%20|%20macOS%2026.6+-blue?style=flat-square" alt="iOS 26.6+, iPadOS 26.6+, macOS 26.6+" />
   <img src="https://img.shields.io/badge/Swift-6+-orange?style=flat-square&logo=swift" alt="Swift" />
-  <img src="https://img.shields.io/badge/Version-1.8.5-brightgreen?style=flat-square" alt="Version 1.8.5" />
+  <img src="https://img.shields.io/badge/Version-1.8.10-brightgreen?style=flat-square" alt="Version 1.8.10" />
 </p>
 
 OpenClient lets you chat offline on a compatible device or connect directly to your AI server. No OpenClient account or subscription is required.

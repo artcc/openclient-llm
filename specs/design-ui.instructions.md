@@ -38,6 +38,10 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 - Prefer SF Symbols for generic actions, status, and concepts. Preserve custom artwork for OpenClient and provider branding.
 - Use `AppLogoImage` for static OpenClient branding across the apps, including the privacy cover and the final launch
   still. The selected Home Screen icon appears in-app only in the Settings icon row and picker on iOS and iPadOS.
+- In the iPad tab sidebar, place the logo and Poppins SemiBold OpenClient name above the search field. Stack them
+  when they cannot fit side by side.
+- For the macOS menu bar button, use the 18 pt monochrome `MenuBarLogo` vector template so AppKit controls its tint.
+  Keep the button's accessibility label as “OpenClient”.
 
 ## Interaction
 

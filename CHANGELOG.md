@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.10-build-163] - Unreleased
+
+### Added
+
+- The iPad sidebar now shows the OpenClient logo and name above the search field.
+
+### Changed
+
+- GitHub release notes for OpenClient and the macOS DMG now use the header image from the repository.
+- The macOS menu bar now uses a monochrome OpenClient logo for quick chat.
+
 ## [1.8.5-build-162] - 2026-12-15
 
 ### Added
