@@ -28,6 +28,8 @@ applyTo: "{openclient-llm/Shared/Features/Chat/**/*.swift,openclient-llm/Shared/
   the manual sync and history reload finish. Automatic sync and background retries do not activate the button spinner.
 - In All Chats, show the folder icon and name after the date as secondary row metadata. Also identify filed chats in
   global search results. Omit this metadata for unfiled chats and when browsing a single folder.
+- Empty All Chats, Unfiled and folder views share a vertical stack of large, full-width buttons. Keep New Chat
+  prominent above New Private Chat in All Chats or Move Chats Here... in Unfiled and folders.
 - The dedicated Search screen shows no results for a blank or whitespace-only query. Results use the same date and
   folder presentation as Chats, without model or tag badges. A single tap opens a result even when the iPad sidebar
   search field has focus.

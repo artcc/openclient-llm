@@ -89,8 +89,6 @@ private extension ModelsView {
                 await viewModel.refreshAsync()
             }
             .contentMargins(.horizontal, listLayout.margin, for: .scrollContent)
-            .frame(maxWidth: listLayout.maximumWidth)
-            .frame(maxWidth: .infinity)
 #else
         Form { sections(state) }
             .formStyle(.grouped)
