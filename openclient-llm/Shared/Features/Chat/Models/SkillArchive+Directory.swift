@@ -23,13 +23,13 @@ extension SkillArchive {
         let data: Data
 
         func files() throws -> [String: Member] {
-            let end = data.count - 22
-            guard end >= 0, try dword(end) == 0x06054B50, try word(end + 20) == 0,
-                  try dword(end + 4) == 0 else { throw Failure.invalidArchive }
+            let end = try directoryEnd()
+            guard try dword(end + 4) == 0 else { throw Failure.invalidArchive }
             let count = try word(end + 10)
             let start = try dword(end + 16)
-            guard (1...Limits.entries).contains(count), try word(end + 8) == count,
-                  try dword(end + 12) + start == end else { throw Failure.invalidArchive }
+            guard (1...Limits.entries).contains(count), try word(end + 8) == count else {
+                throw Failure.invalidArchive
+            }
 
             var cursor = start
             var remaining = Limits.expanded
@@ -53,6 +53,19 @@ extension SkillArchive {
             }
             guard expected == start else { throw Failure.invalidArchive }
             return inventory.files
+        }
+
+        private func directoryEnd() throws -> Int {
+            // ZIP32 permits a trailing comment whose byte count is stored in the final record.
+            let last = data.count - 22
+            let first = max(0, last - Int(UInt16.max))
+            for offset in stride(from: last, through: first, by: -1) where data[offset] == 0x50 {
+                if try dword(offset) == 0x06054B50, try word(offset + 20) == last - offset,
+                   try dword(offset + 12) + dword(offset + 16) == offset {
+                    return offset
+                }
+            }
+            throw Failure.invalidArchive
         }
 
         private func readRecord(at cursor: inout Int, before limit: Int) throws -> Record {

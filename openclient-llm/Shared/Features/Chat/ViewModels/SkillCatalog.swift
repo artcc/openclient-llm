@@ -144,7 +144,7 @@ final class SkillCatalog {
     }
 
     private func invalidateIfNeeded() {
-        guard !scope.isEmpty, !isCurrent else { return }
+        guard !scope.isEmpty || errorMessage != nil, !isCurrent else { return }
         discovery?.cancel()
         finishDiscovery()
         scope = ""

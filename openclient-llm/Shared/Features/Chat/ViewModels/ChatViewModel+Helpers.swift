@@ -46,6 +46,7 @@ extension ChatViewModel {
     }
 
     func handleSuggestionTapped(_ prompt: String) {
+        guard !isPreparingSkill else { return }
         updateInput(prompt)
         sendMessage()
     }

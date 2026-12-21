@@ -350,6 +350,33 @@ extension SkillCatalogTests {
         XCTAssertEqual(catalog.scope, "replacement")
     }
 
+    func test_refresh_serverConfiguredAfterFailure_clearsSetupErrorWithoutReopeningCatalog() {
+        settings.setServerBaseURL("")
+        catalog.refresh()
+        XCTAssertNotNil(catalog.errorMessage)
+
+        settings.setServerBaseURL("https://gateway.invalid/prefix")
+
+        XCTAssertNil(catalog.errorMessage)
+        XCTAssertNil(catalog.discovery)
+    }
+
+    func test_send_suggestionDuringPreparation_preservesOriginalMessage() async throws {
+        catalog.setEnabled(true, for: [skill])
+        let chat = try makeChat()
+        chat.selectSkill(skill)
+        chat.send(.sendTapped)
+        XCTAssertTrue(chat.isPreparingSkill)
+
+        chat.send(.suggestionTapped("Replace my draft"))
+        XCTAssertEqual(chat.composerText, "Review")
+        await chat.skillPreparation?.value
+        await chat.streamTask?.value
+
+        XCTAssertEqual(stream.receivedMessages.count, 1)
+        XCTAssertEqual(save.savedConversations.last?.messages.first?.content, "Review")
+    }
+
     func test_reconcilePersistedModel_deviceSwitch_discardsPendingSkill() throws {
         let chat = try makeChat()
         catalog.setEnabled(true, for: [skill])

@@ -846,7 +846,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld/%2$lld個のスキルが有効cuntegn"
+            "value" : "%1$lld/%2$lld個のスキルが有効です。"
           }
         },
         "nl" : {
@@ -22032,7 +22032,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "有効RGCTX"
+            "value" : "有効"
           }
         },
         "nl" : {

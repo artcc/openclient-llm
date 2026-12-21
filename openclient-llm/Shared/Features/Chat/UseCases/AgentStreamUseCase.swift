@@ -289,7 +289,7 @@ private extension AgentStreamUseCase {
             guard case .authorized(let invocation) = outcome else { return nil }
             return invocation
         }
-        if maximumCharacters < SkillTool.insufficientContext.utf8.count,
+        if maximumCharacters == 0,
            authorized.contains(where: { SkillTool.Operation(rawValue: $0.toolCall.function.name) != nil }) {
             throw ChatContextError.latestTurnExceedsContextWindow
         }

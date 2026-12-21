@@ -290,6 +290,17 @@ final class AgentStreamUseCaseSkillsTests: XCTestCase {
         XCTAssertTrue(result.text("call-9").contains("budget exceeded"))
         XCTAssertEqual(result.checkpoint.compactMap(\.toolCallId), calls.map(\.id))
     }
+
+    func test_execute_tightFinalBudget_fitsShortSkillStatusAndCompletes() async throws {
+        let calls = (1...9).map { call("call-\($0)", "search_skills", search.function.arguments) }
+
+        let result = try await execute(makeRegistry(SkillLoader()), rounds: [calls], window: 534)
+
+        XCTAssertEqual(result.text("call-1"), "No more tool rounds.")
+        XCTAssertTrue(result.names(1).isEmpty)
+        XCTAssertEqual(result.checkpoint.compactMap(\.toolCallId), calls.map(\.id))
+        assertFits(result, window: 534)
+    }
 }
 
 private extension AgentStreamUseCaseSkillsTests {

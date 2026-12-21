@@ -99,6 +99,39 @@ final class SkillArchiveTests: XCTestCase {
         }
     }
 
+    func test_init_multilineQuotedDescription_preservesInstructionsAndChecksClosingQuote() throws {
+        for description in [
+            "\"Review documents\n  and summarize findings\" # comment",
+            "\"Review docu\\\n  ments\"",
+            "'Review the user''s\n  #1 document'",
+            "\"Review \\\"drafts\\\" #1\n  and #2\""
+        ] {
+            let text = "---\nname: example\ndescription: \(description)\n---\nBody"
+            let archive = try SkillArchive(data: makeZIP([File("SKILL.md", text)]), name: "example")
+            XCTAssertEqual(archive.instructions, text)
+        }
+        for description in ["'Missing\n  end", "\"Closed\" # comment\n  stray text", "'Closed'\n  'again'"] {
+            let text = "---\nname: example\ndescription: \(description)\n---\nBody"
+            XCTAssertThrowsError(try SkillArchive(data: makeZIP([File("SKILL.md", text)]), name: "example"))
+        }
+    }
+
+    func test_init_zipComment_requiresExactDeclaredLength() throws {
+        var zip = makeZIP([root])
+        let comment = Data(String(repeating: "a", count: 40).utf8)
+        zip.removeLast(2)
+        zip.appendLittleEndian(UInt16(comment.count))
+        zip.append(comment)
+
+        XCTAssertEqual(try SkillArchive(data: zip, name: "example").instructions, document)
+        XCTAssertThrowsError(try SkillArchive(data: zip.dropLast(), name: "example"))
+        XCTAssertThrowsError(try SkillArchive(data: zip + Data([0]), name: "example"))
+
+        // A signature embedded in the comment does not terminate the central directory.
+        zip.replaceSubrange((zip.count - 22)..<zip.count, with: Data([0x50, 0x4B, 5, 6]) + Data(count: 18))
+        XCTAssertEqual(try SkillArchive(data: zip, name: "example").instructions, document)
+    }
+
     func test_init_unsafePathsOrAmbiguousRecords_rejectsEvenUnlistedFiles() {
         for path in [
             "", "/", "/path", "a//b", "a/../b", "./file", "dir/.", "dir/..", "dir\\file",

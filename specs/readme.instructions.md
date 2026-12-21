@@ -20,7 +20,8 @@ the architecture described to contributors.
 
 **When to update `ARCHITECTURE.md`:**
 - A layer, target, top-level area, feature boundary, or platform ownership rule changes.
-- Extension, App Group, or other cross-target data flow changes materially.
+- An important data flow changes, including chat execution, storage, sync, or transfers across targets via App Groups.
+- A change makes any existing description or diagram inaccurate.
 
 Do not update `ARCHITECTURE.md` merely because an implementation file or test file is added inside an already documented
 folder. Its tree is intentionally directory-level with selected explanatory file names, not a complete file manifest.

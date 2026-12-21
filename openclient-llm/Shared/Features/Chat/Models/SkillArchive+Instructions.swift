@@ -65,15 +65,11 @@ extension SkillArchive {
             return continuation.map { $0.trimmingCharacters(in: .whitespaces) }
                 .joined(separator: "\n").trimmingCharacters(in: .newlines)
         }
-        let extra = continuation.map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty && !$0.hasPrefix("#") }
+        let lines = continuation.map { $0.trimmingCharacters(in: .whitespaces) }
         if scalar.hasPrefix("\"") || scalar.hasPrefix("'") {
-            guard extra.isEmpty else { throw Failure.invalidInstructions }
-            if let comment = scalar.firstMatch(of: /["'][ \t]+#/) {
-                scalar = String(scalar[...comment.range.lowerBound])
-            }
-            return try quotedScalar(scalar)
+            return try quotedScalar(([scalar] + lines).joined(separator: "\n"))
         }
+        let extra = lines.filter { !$0.isEmpty && !$0.hasPrefix("#") }
         if let comment = scalar.range(of: " #") {
             scalar = scalar[..<comment.lowerBound].trimmingCharacters(in: .whitespaces)
         }
@@ -86,18 +82,28 @@ extension SkillArchive {
         return scalar
     }
 
-    private static func quotedScalar(_ scalar: String) throws -> String {
+    private static func quotedScalar(_ text: String) throws -> String {
+        // A hash inside the quotes is content, including at the start of a continuation.
+        guard let match = text.prefixMatch(of: /"(?:\\(?:.|\n)|[^"\\])*"|'(?:''|[^'])*'/),
+              text[match.range.upperBound...].wholeMatch(of: /(?:[ \t]+#.*)?(?:\n(?:#.*)?)*/) != nil else {
+            throw Failure.invalidInstructions
+        }
+        let scalar = text[match.range]
         if scalar.hasPrefix("\"") {
-            guard let decoded = try? JSONDecoder().decode(String.self, from: Data(scalar.utf8)) else {
+            // Fold ordinary breaks and consume escaped breaks, preserving escaped backslashes.
+            let folded = scalar.replacing(/\\(?:.|\n)|\n/) { escape in
+                switch escape.output {
+                case "\\\n": ""
+                case "\n": " "
+                default: String(escape.output)
+                }
+            }
+            guard let decoded = try? JSONDecoder().decode(String.self, from: Data(folded.utf8)) else {
                 throw Failure.invalidInstructions
             }
             return decoded
         }
-        guard scalar.count >= 2, scalar.hasSuffix("'") else { throw Failure.invalidInstructions }
-        let inner = String(scalar.dropFirst().dropLast())
-        guard !inner.replacingOccurrences(of: "''", with: "").contains("'") else {
-            throw Failure.invalidInstructions
-        }
+        let inner = scalar.dropFirst().dropLast().replacingOccurrences(of: "\n", with: " ")
         return inner.replacingOccurrences(of: "''", with: "'")
     }
 }

@@ -28,9 +28,6 @@ extension AgentStreamUseCase {
             let limit = try toolResultCharacterLimit(
                 budget: budget, transcript: transcript, tools: tools, resultCount: remaining
             )
-            guard limit >= SkillTool.insufficientContext.utf8.count else {
-                throw ChatContextError.latestTurnExceedsContextWindow
-            }
             var expandedLimit = limit
             if !isFinal, let operation = payload.nextOperation, !state.operations.contains(operation) {
                 expandedLimit = (try? toolResultCharacterLimit(
@@ -38,9 +35,13 @@ extension AgentStreamUseCase {
                     tools: tools + [operation.definition], resultCount: remaining
                 )) ?? 0
             }
-            transcript[index].content = payload.render(
+            let text = payload.render(
                 state: &state, limit: limit, expandedLimit: expandedLimit, isFinal: isFinal
             ) ?? SkillTool.insufficientContext
+            guard let bounded = [text, "No room.", "Err"].first(where: { $0.utf8.count <= limit }) else {
+                throw ChatContextError.latestTurnExceedsContextWindow
+            }
+            transcript[index].content = bounded
             registry.skillState = state
         }
     }
