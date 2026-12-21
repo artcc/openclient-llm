@@ -64,32 +64,17 @@ struct TipJarView: View {
     // MARK: - View
 
     var body: some View {
-        NavigationStack {
-            Group {
-                switch viewModel.state {
-                case .loading:
-                    ProgressView()
-                        .accessibilityLabel(String(localized: "Loading support options..."))
-                        .tint(.secondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                case .loaded(let loadedState):
-                    loadedView(loadedState)
-                }
-            }
-            .navigationTitle(String(localized: "Support OpenClient"))
-#if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-#endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Close")) {
-                        dismiss()
-                    }
-                    .disabled(isProcessing)
-                }
+        AppSheet(title: Text("Support OpenClient"), isDismissDisabled: isProcessing) {
+            switch viewModel.state {
+            case .loading:
+                ProgressView()
+                    .accessibilityLabel(String(localized: "Loading support options..."))
+                    .tint(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .loaded(let loadedState):
+                loadedView(loadedState)
             }
         }
-        .interactiveDismissDisabled(isProcessing)
         .task {
             viewModel.send(.viewAppeared)
         }

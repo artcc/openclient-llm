@@ -52,8 +52,7 @@ extension ChatView {
                 configuration: loadedState.modelConfiguration,
                 estimatedCost: viewModel.estimatedConversationCost,
                 deviceModel: loadedState.isDeviceChat ? loadedState.selectedModel : nil,
-                onSave: { viewModel.send(.modelConfigurationChanged($0)) },
-                isPresented: $showModelParametersSheet
+                onSave: { viewModel.send(.modelConfigurationChanged($0)) }
             )
         }
     }

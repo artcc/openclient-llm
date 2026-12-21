@@ -15,64 +15,16 @@ struct WebContentView: View {
     let title: String
     let url: URL
 
-    @Environment(\.dismiss) private var dismiss
-
     // MARK: - View
 
     var body: some View {
+        AppSheet(title: Text(verbatim: title)) {
 #if os(macOS)
-        macOSBody
-#else
-        iOSBody
-#endif
-    }
-}
-
-// MARK: - Private
-
-private extension WebContentView {
-#if os(macOS)
-    var macOSBody: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                Text(title)
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                HStack {
-                    Spacer()
-                    Button(String(localized: "Close")) {
-                        dismiss()
-                    }
-                    .keyboardShortcut(.cancelAction)
-                }
-            }
-            .padding()
-            Divider()
             MacWebView(url: url)
-        }
-        .frame(width: 700, height: 500)
-    }
-#endif
-
-    var iOSBody: some View {
-        NavigationStack {
+#else
             WebView(url: url)
                 .ignoresSafeArea(edges: .bottom)
-                .navigationTitle(title)
-#if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
 #endif
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button {
-                            dismiss()
-                        } label: {
-                            Image(systemName: "xmark")
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(String(localized: "Close"))
-                    }
-                }
         }
     }
 }
@@ -131,7 +83,7 @@ private struct MacWebView: NSViewRepresentable {
 #endif
 
 #Preview {
-    if let url = URL(string: "https://www.arturocarreterocalvo.com/openclient-llm/privacy") {
+    if let url = URL(string: "about:blank") {
         WebContentView(title: "Privacy Policy", url: url)
     }
 }

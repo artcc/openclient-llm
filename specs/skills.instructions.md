@@ -79,6 +79,12 @@ applyTo: "{openclient-llm/Shared/**/*Skill*.swift,openclient-llm/Shared/Core/Net
   Keep Settings and chat consistent. Show name, description, version and visibility where available, safe selectable
   instructions and an inspectable resource list. Explain unsupported entries and errors with scoped recovery.
   Preview never activates a skill, executes content or loads linked resources. Explain which content reaches the model.
+- Keep search, filters and bulk actions in the catalog only. Use the same native Done confirmation toolbar item as
+  MCP for each sheet. Center the no-match message horizontally. On macOS, also center it vertically between
+  the enabled count and the catalog footer. Present the macOS preview in a second sheet over the catalog,
+  both 700 × 500 points.
+  On iOS and iPadOS, push the preview onto the catalog's navigation stack with the native Back button. Returning
+  from a preview preserves the search query and filter.
 - Manual selection from the composer applies to the next send. Offer `/name` autocomplete for eligible enabled
   skills. Only explicit selection commits a removable choice. Consume only the confirmed token, preserving surrounding
   text. Unconfirmed slash text, pasted paths, restored drafts, shared text and historical messages remain literal.

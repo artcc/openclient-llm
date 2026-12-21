@@ -101,29 +101,19 @@ private extension SettingsView {
         }
         .sheet(isPresented: $isShowingMemory) {
             MemoryView()
-#if os(macOS)
-                .frame(width: 700, height: 500)
-#endif
         }
         .sheet(isPresented: $isShowingCloudData) {
-            cloudDataSheet
-#if os(macOS)
-                .frame(width: 700, height: 500)
-#endif
+            CloudDataManagementView()
         }
         .sheet(isPresented: $isShowingTools) {
             ToolsView()
-#if os(macOS)
-                .frame(width: 700, height: 600)
-#endif
         }
         .sheet(isPresented: $isShowingModelParameters) {
             if let loadedState = currentLoadedState {
                 ChatModelParametersView(
                     configuration: loadedState.modelConfiguration,
                     isGlobal: true,
-                    onSave: { viewModel.send(.modelConfigurationChanged($0)) },
-                    isPresented: $isShowingModelParameters
+                    onSave: { viewModel.send(.modelConfigurationChanged($0)) }
                 )
             }
         }
@@ -141,15 +131,9 @@ private extension SettingsView {
         })
         .sheet(isPresented: $isShowingHelp) {
             HelpView()
-#if os(macOS)
-                .frame(width: 700, height: 500)
-#endif
         }
         .sheet(isPresented: $isShowingTipJar) {
             TipJarView(supporter: viewModel.supporter)
-#if os(macOS)
-                .frame(width: 700, height: 500)
-#endif
         }
         .task(id: requestedPresentation) {
             guard let requestedPresentation else { return }
@@ -316,9 +300,6 @@ private extension SettingsView {
         }
         .sheet(item: $mcpServerSheet) { server in
             mcpToolSheet(server: server, loadedState: loadedState)
-#if os(macOS)
-                .frame(width: 700, height: 500)
-#endif
         }
         .sheet(isPresented: $isShowingSkills) {
             SkillsSheet(catalog: viewModel.skills, onRefresh: { viewModel.skills.refresh() })

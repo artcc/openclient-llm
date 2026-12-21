@@ -21,32 +21,36 @@ struct SkillPreviewView: View {
     @State private var resourceAttempt = 0
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+        Form {
+            Section {
                 SkillSummary(skill: skill, expanded: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 4)
+            } footer: {
                 Text("Previewing a skill does not enable it or send its contents to the model.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Divider()
-                resourceList
-                Divider()
-                Text("Instructions").font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            resourceList
+            Section("Instructions") {
                 if let instructions {
                     Text(verbatim: instructions)
                         .font(.callout.monospaced())
                         .textSelection(.enabled)
+                        .lineLimit(nil)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, 4)
                 } else if let instructionsError {
                     retry(instructionsError) { instructionAttempt += 1 }
                 } else {
                     ProgressView("Loading instructions...")
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
         }
+#if os(macOS)
+        .formStyle(.grouped)
+#else
         .navigationTitle("Skill Preview")
-#if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
 #endif
         .task(id: instructionAttempt) {
@@ -84,25 +88,31 @@ struct SkillPreviewView: View {
     @ViewBuilder
     private var resourceList: some View {
         if let resources {
-            Text("Text Resources (\(resources.count))").font(.headline)
-            if resources.isEmpty {
-                Text("This skill has no readable text resources.")
-                    .foregroundStyle(.secondary)
+            Section("Text Resources (\(resources.count))") {
+                if resources.isEmpty {
+                    Text("This skill has no readable text resources.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(resources, id: \.self) { path in
+                    Text(verbatim: MCPDisplayText.escapedForCodeDisplay(path))
+                        .font(.callout.monospaced())
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            ForEach(resources, id: \.self) { path in
-                Text(verbatim: MCPDisplayText.escapedForCodeDisplay(path))
-                    .font(.callout.monospaced())
-                    .textSelection(.enabled)
-            }
-        } else if let resourcesError {
-            retry(resourcesError) { resourceAttempt += 1 }
-        } else if resourceAttempt == 0 {
-            Button("Inspect Text Resources", systemImage: "doc.on.doc") { resourceAttempt += 1 }
-            Text("Downloads the package to list its readable files. No code runs and no links open.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
         } else {
-            ProgressView("Inspecting resources...")
+            Section {
+                if let resourcesError {
+                    retry(resourcesError) { resourceAttempt += 1 }
+                } else if resourceAttempt == 0 {
+                    Button("Inspect Text Resources", systemImage: "doc.on.doc") { resourceAttempt += 1 }
+                } else {
+                    ProgressView("Inspecting resources...")
+                }
+            } footer: {
+                Text("Downloads the package to list its readable files. No code runs and no links open.")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -121,12 +131,15 @@ struct SkillPreviewView: View {
 }
 
 #Preview("Instructions") {
-    NavigationStack {
-        SkillPreviewView(
-            skill: SkillInfo(id: "1", name: "review", description: "Review a document.", version: "2"),
-            loadInstructions: { "# Review\nUse [the checklist](checklist.md) when reviewing a draft." },
-            loadResources: { ["checklist.md", "examples/review.txt"] }
-        )
-    }
-    .frame(width: 320)
+    let preview = SkillPreviewView(
+        skill: SkillInfo(id: "1", name: "review", description: "Review a document.", version: "2"),
+        loadInstructions: { "# Review\nUse [the checklist](checklist.md) when reviewing a draft." },
+        loadResources: { ["checklist.md", "examples/review.txt"] }
+    )
+#if os(macOS)
+    AppSheet(title: Text("Skill Preview")) { preview }
+#else
+    NavigationStack { preview }
+        .frame(width: 320)
+#endif
 }

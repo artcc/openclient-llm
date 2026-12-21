@@ -168,6 +168,8 @@ do not inherit the configured server's credentials, custom headers or chat ID.
 - **`WidgetsExtension-iOS/` / `WidgetsExtension-macOS/`** — Platform-owned plists and entitlements. Only the iOS extension
   enables complete Data Protection so sensitive widgets are hidden while the device is locked.
 - **`#if os(iOS)` / `#if os(macOS)`** — Used inside shared views for platform-specific UI variations.
+- Settings, Chat and Home reuse `AppSheet` for standard sheets with a Done action. macOS presents the skill preview
+  in a nested sheet; iOS and iPadOS use the catalog sheet's navigation stack.
 - The macOS main window uses its navigation sidebar to select chat folders. The sidebar and history share the scene's
   conversation list ViewModel; the detail pane displays the selected history or conversation.
 - On iOS and iPadOS, the Chats history, compact folder drawer and iPad tab sidebar share one scene-owned history

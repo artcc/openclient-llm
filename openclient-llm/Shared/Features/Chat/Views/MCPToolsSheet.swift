@@ -10,7 +10,6 @@ import SwiftUI
 
 struct MCPToolsSheet: View {
     @Bindable var viewModel: ChatViewModel
-    @Binding var isPresented: Bool
 
     var body: some View {
         Group {
@@ -23,8 +22,11 @@ struct MCPToolsSheet: View {
 
 private extension MCPToolsSheet {
     func loadedContent(_ loadedState: ChatViewModel.LoadedState) -> some View {
-        NavigationStack {
-            Group {
+        AppSheet(
+            title: Text("MCP Servers"),
+            isRefreshing: loadedState.isLoadingMCPTools,
+            onRefresh: { viewModel.send(.mcpToolsRefreshed) },
+            content: {
                 if loadedState.isLoadingMCPTools {
                     loadingContent
                 } else if let error = loadedState.mcpToolsError,
@@ -36,13 +38,7 @@ private extension MCPToolsSheet {
                     serverListView(loadedState)
                 }
             }
-            .navigationTitle(String(localized: "MCP Servers"))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar { doneToolbar }
-            .toolbar { refreshToolbar(loadedState: loadedState) }
-        }
+        )
     }
 
     var loadingContent: some View {
@@ -173,35 +169,6 @@ private extension MCPToolsSheet {
         .navigationBarTitleDisplayMode(.inline)
         #endif
     }
-
-    @ToolbarContentBuilder
-    var doneToolbar: some ToolbarContent {
-        ToolbarItem(placement: .confirmationAction) {
-            Button(String(localized: "Done")) {
-                isPresented = false
-            }
-        }
-    }
-
-    @ToolbarContentBuilder
-    func refreshToolbar(loadedState: ChatViewModel.LoadedState?) -> some ToolbarContent {
-        let isLoading = loadedState?.isLoadingMCPTools ?? false
-        ToolbarItem(placement: .cancellationAction) {
-            Button {
-                viewModel.send(.mcpToolsRefreshed)
-            } label: {
-                if isLoading {
-                    ProgressView()
-                        .controlSize(.small)
-                        .tint(.secondary)
-                } else {
-                    Image(systemName: "arrow.clockwise")
-                }
-            }
-            .disabled(isLoading)
-            .accessibilityLabel(String(localized: "Refresh"))
-        }
-    }
 }
 
 // MARK: - Helpers
@@ -227,7 +194,6 @@ extension ChatViewModel.LoadedState {
             availableMCPServers: servers,
             enabledMCPToolIds: [tool1.id],
             mcpToolPermissions: [tool1.id: .ask]
-        ))),
-        isPresented: .constant(true)
+        )))
     )
 }

@@ -16,7 +16,6 @@ struct ChatModelParametersView: View {
     var estimatedCost: Double?
     var deviceModel: LLMModel?
     let onSave: (ChatModelConfiguration) -> Void
-    @Binding var isPresented: Bool
 
     @State private var temperatureEnabled: Bool = false
     @State private var temperature: Double = 0.7
@@ -30,34 +29,18 @@ struct ChatModelParametersView: View {
     // MARK: - View
 
     var body: some View {
-        Group {
-            #if os(macOS)
-            macOSBody
-            #else
-            NavigationStack {
-                form
-                    .navigationTitle(String(localized: "Model Parameters"))
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button(String(localized: "Done")) {
-                                applyParameters()
-                                isPresented = false
-                            }
-                            .disabled(contextWindowEnabled && parsedContextWindow == nil)
-                        }
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(String(localized: "Reset")) {
-                                resetParameters()
-                            }
-                        }
+        AppSheet(
+            title: Text("Model Parameters"),
+            isDoneDisabled: contextWindowEnabled && parsedContextWindow == nil,
+            onDone: applyParameters
+        ) {
+            form
+                .toolbar {
+                    ToolbarItem(placement: .sheetAction) {
+                        Button("Reset", action: resetParameters)
                     }
-            }
-            #endif
+                }
         }
-        #if os(macOS)
-        .frame(width: isGlobal ? 700 : 500, height: isGlobal ? 500 : 460)
-        #endif
         .task {
             loadCurrentParameters()
         }
@@ -67,41 +50,6 @@ struct ChatModelParametersView: View {
 // MARK: - Private
 
 private extension ChatModelParametersView {
-    #if os(macOS)
-    var macOSBody: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button(String(localized: "Reset")) {
-                    resetParameters()
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-
-                Spacer()
-
-                Text(String(localized: "Model Parameters"))
-                    .font(.headline)
-
-                Spacer()
-
-                Button(String(localized: "Done")) {
-                    applyParameters()
-                    isPresented = false
-                }
-                .disabled(contextWindowEnabled && parsedContextWindow == nil)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-
-            Divider()
-
-            form
-        }
-    }
-    #endif
-
     var form: some View {
         Form {
             Section {
@@ -296,8 +244,7 @@ private extension ChatModelParametersView {
 #Preview {
     ChatModelParametersView(
         configuration: .default,
-        onSave: { _ in },
-        isPresented: .constant(true)
+        onSave: { _ in }
     )
 }
 
@@ -305,7 +252,6 @@ private extension ChatModelParametersView {
     ChatModelParametersView(
         configuration: ChatModelConfiguration(parameters: ModelParameters(maxTokens: 4096)),
         isGlobal: true,
-        onSave: { _ in },
-        isPresented: .constant(true)
+        onSave: { _ in }
     )
 }

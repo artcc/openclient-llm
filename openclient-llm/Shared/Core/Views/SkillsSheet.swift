@@ -20,49 +20,10 @@ struct SkillsSheet: View {
     var body: some View {
         Group {
             if hasAccess() {
-                NavigationStack {
-                    content
-#if os(macOS)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-#endif
-                        .navigationTitle("Skills")
-#if os(iOS)
-                        .navigationBarTitleDisplayMode(.inline)
-#endif
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                ToolbarRefreshButton(isRefreshing: catalog.isLoading, action: onRefresh)
-                            }
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { dismiss() }
-                            }
-                        }
-                        .navigationDestination(isPresented: Binding(
-                            get: { preview != nil },
-                            set: { if !$0 { preview = nil } }
-                        )) {
-                            if let preview, isCurrent(preview) {
-                                SkillPreviewView(
-                                    skill: preview,
-                                    loadInstructions: {
-                                        guard isCurrent(preview) else { throw CancellationError() }
-                                        let text = try await catalog.preview(preview, isAuthorized: hasAccess)
-                                        guard isCurrent(preview) else { throw CancellationError() }
-                                        return text
-                                    },
-                                    loadResources: {
-                                        guard isCurrent(preview) else { throw CancellationError() }
-                                        let paths = try await catalog.resources(preview, isAuthorized: hasAccess)
-                                        guard isCurrent(preview) else { throw CancellationError() }
-                                        return paths
-                                    }
-                                )
-                            }
-                        }
-                }
-                .onChange(of: preview.map(isCurrent)) { _, current in
-                    if current == false { preview = nil }
-                }
+                catalogView
+                    .onChange(of: preview.map(isCurrent)) { _, current in
+                        if current == false { preview = nil }
+                    }
             } else {
                 Color.clear.onAppear {
                     preview = nil
@@ -70,9 +31,48 @@ struct SkillsSheet: View {
                 }
             }
         }
-#if os(macOS)
-        .frame(width: 520, height: 480)
+    }
+
+    private var catalogView: some View {
+        AppSheet(title: Text("Skills"), isRefreshing: catalog.isLoading, onRefresh: onRefresh) {
+            content
+#if os(iOS)
+                .navigationDestination(isPresented: Binding(
+                    get: { preview != nil },
+                    set: { if !$0 { preview = nil } }
+                )) {
+                    if let preview { previewContent(preview) }
+                }
 #endif
+        }
+#if os(macOS)
+        .sheet(item: $preview) { skill in
+            AppSheet(title: Text("Skill Preview")) {
+                previewContent(skill)
+            }
+        }
+#endif
+    }
+
+    @ViewBuilder
+    private func previewContent(_ skill: SkillInfo) -> some View {
+        if isCurrent(skill) {
+            SkillPreviewView(
+                skill: skill,
+                loadInstructions: {
+                    guard isCurrent(skill) else { throw CancellationError() }
+                    let text = try await catalog.preview(skill, isAuthorized: hasAccess)
+                    guard isCurrent(skill) else { throw CancellationError() }
+                    return text
+                },
+                loadResources: {
+                    guard isCurrent(skill) else { throw CancellationError() }
+                    let paths = try await catalog.resources(skill, isAuthorized: hasAccess)
+                    guard isCurrent(skill) else { throw CancellationError() }
+                    return paths
+                }
+            )
+        }
     }
 
     @ViewBuilder
@@ -132,47 +132,133 @@ private struct SkillsList: View {
     let onSelect: ((SkillInfo) -> Void)?
     @State private var query = ""
     @State private var filter = Filter.all
+    @FocusState private var isSearchFocused: Bool
 
     var body: some View {
         let visible = filteredItems
         let eligible = visible.filter(\.isPortable)
+#if os(macOS)
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                searchField
+                filterPicker
+                    .labelsHidden()
+                    .fixedSize()
+                bulkActions(eligible)
+                    .fixedSize()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            Divider()
+            enabledCount
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .accessibilityAddTraits(.isHeader)
+            Divider()
+            if visible.isEmpty {
+                noMatches
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List(visible) { skill in
+                    row(skill)
+                }
+                .listStyle(.inset)
+            }
+            Divider()
+            guidance
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+        }
+#else
         List {
             Section {
-                Picker("Show", selection: $filter) {
-                    Text("All Skills").tag(Filter.all)
-                    Text("Enabled").tag(Filter.enabled)
-                    Text("Disabled").tag(Filter.disabled)
-                }
-                .pickerStyle(.menu)
+                filterPicker
                 bulkActions(eligible)
             } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    if onSelect != nil {
-                        Text("Choose a skill for your next message here or type / in the message field.")
-                    }
-                    Text("""
-                        When a skill is used, the model receives its instructions. Models with tool support \
-                        also receive a list of text files, can read them and can choose enabled skills automatically.
-                        """)
-                }
-                .fixedSize(horizontal: false, vertical: true)
+                guidance
             }
             Section {
                 if visible.isEmpty {
-                    ContentUnavailableView(
-                        "No Matching Skills",
-                        systemImage: "magnifyingglass",
-                        description: Text("Change the search or filter to see more skills.")
-                    )
+                    noMatches
+                        .frame(maxWidth: .infinity)
                 }
                 ForEach(visible) { skill in
                     row(skill)
                 }
             } header: {
-                Text("Skills enabled: \(enabledIDs.count) of \(items.count(where: \.isPortable))")
+                enabledCount
             }
         }
-        .searchable(text: $query, prompt: "Search skills")
+        .searchFocused($isSearchFocused)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search skills")
+        .scrollDismissesKeyboard(.interactively)
+#endif
+    }
+
+#if os(macOS)
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField("Search skills", text: $query)
+                .textFieldStyle(.plain)
+                .focused($isSearchFocused)
+                .onExitCommand {
+                    query = ""
+                    isSearchFocused = false
+                }
+            if !query.isEmpty {
+                Button("Clear Search", systemImage: "xmark.circle.fill") { query = "" }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(.quaternary, in: .capsule)
+    }
+#endif
+
+    private var filterPicker: some View {
+        Picker("Show", selection: $filter) {
+            Text("All Skills").tag(Filter.all)
+            Text("Enabled").tag(Filter.enabled)
+            Text("Disabled").tag(Filter.disabled)
+        }
+        .pickerStyle(.menu)
+    }
+
+    private var guidance: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if onSelect != nil {
+                Text("Choose a skill for your next message here or type / in the message field.")
+            }
+            Text("""
+                When a skill is used, the model receives its instructions. Models with tool support \
+                also receive a list of text files, can read them and can choose enabled skills automatically.
+                """)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var enabledCount: some View {
+        Text("Skills enabled: \(enabledIDs.count) of \(items.count(where: \.isPortable))")
+    }
+
+    private var noMatches: some View {
+        ContentUnavailableView(
+            "No Matching Skills",
+            systemImage: "magnifyingglass",
+            description: Text("Change the search or filter to see more skills.")
+        )
     }
 
     private var filteredItems: [SkillInfo] {
@@ -199,9 +285,26 @@ private struct SkillsList: View {
 
     private func row(_ skill: SkillInfo) -> some View {
         let enabled = enabledIDs.contains(skill.id)
+        let isEnabled = Binding(get: { enabled }, set: { onEnable($0, [skill]) })
         return VStack(alignment: .leading, spacing: 6) {
             if skill.isPortable {
-                Toggle(isOn: Binding(get: { enabled }, set: { onEnable($0, [skill]) })) {
+#if os(macOS)
+                HStack(spacing: 12) {
+                    SkillSummary(skill: skill)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    actions(skill, enabled: enabled)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .fixedSize()
+                    Toggle(isOn: isEnabled) {
+                        Text(verbatim: MCPDisplayText.escapedForCodeDisplay(skill.name))
+                    }
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                }
+                .padding(.vertical, 4)
+#else
+                Toggle(isOn: isEnabled) {
                     SkillSummary(skill: skill)
                 }
                 .toggleStyle(.switch)
@@ -212,6 +315,7 @@ private struct SkillsList: View {
                 }
                 .buttonStyle(.bordered)
                 .font(.subheadline)
+#endif
             } else {
                 SkillSummary(skill: skill)
                 Label("Unavailable: this skill has no portable package.", systemImage: "exclamationmark.triangle")
@@ -225,8 +329,11 @@ private struct SkillsList: View {
 
     @ViewBuilder
     private func actions(_ skill: SkillInfo, enabled: Bool) -> some View {
-        Button("Preview") { onPreview(skill) }
-            .accessibilityLabel("Preview \(skill.name)")
+        Button("Preview") {
+            isSearchFocused = false
+            onPreview(skill)
+        }
+        .accessibilityLabel("Preview \(skill.name)")
         if let onSelect, enabled {
             Button("Use for Next Message") { onSelect(skill) }
                 .accessibilityLabel("Use \(skill.name) for the next message")
@@ -239,29 +346,40 @@ struct SkillSummary: View {
     var expanded = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 5) {
             Text(verbatim: MCPDisplayText.escapedForCodeDisplay(skill.name))
-                .font(.headline)
+                .font(expanded ? .title3.weight(.semibold) : .headline)
                 .foregroundStyle(Color.primary)
             if let description = skill.description, !description.isEmpty {
                 Text(verbatim: MCPDisplayText.escapedForCodeDisplay(description))
+                    .font(expanded ? .body : .subheadline)
                     .lineLimit(expanded ? nil : 3)
             }
-            if let version = skill.version, !version.isEmpty {
-                Text("Version: \(MCPDisplayText.escapedForCodeDisplay(version))")
-            }
-            if !skill.visibility.isEmpty {
-                Text("Visibility: \(MCPDisplayText.escapedForCodeDisplay(skill.visibility))")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { metadata }
+                    .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 3) { metadata }
             }
         }
         .font(.caption)
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
     }
+
+    @ViewBuilder
+    private var metadata: some View {
+        if let version = skill.version, !version.isEmpty {
+            Text("Version: \(MCPDisplayText.escapedForCodeDisplay(version))")
+        }
+        if !skill.visibility.isEmpty {
+            Text("Visibility: \(MCPDisplayText.escapedForCodeDisplay(skill.visibility))")
+        }
+    }
 }
 
+#if os(iOS)
 #Preview("Chat skills – compact") {
-    NavigationStack {
+    AppSheet(title: Text("Skills"), onRefresh: {}, content: {
         SkillsList(
             items: [
                 SkillInfo(id: "1", name: "review", description: "Review a document for clarity.", version: "2"),
@@ -269,20 +387,24 @@ struct SkillSummary: View {
             ],
             enabledIDs: ["1"], onEnable: { _, _ in }, onPreview: { _ in }, onSelect: { _ in }
         )
-        .navigationTitle("Skills")
-    }
+    })
     .frame(width: 320)
 }
+#endif
 
 #Preview("Settings skills – wide") {
-    NavigationStack {
-        SkillsList(
-            items: [SkillInfo(id: "1", name: "review", version: "2", visibility: "private")],
-            enabledIDs: [], onEnable: { _, _ in }, onPreview: { _ in }, onSelect: nil
-        )
-        .navigationTitle("Skills")
-    }
-    .frame(width: 520)
+    let list = SkillsList(
+        items: [
+            SkillInfo(id: "1", name: "review", description: "Review a document.", version: "2", visibility: "private"),
+            SkillInfo(id: "2", name: "summarize", description: "Summarize a report.", version: "1"),
+            SkillInfo(id: "3", name: "external", isPortable: false)
+        ],
+        enabledIDs: ["1"], onEnable: { _, _ in }, onPreview: { _ in }, onSelect: nil
+    )
+    AppSheet(title: Text("Skills"), onRefresh: {}, content: { list })
+#if os(iOS)
+        .frame(width: 700)
+#endif
 }
 
 #Preview("Empty catalog") {

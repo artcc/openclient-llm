@@ -89,24 +89,18 @@ extension SettingsView {
         server: MCPServerInfo,
         loadedState: SettingsViewModel.LoadedState
     ) -> some View {
-        NavigationStack {
-            let tools = loadedState.toolsForServer(server.serverId)
-            serverToolListView(server: server, tools: tools, loadedState: loadedState)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button {
-                            mcpServerSheet = nil
-                            viewModel.send(.fetchMCPToolsTapped)
-                        } label: {
-                            Image(systemName: "arrow.clockwise")
-                        }
-                        .accessibilityLabel(String(localized: "Refresh"))
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(String(localized: "Done")) { mcpServerSheet = nil }
-                    }
-                }
-        }
+        AppSheet(
+            title: Text(verbatim: server.displayName),
+            isRefreshing: loadedState.isLoadingMCPTools,
+            onRefresh: {
+                mcpServerSheet = nil
+                viewModel.send(.fetchMCPToolsTapped)
+            },
+            content: {
+                let tools = loadedState.toolsForServer(server.serverId)
+                serverToolListView(server: server, tools: tools, loadedState: loadedState)
+            }
+        )
     }
 
     func serverRowLabel(server: MCPServerInfo, enabled: Int, total: Int, isAvailable: Bool) -> some View {
@@ -222,10 +216,6 @@ extension SettingsView {
                 viewModel.send(.fetchMCPToolsTapped)
             }
         )
-        .navigationTitle(server.displayName)
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
 
     func availableMCPServerCountText(_ count: Int) -> String {
