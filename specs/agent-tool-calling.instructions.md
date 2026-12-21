@@ -41,6 +41,8 @@ description: "Use when changing automatic agent routing, tool registration, tool
   Chat retains checkpoints only in memory.
 - Persist `toolCalls`, `toolCallId`, and `toolName` in conversation history. Hide internal tool messages and assistant
   tool-call messages from normal chat presentation without removing them from model context or persistence.
+- For Skills Hub calls, apply `skills.instructions.md` before checkpoint publication. Keep the full skill payload
+  in the active run only; preserve protocol pairing and the other tools' transcripts in mixed rounds.
 - Tool text is model-facing; typed data such as `searchResults` and `GeneratedImage` travels separately in
   `ToolExecutionResult` and `AgentEvent`.
 
@@ -65,6 +67,8 @@ description: "Use when changing automatic agent routing, tool registration, tool
 - `ToolRegistry` contains eligible built-ins and enabled, currently discovered MCP tools. Advertise the local
   `search_mcp_tools` function instead of the full MCP catalog. Follow `mcp-tool-search.instructions.md` for deferred
   selection. Execution rechecks availability and configuration; definition order is not part of the contract.
+- Register eligible Skills Hub functions independently of MCP under `skills.instructions.md`. They share the same
+  agent limits and round budget and cannot grant permission to execute another tool.
 - Built-ins are `get_current_datetime`, `save_memory`, `delete_memory`, `web_search`, `analyze_images`,
   `list_image_attachments`, `generate_image`, and `edit_image`. Wrap them in `ConfiguredBuiltInTool` so enablement is checked
   when advertising and when executing. A built-in enabled after a request cannot execute until advertised in a new round.

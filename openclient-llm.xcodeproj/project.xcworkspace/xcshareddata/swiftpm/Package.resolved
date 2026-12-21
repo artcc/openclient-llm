@@ -1,5 +1,5 @@
 {
-  "originHash" : "832b4b6fc919d988cb4debdfb1d30eb81fd14a6b25107b57394b3a7e591e7bc1",
+  "originHash" : "bf3d6967850ede1c54d28c4e2a15811021c5581b2f9460dff6fbac038a0431ca",
   "pins" : [
     {
       "identity" : "confettiswiftui",
@@ -143,6 +143,15 @@
       "state" : {
         "revision" : "6447536015f3d600f3d65323b10976103b337ca7",
         "version" : "0.13.0"
+      }
+    },
+    {
+      "identity" : "zipfoundation",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/weichsel/ZIPFoundation.git",
+      "state" : {
+        "revision" : "e7048f0569f0ba37df26f8357f560b9d25e9a284",
+        "version" : "0.9.21"
       }
     }
   ],

@@ -273,13 +273,15 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   search queries, prompts, or selected images, and that external services may incur costs. Keep a visible indicator
   while enabled. Scope consent to this open chat, selected model, and server authorization scope. Clear it on close,
   switch, fork, reset, or scope change. Never inherit consent from global search, enabled MCP IDs, or saved approvals.
-- Consent permits only otherwise eligible existing web search, MCP, and delegated image tools. Retain their normal
+- Consent permits only otherwise eligible web search, MCP, Skills Hub and delegated image tools. Retain their normal
   enablement, discovery, permissions, attachment validation, image reservations, and payload limits. Use the existing
   server clients with the captured chat ID and credential scope. Send only the tool-specific payload, never the
   principal completion or compaction request. Return results to the on-device model. Tool failure cannot trigger
   remote inference for the principal or a silent retry.
 - Apply `mcp-tool-search.instructions.md` exactly as for other tool-capable models. Local catalog search also requires
   current server-tool consent. It must not perform remote discovery or send the search query to an MCP server.
+- Apply `skills.instructions.md` to Skills Hub. Gate chat discovery, cached metadata, manual selection, activation
+  and resource reads on the same live consent. Skill enablement alone never enables server access.
 - Apply image eligibility to every input path, including sharing, drops, and reattachment. Without an authorized,
   eligible image tool, explain why a new image cannot be used and preserve the draft. Project historical images as
   references only; never imply that the text model saw the pixels.
