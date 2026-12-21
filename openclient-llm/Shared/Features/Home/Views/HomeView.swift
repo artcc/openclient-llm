@@ -161,7 +161,7 @@ private extension HomeView {
         iOSTabs
             .tabViewStyle(.sidebarAdaptable)
             .tabViewSidebarHeader {
-                if UIDevice.current.userInterfaceIdiom == .pad { iPadSidebarSearch }
+                if UIDevice.current.userInterfaceIdiom == .pad { iPadSidebarHeader }
             }
             .tabViewSidebarFooter {
                 if UIDevice.current.userInterfaceIdiom == .pad { iPadFolderSidebar }

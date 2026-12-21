@@ -76,10 +76,8 @@ final class MenuBarManager: NSObject {
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
-            button.image = NSImage(
-                systemSymbolName: "brain.head.profile",
-                accessibilityDescription: String(localized: "OpenClient")
-            )
+            button.image = NSImage(resource: .menuBarLogo)
+            button.setAccessibilityLabel(String(localized: "OpenClient"))
             button.action = #selector(togglePopover(_:))
             button.target = self
         }
