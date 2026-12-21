@@ -38,10 +38,16 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 ## Screenshots
 
 <p align="center">
-  <img src="assets/iPhone/1.png" width="185" alt="Models" />&nbsp;&nbsp;
-  <img src="assets/iPhone/2.png" width="185" alt="New Chat" />&nbsp;&nbsp;
-  <img src="assets/iPhone/3.png" width="185" alt="Chat" />&nbsp;&nbsp;
-  <img src="assets/iPhone/4.png" width="185" alt="Chats" />
+  <img src="assets/iPhone/1.png" width="185" alt="Planning a trip to Mount Fuji from a photo" />&nbsp;&nbsp;
+  <img src="assets/iPhone/2.png" width="185" alt="Switching models during a chat" />&nbsp;&nbsp;
+  <img src="assets/iPhone/3.png" width="185" alt="Apple Intelligence and downloadable on-device models" />&nbsp;&nbsp;
+  <img src="assets/iPhone/4.png" width="185" alt="Managing notes saved in memory" />
+</p>
+<p align="center">
+  <img src="assets/iPhone/5.png" width="185" alt="Web search results with sources" />&nbsp;&nbsp;
+  <img src="assets/iPhone/6.png" width="185" alt="Choosing skills for a chat" />&nbsp;&nbsp;
+  <img src="assets/iPhone/7.png" width="185" alt="Reviewing GitHub pull requests with MCP tools" />&nbsp;&nbsp;
+  <img src="assets/iPhone/8.png" width="185" alt="Generating and refining images in a chat" />
 </p>
 
 ## Highlights
