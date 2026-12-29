@@ -91,6 +91,9 @@ description: "Use when changing automatic agent routing, tool registration, tool
 - Prefix model-facing MCP names to avoid registry collisions, but send the original server tool name when executing.
 - Permissions are `alwaysAllow`, `ask`, and `deny`, defaulting to `ask`. Batch all approval requests for a model round
   before starting any call. Dismissal denies the batch; cancellation abandons it.
+- For individual and bulk enablement or permission edits in Chat and Settings, require the nonempty scope from the
+  displayed catalog to match both the loaded catalog and the live server authorization scope. Discard stale edits
+  without changing preferences or local state, even if a replacement server uses the same tool IDs.
 - Persist permanent decisions only when the user submits the completed review. Permission identity includes normalized
   endpoint, credential authorization scope, server/tool identity, description, and canonical input schema; any change
   invalidates the old decision.

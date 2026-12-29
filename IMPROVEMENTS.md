@@ -73,7 +73,7 @@ ViewModels. Inject protocol-backed operations and expose values or typed events.
 - Direct Manager dependencies were removed from Launch in 01, ConversationList in 08, Tools in 09, Models
   in 12, Settings in 17 and Chat in 20. The final audit found no `SettingsManager` references in presentation.
 - The full iOS simulator suite passed (2,383 tests), the unsigned macOS build succeeded and SwiftLint reported
-  no violations. See [pending operations](#server-changes-during-pending-operations) for pre-existing findings.
+  no violations.
 - Keep Settings' synchronous initial load. Do not initialize unrelated credentials or trigger discovery when
   reading a display preference. Keep request clients, repositories and credentials out of Chat presentation.
   Preserve the 60-second default and 600-second native image stream timeout.
@@ -92,17 +92,6 @@ ViewModels. Inject protocol-backed operations and expose values or typed events.
 | 11–14 | `SettingsServerPersistenceTests`, `SettingsCustomHeadersTests`, `SettingsManagerServerConfigurationTests`, `OnboardingServerPersistenceTests`, `FetchModelsUseCaseTests`, `ChatViewModelTests`, `WebSearchUseCaseTests` |
 | 15–18 | `SkillCatalogTests`, `SkillsRepositoryTests`, `FetchMCPToolsUseCaseTests`, `SettingsManagerMCPPermissionTests`, `SettingsViewModelTests`, `MCPToolAuthorizationCoordinatorTests`, `ChatViewModelTests`, `MCPToolTests` |
 | 19–21 | `ChatViewModelNativeImageTransportTests`, `ChatViewModelImageGenerationAttemptTests`, `ChatViewModelCompactionTests`, `ChatViewModelInterruptionTests`, `ChatViewModelTests`, `ResetAppDataUseCaseTests`, `LaunchViewModelTests` |
-
-## Server changes during pending operations
-
-Both cases below were reproduced with isolated Settings doubles. The same paths existed before the migration.
-
-- **MCP permissions:** discover a tool, change the server and authorization scope, then submit an edit before
-  the old catalog is invalidated. The old tool's permission is written under the new scope. Reject stale edits
-  in Settings and Chat and cover individual and bulk changes.
-- **Search tools:** suspend discovery, complete a reset that clears the catalog and selection, then return a
-  nonempty result. Settings persists the old catalog and selects its first tool again. Invalidate outstanding
-  requests on reset and check the same case after changing servers.
 
 ## Image tool authorization
 

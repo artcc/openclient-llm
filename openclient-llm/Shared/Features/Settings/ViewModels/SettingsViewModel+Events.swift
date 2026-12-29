@@ -29,8 +29,7 @@ extension SettingsViewModel {
             loadedState.modelConfiguration = preferences.model.save(configuration)
             state = .loaded(loadedState)
         case .webSearchToolNameChanged, .webSearchMaxResultsChanged, .fetchSearchToolsTapped,
-             .fetchMCPToolsTapped, .mcpToolToggled, .mcpToolsToggled,
-             .mcpToolPermissionChanged, .mcpToolsPermissionChanged:
+             .fetchMCPToolsTapped, .mcpToolsToggled, .mcpToolsPermissionChanged:
             handleServerDiscoveryEvent(event)
         default:
             handleCoreEvent(event)
@@ -118,14 +117,10 @@ extension SettingsViewModel {
         switch event {
         case .fetchMCPToolsTapped:
             fetchMCPTools()
-        case .mcpToolToggled(let toolId, let enabled):
-            toggleMCPTool(toolId: toolId, enabled: enabled)
-        case .mcpToolsToggled(let toolIds, let enabled):
-            toggleMCPTools(toolIds: toolIds, enabled: enabled)
-        case .mcpToolPermissionChanged(let toolId, let permission):
-            updateMCPToolPermission(toolId: toolId, permission: permission)
-        case .mcpToolsPermissionChanged(let toolIds, let permission):
-            updateMCPToolPermissions(toolIds: toolIds, permission: permission)
+        case .mcpToolsToggled(let toolIds, let enabled, let scope):
+            toggleMCPTools(toolIds: toolIds, enabled: enabled, scope: scope)
+        case .mcpToolsPermissionChanged(let toolIds, let permission, let scope):
+            updateMCPToolPermissions(toolIds: toolIds, permission: permission, scope: scope)
         default:
             break
         }

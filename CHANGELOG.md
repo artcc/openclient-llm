@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.8.15-build-170] - Unreleased
+## [1.8.15-build-171] - Unreleased
 
 ### Added
 
@@ -17,10 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Appearance shows Theme first and sorts the remaining settings and color options alphabetically in the app’s language, with Custom last in the bubble color menu.
 - Automatic App Store review requests now appear only on return to chat history after 10 successful replies across at least 3 days, at most once per version and at least 120 days apart.
+- Refactored ViewModels to access 13 Managers through injected UseCases.
 
 ### Fixed
 
 - Automatic text color improves the contrast of text and links against the message bubble, including the default blue.
+- Settings now ignores late web search tool lists that could restore cleared preferences after a reset or overwrite the selection after a server change.
+
+### Security
+
+- Chat and Settings now reject MCP tool enablement and permission changes from an outdated catalog after the server or credentials change.
 
 ## [1.8.10-build-169] - 2026-12-21
 

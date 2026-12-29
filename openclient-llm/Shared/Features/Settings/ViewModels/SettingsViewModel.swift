@@ -46,10 +46,8 @@ final class SettingsViewModel {
         case notificationStatusRefresh
         case privacyScreenToggled(Bool)
         case fetchMCPToolsTapped
-        case mcpToolToggled(toolId: String, enabled: Bool)
-        case mcpToolsToggled(toolIds: [String], enabled: Bool)
-        case mcpToolPermissionChanged(toolId: String, permission: MCPToolPermission)
-        case mcpToolsPermissionChanged(toolIds: [String], permission: MCPToolPermission)
+        case mcpToolsToggled(toolIds: [String], enabled: Bool, scope: String?)
+        case mcpToolsPermissionChanged(toolIds: [String], permission: MCPToolPermission, scope: String?)
         case appThemeSelected(AppTheme)
         case messageBubbleColorSelected(MessageBubbleColor.Selection)
         case messageTextColorSelected(MessageBubbleColor.TextColor)
@@ -154,6 +152,7 @@ final class SettingsViewModel {
     var cloudSyncGeneration = 0
     var mcpSettingsObservationTask: Task<Void, Never>?
     var mcpDiscoveryTask: Task<Void, Never>?
+    private(set) var searchToolsTask: Task<Void, Never>?
     var mcpDiscoveryGeneration = 0
     var observedMCPAuthorizationScope: String
     var serverConnectionTask: Task<Void, Never>?
@@ -214,6 +213,7 @@ final class SettingsViewModel {
     isolated deinit {
         mcpSettingsObservationTask?.cancel()
         mcpDiscoveryTask?.cancel()
+        searchToolsTask?.cancel()
         serverConnectionTask?.cancel()
         serverHealthTask?.cancel()
     }
@@ -224,6 +224,7 @@ final class SettingsViewModel {
 extension SettingsViewModel {
     func loadSettings() {
         cancelServerChecks()
+        cancelSearchDiscovery()
         let remoteSettings = loadRemoteConfigUseCase.currentSettings(isTipJarAvailable: isTipJarAvailable)
         let iconSettings = manageAppIconUseCase.load(showIconPacks: remoteSettings.showIconPacks)
         let server = preferences.server.load()
@@ -332,30 +333,58 @@ extension SettingsViewModel {
 
     func fetchSearchTools() {
         guard case .loaded(var loadedState) = state else { return }
+        cancelSearchDiscovery()
+        let scope = preferences.discovery.scope
+        guard !scope.isEmpty else {
+            loadedState.isLoadingSearchTools = false
+            loadedState.searchToolsError = String(localized: "Loading search tools requires access to secure storage.")
+            state = .loaded(loadedState)
+            return
+        }
         loadedState.isLoadingSearchTools = true
         loadedState.searchToolsError = nil
         state = .loaded(loadedState)
 
-        Task {
+        searchToolsTask = Task { [weak self, fetchSearchToolsUseCase] in
+            guard !Task.isCancelled else { return }
+            let result: Result<[SearchToolItem], Error>
             do {
-                let tools = try await fetchSearchToolsUseCase.execute()
-                guard case .loaded(var currentState) = state else { return }
-                currentState.webSearchToolName = preferences.search.save(tools, current: currentState.webSearchToolName)
-                currentState.availableSearchTools = tools
-                currentState.isLoadingSearchTools = false
-                state = .loaded(currentState)
+                guard self?.preferences.discovery.scope == scope else { throw CancellationError() }
+                result = .success(try await fetchSearchToolsUseCase.execute())
             } catch {
-                guard case .loaded(var currentState) = state else { return }
-                currentState.isLoadingSearchTools = false
-                currentState.searchToolsError = error.localizedDescription
-                state = .loaded(currentState)
-                logUseCase.execute(.init(.error, "FetchSearchTools failed type=\(type(of: error))"))
+                result = .failure(error)
             }
+            guard !Task.isCancelled else { return }
+            self?.finishSearchDiscovery(result, scope: scope)
         }
+    }
+
+    private func finishSearchDiscovery(_ result: Result<[SearchToolItem], Error>, scope: String) {
+        searchToolsTask = nil
+        guard case .loaded(var current) = state else { return }
+        current.isLoadingSearchTools = false
+        defer { state = .loaded(current) }
+        guard preferences.discovery.scope == scope else { return }
+        switch result {
+        case .success(let tools):
+            current.webSearchToolName = preferences.search.save(tools, current: current.webSearchToolName)
+            current.availableSearchTools = tools
+        case .failure(let error):
+            guard !(error is CancellationError) else { return }
+            current.searchToolsError = error.localizedDescription
+            logUseCase.execute(.init(.error, "FetchSearchTools failed type=\(type(of: error))"))
+        }
+    }
+
+    func cancelSearchDiscovery() {
+        searchToolsTask?.cancel()
+        searchToolsTask = nil
     }
 
     func resetApp() {
         guard case .loaded(var loadedState) = state else { return }
+        cancelSearchDiscovery()
+        loadedState.isLoadingSearchTools = false
         loadedState.resetErrorMessage = nil
         state = .loaded(loadedState)
         Task {

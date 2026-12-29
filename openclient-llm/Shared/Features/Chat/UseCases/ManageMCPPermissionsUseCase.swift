@@ -8,10 +8,16 @@
 
 @MainActor
 protocol ManageMCPPermissionsUseCaseProtocol {
-    func configurable(_ ids: [String], tools: [MCPToolInfo], failedServers: Set<String>) -> [MCPToolInfo]
-    func setEnabled(_ enabled: Bool, for tools: [MCPToolInfo], current: Set<String>) -> Set<String>
-    func setPermission(_ permission: MCPToolPermission, for tools: [MCPToolInfo])
+    func setEnabled(_ enabled: Bool, for selection: MCPToolEditSelection, current: Set<String>) -> Set<String>?
+    func setPermission(_ permission: MCPToolPermission, for selection: MCPToolEditSelection) -> [String]
     func load(for tools: [MCPToolInfo]) -> [String: MCPToolPermission]
+}
+
+struct MCPToolEditSelection {
+    let ids: [String]
+    let scope: String?
+    let tools: [MCPToolInfo]
+    let failedServers: Set<String>
 }
 
 struct ManageMCPPermissionsUseCase: ManageMCPPermissionsUseCaseProtocol {
@@ -23,22 +29,29 @@ struct ManageMCPPermissionsUseCase: ManageMCPPermissionsUseCaseProtocol {
         self.discovery = discovery
     }
 
-    func configurable(_ ids: [String], tools: [MCPToolInfo], failedServers: Set<String>) -> [MCPToolInfo] {
-        let requested = Set(ids)
-        return tools.filter {
-            requested.contains($0.id) && $0.isInputSchemaSupported && !failedServers.contains($0.serverId)
+    private func configurable(_ selection: MCPToolEditSelection) -> [MCPToolInfo] {
+        guard let scope = selection.scope, !scope.isEmpty, scope == discovery.scope else { return [] }
+        let requested = Set(selection.ids)
+        return selection.tools.filter {
+            requested.contains($0.id) && $0.isInputSchemaSupported && !selection.failedServers.contains($0.serverId)
         }
     }
 
-    func setEnabled(_ enabled: Bool, for tools: [MCPToolInfo], current: Set<String>) -> Set<String> {
-        let ids = tools.map(\.id)
+    func setEnabled(_ enabled: Bool, for selection: MCPToolEditSelection, current: Set<String>) -> Set<String>? {
+        let ids = configurable(selection).map(\.id)
+        guard !ids.isEmpty else { return nil }
         let updated = enabled ? current.union(ids) : current.subtracting(ids)
         settings.setEnabledMCPToolIds(Array(updated))
         return updated
     }
 
-    func setPermission(_ permission: MCPToolPermission, for tools: [MCPToolInfo]) {
-        settings.setMCPToolPermission(permission, for: tools.map { discovery.permissionKey(for: $0) })
+    func setPermission(_ permission: MCPToolPermission, for selection: MCPToolEditSelection) -> [String] {
+        let tools = configurable(selection)
+        guard !tools.isEmpty, let scope = selection.scope else { return [] }
+        let url = settings.getServerBaseURL()
+        let keys = tools.map { $0.permissionKey(serverBaseURL: url, authorizationScope: scope) }
+        settings.setMCPToolPermission(permission, for: keys)
+        return tools.map(\.id)
     }
 
     func load(for tools: [MCPToolInfo]) -> [String: MCPToolPermission] {

@@ -11,6 +11,48 @@ import XCTest
 
 @MainActor
 extension SettingsViewModelTests {
+    func test_send_serverChangedBeforeCatalogRefresh_rejectsMCPPreferenceEdits() async {
+        let tool = makePermissionTool()
+        mockFetchMCPTools.result = makeDiscoveryResult(tool: tool)
+        sut.send(.viewAppeared)
+        await sut.mcpDiscoveryTask?.value
+        guard case .loaded(let before) = sut.state else { return XCTFail("Expected loaded settings") }
+        XCTAssertEqual(before.availableMCPTools, [tool])
+
+        mockSettingsManager.setServerBaseURL("https://replacement.example")
+        let scope = before.mcpDiscoveryScope
+        sut.send(.mcpToolsPermissionChanged(toolIds: [tool.id], permission: .alwaysAllow, scope: scope))
+        sut.send(.mcpToolsToggled(toolIds: [tool.id], enabled: true, scope: scope))
+
+        XCTAssertEqual(mockSettingsManager.mcpPermissionBatchWriteCount, 0)
+        XCTAssertEqual(mockSettingsManager.enabledMCPToolWriteCount, 0)
+        guard case .loaded(let state) = sut.state else { return XCTFail("Expected loaded settings") }
+        XCTAssertEqual(state.mcpToolPermissions, before.mcpToolPermissions)
+        XCTAssertEqual(state.enabledMCPToolIds, before.enabledMCPToolIds)
+    }
+
+    func test_send_oldSheetAfterRediscovery_rejectsEditsForReusedToolID() async {
+        let tool = makePermissionTool()
+        mockFetchMCPTools.result = makeDiscoveryResult(tool: tool)
+        sut.send(.viewAppeared)
+        await sut.mcpDiscoveryTask?.value
+        let oldScope = mockSettingsManager.mcpAuthorizationScope
+        mockSettingsManager.setAPIKey("replacement")
+        sut.send(.fetchMCPToolsTapped)
+        await sut.mcpDiscoveryTask?.value
+
+        sut.send(.mcpToolsPermissionChanged(toolIds: [tool.id], permission: .alwaysAllow, scope: oldScope))
+        sut.send(.mcpToolsToggled(toolIds: [tool.id], enabled: true, scope: oldScope))
+        XCTAssertEqual(mockSettingsManager.mcpPermissionBatchWriteCount, 0)
+        XCTAssertEqual(mockSettingsManager.enabledMCPToolWriteCount, 0)
+
+        let scope = mockSettingsManager.mcpAuthorizationScope
+        sut.send(.mcpToolsPermissionChanged(toolIds: [tool.id], permission: .deny, scope: scope))
+        sut.send(.mcpToolsToggled(toolIds: [tool.id], enabled: true, scope: scope))
+        XCTAssertEqual(mockSettingsManager.mcpPermissionBatchWriteCount, 1)
+        XCTAssertEqual(mockSettingsManager.enabledMCPToolWriteCount, 1)
+    }
+
     func test_publish_twoWindows_onlyOutdatedCatalogNeedsRefresh() throws {
         let chat = ManageMCPDiscoveryUseCase(settings: mockSettingsManager)
         let settings = ManageMCPDiscoveryUseCase(settings: mockSettingsManager)
@@ -116,7 +158,7 @@ extension SettingsViewModelTests {
         XCTAssertEqual(mockSettingsManager.enabledMCPToolIds, [tool.id])
     }
 
-    func test_send_mcpToolPermissionChanged_updatesStateAndSettings() async {
+    func test_send_mcpToolsPermissionChanged_updatesStateAndSettings() async {
         // Given
         let tool = makePermissionTool()
         mockSettingsManager.serverBaseURL = "https://example.com"
@@ -128,7 +170,9 @@ extension SettingsViewModelTests {
         }
 
         // When
-        sut.send(.mcpToolPermissionChanged(toolId: tool.id, permission: .deny))
+        sut.send(.mcpToolsPermissionChanged(
+            toolIds: [tool.id], permission: .deny, scope: mockSettingsManager.mcpAuthorizationScope
+        ))
 
         // Then
         let permissionKey = tool.permissionKey(
@@ -150,13 +194,14 @@ extension SettingsViewModelTests {
         mockSettingsManager.serverBaseURL = "https://example.com"
         sut.state = .loaded(SettingsViewModel.LoadedState(
             availableMCPTools: [first, second],
-            mcpToolPermissions: [first.id: .ask, second.id: .deny]
+            mcpToolPermissions: [first.id: .ask, second.id: .deny],
+            mcpDiscoveryScope: mockSettingsManager.mcpAuthorizationScope
         ))
 
         // When
         sut.send(.mcpToolsPermissionChanged(
             toolIds: [first.id, second.id],
-            permission: .alwaysAllow
+            permission: .alwaysAllow, scope: mockSettingsManager.mcpAuthorizationScope
         ))
 
         // Then
@@ -290,7 +335,9 @@ extension SettingsViewModelTests {
         }
         XCTAssertTrue(loadedState.availableMCPTools.isEmpty)
         XCTAssertEqual(loadedState.mcpDiscoveryScope, "new-scope")
-        sut.send(.mcpToolsPermissionChanged(toolIds: [oldTool.id], permission: .alwaysAllow))
+        sut.send(.mcpToolsPermissionChanged(
+            toolIds: [oldTool.id], permission: .alwaysAllow, scope: loadedState.mcpDiscoveryScope
+        ))
         XCTAssertEqual(mockSettingsManager.mcpPermissionBatchWriteCount, 0)
     }
 

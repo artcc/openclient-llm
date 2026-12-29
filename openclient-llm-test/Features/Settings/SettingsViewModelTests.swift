@@ -54,10 +54,11 @@ final class SettingsViewModelTests: XCTestCase {
 
     func makeSettingsViewModel(
         isTipJarAvailable: Bool,
-        observedStatuses: [SupporterStatus] = []
+        observedStatuses: [SupporterStatus] = [],
+        saveConfiguration: SaveServerConfigurationUseCaseProtocol? = nil
     ) -> SettingsViewModel {
         SettingsViewModel(
-            saveServerConfigurationUseCase: mockSaveServerConfig,
+            saveServerConfigurationUseCase: saveConfiguration ?? mockSaveServerConfig,
             testServerConnectionUseCase: mockTestConnection,
             checkLiteLLMHealthUseCase: mockCheckLiteLLMHealth,
             fetchSearchToolsUseCase: mockFetchSearchTools,

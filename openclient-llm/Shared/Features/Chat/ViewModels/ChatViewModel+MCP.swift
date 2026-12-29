@@ -54,14 +54,10 @@ extension ChatViewModel {
             refreshMCPTools()
         case .mcpToolsRefreshed:
             refreshMCPTools()
-        case .mcpToolToggled(let toolId, let enabled):
-            toggleMCPTool(toolId: toolId, enabled: enabled)
-        case .mcpToolsToggled(let toolIds, let enabled):
-            toggleMCPTools(toolIds: toolIds, enabled: enabled)
-        case .mcpToolPermissionChanged(let toolId, let permission):
-            updateMCPToolPermission(toolId: toolId, permission: permission)
-        case .mcpToolsPermissionChanged(let toolIds, let permission):
-            updateMCPToolPermissions(toolIds: toolIds, permission: permission)
+        case .mcpToolsToggled(let toolIds, let enabled, let scope):
+            toggleMCPTools(toolIds: toolIds, enabled: enabled, scope: scope)
+        case .mcpToolsPermissionChanged(let toolIds, let permission, let scope):
+            updateMCPToolPermissions(toolIds: toolIds, permission: permission, scope: scope)
         case .mcpAuthorizationDecision(let batchId, let requestId, let decision):
             mcpAuthorizationCoordinator.select(decision, for: requestId, batchId: batchId)
         case .mcpAuthorizationSubmitted(let batchId):
@@ -211,41 +207,23 @@ extension ChatViewModel {
         return true
     }
 
-    func toggleMCPTool(toolId: String, enabled: Bool) {
-        toggleMCPTools(toolIds: [toolId], enabled: enabled)
-    }
-
-    func toggleMCPTools(toolIds: [String], enabled: Bool) {
-        guard case .loaded(var loadedState) = state else { return }
-        let tools = configurableMCPTools(toolIds: toolIds, state: loadedState)
-        guard !tools.isEmpty else { return }
-        loadedState.enabledMCPToolIds = preferences.permissions.setEnabled(
-            enabled, for: tools, current: loadedState.enabledMCPToolIds
-        )
+    func toggleMCPTools(toolIds: [String], enabled: Bool, scope: String?) {
+        guard case .loaded(var loadedState) = state, loadedState.mcpDiscoveryScope == scope else { return }
+        guard let updated = preferences.permissions.setEnabled(
+            enabled, for: loadedState.mcpSelection(toolIds), current: loadedState.enabledMCPToolIds
+        ) else { return }
+        loadedState.enabledMCPToolIds = updated
         refreshContextUsage(in: &loadedState)
         state = .loaded(loadedState)
     }
 
-    func updateMCPToolPermission(toolId: String, permission: MCPToolPermission) {
-        updateMCPToolPermissions(toolIds: [toolId], permission: permission)
-    }
-
-    func updateMCPToolPermissions(toolIds: [String], permission: MCPToolPermission) {
-        guard case .loaded(var loadedState) = state else { return }
-        let tools = configurableMCPTools(toolIds: toolIds, state: loadedState)
-        guard !tools.isEmpty else { return }
-        preferences.permissions.setPermission(permission, for: tools)
-        for tool in tools {
-            loadedState.mcpToolPermissions[tool.id] = permission
-        }
+    func updateMCPToolPermissions(toolIds: [String], permission: MCPToolPermission, scope: String?) {
+        guard case .loaded(var loadedState) = state, loadedState.mcpDiscoveryScope == scope else { return }
+        let updated = preferences.permissions.setPermission(permission, for: loadedState.mcpSelection(toolIds))
+        guard !updated.isEmpty else { return }
+        for id in updated { loadedState.mcpToolPermissions[id] = permission }
         refreshContextUsage(in: &loadedState)
         state = .loaded(loadedState)
-    }
-
-    private func configurableMCPTools(toolIds: [String], state: LoadedState) -> [MCPToolInfo] {
-        preferences.permissions.configurable(
-            toolIds, tools: state.availableMCPTools, failedServers: state.failedMCPServerIds
-        )
     }
 
     func refreshMCPToolSettings() {
@@ -299,5 +277,11 @@ extension ChatViewModel {
         state.mcpDiscoveryScope = scope
         state.mcpDiscoveryRevision = 0
         refreshContextUsage(in: &state)
+    }
+}
+
+private extension ChatViewModel.LoadedState {
+    func mcpSelection(_ ids: [String]) -> MCPToolEditSelection {
+        .init(ids: ids, scope: mcpDiscoveryScope, tools: availableMCPTools, failedServers: failedMCPServerIds)
     }
 }

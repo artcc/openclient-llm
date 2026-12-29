@@ -92,10 +92,16 @@ extension SettingsViewModel {
             serverURL: loadedState.serverURL, apiKey: loadedState.apiKey,
             customHeaders: loadedState.customHeaders, chatIDHeaderName: loadedState.chatIDHeaderName
         ))
-        guard saveServerConfigurationUseCase.execute(
+        let previousScope = searchToolsTask == nil ? nil : preferences.discovery.scope
+        let saved = saveServerConfigurationUseCase.execute(
             serverURL: loadedState.serverURL, apiKey: loadedState.apiKey,
             customHeaders: loadedState.customHeaders, chatIDHeaderName: loadedState.chatIDHeaderName
-        ) else {
+        )
+        if let previousScope, previousScope != preferences.discovery.scope {
+            cancelSearchDiscovery()
+            loadedState.isLoadingSearchTools = false
+        }
+        guard saved else {
             loadedState.isSaved = false
             loadedState.serverPersistenceFailureCount += 1
             loadedState.serverPersistenceError = String(localized: "The server configuration could not be saved.")

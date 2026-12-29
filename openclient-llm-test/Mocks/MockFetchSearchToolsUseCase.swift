@@ -9,17 +9,20 @@
 import Foundation
 @testable import openclient_llm
 
-// Safety: Only used within serialized @MainActor test methods.
-final class MockFetchSearchToolsUseCase: FetchSearchToolsUseCaseProtocol, @unchecked Sendable {
+@MainActor
+final class MockFetchSearchToolsUseCase: FetchSearchToolsUseCaseProtocol {
     // MARK: - Properties
 
     var result: Result<[SearchToolItem], Error> = .success([])
     var executeCallCount: Int = 0
+    var beforeReturning: (() async -> Void)?
 
     // MARK: - FetchSearchToolsUseCaseProtocol
 
     func execute() async throws -> [SearchToolItem] {
         executeCallCount += 1
-        return try result.get()
+        let response = result
+        await beforeReturning?()
+        return try response.get()
     }
 }

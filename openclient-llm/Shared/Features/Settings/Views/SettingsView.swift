@@ -286,6 +286,7 @@ private extension SettingsView {
             .formStyle(.grouped)
 #endif
         }
+        .onChange(of: loadedState.mcpDiscoveryScope) { mcpServerSheet = nil }
         .sheet(item: $mcpServerSheet) { server in
             mcpToolSheet(server: server, loadedState: loadedState)
         }

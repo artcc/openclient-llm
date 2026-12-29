@@ -71,7 +71,40 @@ extension ChatViewModelTests {
         XCTAssertEqual(loadedState.activeToolNamesById[toolCall.id], toolCall.function.name)
     }
 
-    func test_send_mcpToolPermissionChanged_updatesChatStateAndSettings() {
+    func test_send_credentialsChangedBeforeCatalogRefresh_rejectsBulkMCPEdits() {
+        let tools = ["first", "second"].map {
+            MCPToolInfo(name: $0, description: nil, serverId: "test", serverName: "Test", inputSchema: nil)
+        }
+        let before = ChatViewModel.LoadedState(
+            availableMCPTools: tools, mcpDiscoveryScope: chatSettings.mcpAuthorizationScope
+        )
+        sut.state = .loaded(before)
+        chatSettings.setAPIKey("replacement")
+
+        let scope = before.mcpDiscoveryScope
+        sut.send(.mcpToolsPermissionChanged(toolIds: tools.map(\.id), permission: .alwaysAllow, scope: scope))
+        sut.send(.mcpToolsToggled(toolIds: tools.map(\.id), enabled: true, scope: scope))
+
+        XCTAssertEqual(chatSettings.mcpPermissionBatchWriteCount, 0)
+        XCTAssertEqual(chatSettings.enabledMCPToolWriteCount, 0)
+        guard case .loaded(let state) = sut.state else { return XCTFail("Expected loaded chat") }
+        XCTAssertEqual(state.mcpToolPermissions, before.mcpToolPermissions)
+        XCTAssertEqual(state.enabledMCPToolIds, before.enabledMCPToolIds)
+    }
+
+    func test_send_oldChatSheetAfterRediscovery_cannotEditReusedToolID() {
+        let tool = MCPToolInfo(name: "read", description: nil, serverId: "test", serverName: "Test", inputSchema: nil)
+        let previous = chatSettings.mcpAuthorizationScope
+        chatSettings.setAPIKey("replacement")
+        sut.state = .loaded(.init(availableMCPTools: [tool], mcpDiscoveryScope: chatSettings.mcpAuthorizationScope))
+
+        sut.send(.mcpToolsPermissionChanged(toolIds: [tool.id], permission: .alwaysAllow, scope: previous))
+        sut.send(.mcpToolsToggled(toolIds: [tool.id], enabled: true, scope: previous))
+        XCTAssertEqual(chatSettings.mcpPermissionBatchWriteCount, 0)
+        XCTAssertEqual(chatSettings.enabledMCPToolWriteCount, 0)
+    }
+
+    func test_send_mcpToolsPermissionChanged_updatesChatStateAndSettings() {
         // Given
         let settings = MockSettingsManager()
         settings.serverBaseURL = "https://example.com"
@@ -87,13 +120,16 @@ extension ChatViewModelTests {
                 availableMCPTools: [tool],
                 availableMCPServers: [],
                 enabledMCPToolIds: [tool.id],
-                mcpToolPermissions: [tool.id: .ask]
+                mcpToolPermissions: [tool.id: .ask],
+                mcpDiscoveryScope: settings.mcpAuthorizationScope
             )),
             preferences: .make(settings: settings)
         )
 
         // When
-        viewModel.send(.mcpToolPermissionChanged(toolId: tool.id, permission: .alwaysAllow))
+        viewModel.send(.mcpToolsPermissionChanged(
+            toolIds: [tool.id], permission: .alwaysAllow, scope: settings.mcpAuthorizationScope
+        ))
 
         // Then
         let permissionKey = tool.permissionKey(
@@ -118,12 +154,16 @@ extension ChatViewModelTests {
             name: "second", description: nil, serverId: "github", serverName: "GitHub", inputSchema: nil
         )
         let viewModel = ChatViewModel(
-            state: .loaded(ChatViewModel.LoadedState(availableMCPTools: [first, second])),
+            state: .loaded(ChatViewModel.LoadedState(
+                availableMCPTools: [first, second], mcpDiscoveryScope: settings.mcpAuthorizationScope
+            )),
             preferences: .make(settings: settings)
         )
 
         // When
-        viewModel.send(.mcpToolsToggled(toolIds: [first.id, second.id], enabled: true))
+        viewModel.send(.mcpToolsToggled(
+            toolIds: [first.id, second.id], enabled: true, scope: settings.mcpAuthorizationScope
+        ))
 
         // Then
         XCTAssertEqual(settings.enabledMCPToolWriteCount, 1)

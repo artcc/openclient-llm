@@ -13,6 +13,9 @@ description: "Use when changing LiteLLM web-search configuration, registration, 
 - Discover available server configurations through `GET /v1/search/tools`. Settings supply the selected server tool name
   used in the endpoint; the model cannot choose or override it.
 - Search execution captures the invoking chat's ID for the optional automatic header; search-tool discovery omits it.
+- Settings binds each discovery request to the current nonempty server authorization scope. Cancel pending discovery
+  on reset, reload or replacement. Discard results and errors after a scope change. Only the current request may
+  finish loading, persist the catalog or automatically select a tool.
 
 ## Availability And Routing
 

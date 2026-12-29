@@ -47,10 +47,8 @@ final class ChatViewModel {
         case branchedConversationConsumed
         case webSearchToggled
         case mcpButtonTapped, mcpToolsRefreshed
-        case mcpToolToggled(toolId: String, enabled: Bool)
-        case mcpToolsToggled(toolIds: [String], enabled: Bool)
-        case mcpToolPermissionChanged(toolId: String, permission: MCPToolPermission)
-        case mcpToolsPermissionChanged(toolIds: [String], permission: MCPToolPermission)
+        case mcpToolsToggled(toolIds: [String], enabled: Bool, scope: String?)
+        case mcpToolsPermissionChanged(toolIds: [String], permission: MCPToolPermission, scope: String?)
         case mcpAuthorizationDecision(batchId: UUID, requestId: UUID, decision: MCPToolAuthorizationDecision)
         case mcpAuthorizationSubmitted(batchId: UUID)
         case mcpAuthorizationDismissed(batchId: UUID)
@@ -344,8 +342,7 @@ extension ChatViewModel {
             toggleWebSearch()
         case .serverToolsChanged(let consent):
             setServerTools(consent)
-        case .mcpButtonTapped, .mcpToolsRefreshed, .mcpToolToggled, .mcpToolsToggled,
-             .mcpToolPermissionChanged, .mcpToolsPermissionChanged,
+        case .mcpButtonTapped, .mcpToolsRefreshed, .mcpToolsToggled, .mcpToolsPermissionChanged,
              .mcpAuthorizationDecision, .mcpAuthorizationSubmitted, .mcpAuthorizationDismissed:
             handleMCPEvent(event)
         case .viewDisappeared, .viewAppeared, .conversationLoaded, .inputChanged, .sendTapped, .stopStreamingTapped,
