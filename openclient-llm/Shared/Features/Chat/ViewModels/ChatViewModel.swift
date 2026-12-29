@@ -96,7 +96,7 @@ final class ChatViewModel {
     let resolveAudioModelIdsUseCase: ResolveAudioModelIdsUseCaseProtocol
     let getUserProfileContextUseCase: GetUserProfileContextUseCaseProtocol?
     let getMemoryContextUseCase: GetMemoryContextUseCaseProtocol?
-    let memoryManager: MemoryManagerProtocol?
+    let manageMemoryUseCase: ManageMemoryUseCaseProtocol?
     let getConversationStartersUseCase: GetConversationStartersUseCaseProtocol
     let playAudioUseCase: any PlayAudioUseCaseProtocol
     let recordAudioUseCase: any RecordAudioUseCaseProtocol
@@ -183,7 +183,7 @@ final class ChatViewModel {
         resolveAudioModelIdsUseCase: ResolveAudioModelIdsUseCaseProtocol = ResolveAudioModelIdsUseCase(),
         getUserProfileContextUseCase: GetUserProfileContextUseCaseProtocol? = nil,
         getMemoryContextUseCase: GetMemoryContextUseCaseProtocol? = nil,
-        memoryManager: MemoryManagerProtocol? = nil,
+        manageMemoryUseCase: ManageMemoryUseCaseProtocol? = nil,
         getConversationStartersUseCase: GetConversationStartersUseCaseProtocol = GetConversationStartersUseCase(),
         playAudioUseCase: any PlayAudioUseCaseProtocol = PlayAudioUseCase(),
         recordAudioUseCase: any RecordAudioUseCaseProtocol = RecordAudioUseCase(),
@@ -233,8 +233,8 @@ final class ChatViewModel {
         self.getUserProfileContextUseCase = getUserProfileContextUseCase ?? (
             isPrivateChat ? nil : GetUserProfileContextUseCase()
         )
-        self.getMemoryContextUseCase = getMemoryContextUseCase ?? (isPrivateChat ? nil : GetMemoryContextUseCase())
-        self.memoryManager = memoryManager ?? (isPrivateChat ? nil : MemoryManager())
+        self.getMemoryContextUseCase = isPrivateChat ? nil : (getMemoryContextUseCase ?? GetMemoryContextUseCase())
+        self.manageMemoryUseCase = isPrivateChat ? nil : (manageMemoryUseCase ?? ManageMemoryUseCase())
         self.getConversationStartersUseCase = getConversationStartersUseCase
         self.playAudioUseCase = playAudioUseCase
         self.recordAudioUseCase = recordAudioUseCase

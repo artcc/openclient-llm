@@ -9,9 +9,8 @@
 import Foundation
 @testable import openclient_llm
 
-// Safety: Only used within serialized @MainActor test methods.
 @MainActor
-final class MockMemoryManager: MemoryManagerProtocol, @unchecked Sendable {
+final class MockMemoryManager: MemoryManagerProtocol {
     // MARK: - Properties
 
     var items: [MemoryItem] = []
@@ -19,7 +18,9 @@ final class MockMemoryManager: MemoryManagerProtocol, @unchecked Sendable {
     var updatedItem: MemoryItem?
     var deletedId: UUID?
     var deleteAllCalled: Bool = false
-    var synchronizeCalled: Bool = false
+    var synchronizeCalled: Bool { synchronizeCallCount > 0 }
+    private(set) var synchronizeCallCount = 0
+    var synchronizeGate: TestAsyncGate?
     var deleteAllError: Error?
     var synchronizeError: Error?
     var mutationError: Error?
@@ -32,7 +33,8 @@ final class MockMemoryManager: MemoryManagerProtocol, @unchecked Sendable {
     }
 
     func synchronize() async throws {
-        synchronizeCalled = true
+        synchronizeCallCount += 1
+        await synchronizeGate?.wait()
         if let synchronizeError { throw synchronizeError }
     }
 

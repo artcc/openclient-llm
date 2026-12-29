@@ -74,6 +74,9 @@ description: "Use when changing automatic agent routing, tool registration, tool
   when advertising and when executing. A built-in enabled after a request cannot execute until advertised in a new round.
 - Memory tools are unavailable in Private Chat. Search and image tools retain the prerequisites defined in their focused
   specifications. Enabling a built-in never bypasses those prerequisites.
+- Both memory tools use `ManageMemoryUseCase`. Save items with model provenance and notify open editors only after a
+  successful mutation. For deletion, match case-insensitively, preferring exact content over a substring. Break ties
+  in storage order, independently of the editor's newest-first display.
 - A registry lookup for an unknown name returns a bounded textual result rather than breaking the transcript.
 
 ## MCP Tools

@@ -228,7 +228,7 @@ final class ChatViewModelDraftTests: XCTestCase {
             resolveAudioModelIdsUseCase: MockResolveAudioModelIdsUseCase(),
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
             getMemoryContextUseCase: MockGetMemoryContextUseCase(),
-            memoryManager: MockMemoryManager(),
+            manageMemoryUseCase: ManageMemoryUseCase(manager: MockMemoryManager()),
             getConversationStartersUseCase: MockGetConversationStartersUseCase(),
             recordAudioUseCase: MockRecordAudioUseCase(),
             triggerHapticFeedbackUseCase: MockTriggerHapticFeedbackUseCase(),

@@ -278,6 +278,10 @@ The Personal Context editor loads, saves and observes the profile through `Manag
 Settings uses the same UseCase to apply the user's choice in a profile conflict. `UserProfileManager`
 owns persistence and reconciliation. Chat reads the profile through `GetUserProfileContextUseCase`.
 
+The Memory editor and the agent's `save_memory` and `delete_memory` tools use `ManageMemoryUseCase`.
+It forwards successful tool changes to open editors and delegates storage and synchronization to `MemoryManager`.
+`GetMemoryContextUseCase` supplies only enabled items to chat. Private Chat excludes both memory UseCases.
+
 ## Home Navigation
 
 Platform delegates and App Intents publish shortcuts to `ShortcutManager`. Home observes and consumes each pending

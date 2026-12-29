@@ -11,7 +11,7 @@ import Foundation
 struct DeleteMemoryTool: ChatToolProtocol {
     // MARK: - Properties
 
-    private let memoryManager: MemoryManagerProtocol
+    private let manageMemoryUseCase: ManageMemoryUseCaseProtocol
 
     var definition: ToolDefinition {
         ToolDefinition(
@@ -38,8 +38,8 @@ struct DeleteMemoryTool: ChatToolProtocol {
 
     // MARK: - Init
 
-    init(memoryManager: MemoryManagerProtocol = MemoryManager()) {
-        self.memoryManager = memoryManager
+    init(manageMemoryUseCase: ManageMemoryUseCaseProtocol) {
+        self.manageMemoryUseCase = manageMemoryUseCase
     }
 
     // MARK: - Execute
@@ -52,23 +52,9 @@ struct DeleteMemoryTool: ChatToolProtocol {
             return ToolExecutionResult(text: "No content provided to identify the memory item to delete.")
         }
 
-        let items = memoryManager.getItems()
-        let queryLowercased = query.lowercased()
-
-        // Find best match: exact first, then substring
-        let match = items.first { $0.content.lowercased() == queryLowercased }
-            ?? items.first { $0.content.lowercased().contains(queryLowercased) }
-
-        guard let item = match else {
+        guard let item = try await manageMemoryUseCase.delete(matching: query) else {
             return ToolExecutionResult(text: "No memory item found matching: \(query)")
         }
-
-        try await memoryManager.delete(id: item.id)
-
-        NotificationCenter.default.post(
-            name: MemoryManager.memoryDidChangeExternallyNotification,
-            object: nil
-        )
 
         return ToolExecutionResult(text: String(localized: "Deleted from memory: \(item.content)"))
     }

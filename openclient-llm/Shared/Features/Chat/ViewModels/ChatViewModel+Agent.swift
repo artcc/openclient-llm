@@ -266,9 +266,9 @@ extension ChatViewModel {
         skills: SkillRun? = nil
     ) -> ToolRegistry {
         var tools: [any ChatToolProtocol] = [GetCurrentDatetimeTool()]
-        if isPrivateChat == false {
-            tools.append(SaveMemoryTool(memoryManager: memoryManager ?? MemoryManager()))
-            tools.append(DeleteMemoryTool(memoryManager: memoryManager ?? MemoryManager()))
+        if let manageMemoryUseCase {
+            tools.append(SaveMemoryTool(manageMemoryUseCase: manageMemoryUseCase))
+            tools.append(DeleteMemoryTool(manageMemoryUseCase: manageMemoryUseCase))
         }
         let state = resolvedLoadedState(providedState)
         if let loadedState = state, allowsServerTools(in: loadedState) {

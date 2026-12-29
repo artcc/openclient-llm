@@ -174,7 +174,7 @@ final class ChatViewModelInterruptionTests: XCTestCase {
             settingsManager: settings,
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
             getMemoryContextUseCase: MockGetMemoryContextUseCase(),
-            memoryManager: MockMemoryManager(),
+            manageMemoryUseCase: ManageMemoryUseCase(manager: MockMemoryManager()),
             recordAudioUseCase: MockRecordAudioUseCase(),
             streamingBackgroundUseCase: background,
             notifyStreamingCompletedUseCase: notifications,

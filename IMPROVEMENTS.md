@@ -5,7 +5,7 @@ defines the dependency rules for new code.
 
 ## Manager migration
 
-**10 of 13 complete · 3 pending.** Migrate one explicitly approved Manager at a time. Update its row and the totals
+**11 of 13 complete · 2 pending.** Migrate one explicitly approved Manager at a time. Update its row and the totals
 after verification. The order below is advisory. Wait for explicit approval before starting the next migration.
 
 Counts refer to distinct ViewModels with direct access, including extensions, protocol dependencies and static calls.
@@ -22,7 +22,7 @@ The tracker covers ViewModel dependencies; a completed row does not imply the en
 | 6 | `URLSchemeManager` | Complete | 0 | — | `ResolveURLSchemeUseCase` routes deep links, matches resolved conversations and binds prefilled text to its chat. |
 | 7 | `RemoteConfigManager` | Complete | 0 | — | Launch loads configuration through `LoadRemoteConfigUseCase`. Settings reads the latest options through the same UseCase without fetching again. |
 | 8 | `UserProfileManager` | Complete | 0 | — | `ManageUserProfileUseCase` loads, saves and observes the profile and applies the conflict resolution selected in Settings. |
-| 9 | `MemoryManager` | Pending · Mixed | 2 | Chat, Memory | Manage memory items, synchronization and agent tools. |
+| 9 | `MemoryManager` | Complete | 0 | — | The editor and chat tools use `ManageMemoryUseCase` for memory items, synchronization and change notifications. `GetMemoryContextUseCase` supplies enabled items to chat. |
 | 10 | `DeviceModelManager` | Pending · Mixed | 2 | Chat, Models | Observe inventory, manage installations and coordinate model use. |
 | 11 | `RevenueCatManager` | Complete | 0 | — | Launch and Settings check Tip Jar availability through `ManageSupporterUseCase`. Supporter uses it to refresh and observe subscription status. |
 | 12 | `LogManager` | Complete | 0 | — | Views forward diagnostics to their ViewModels, which use `LogUseCase` to preserve the original log level and source location. |

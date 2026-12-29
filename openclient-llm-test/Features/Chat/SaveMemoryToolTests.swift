@@ -22,7 +22,7 @@ final class SaveMemoryToolTests: XCTestCase {
         try await super.setUp()
 
         mockMemoryManager = MockMemoryManager()
-        sut = SaveMemoryTool(memoryManager: mockMemoryManager)
+        sut = SaveMemoryTool(manageMemoryUseCase: ManageMemoryUseCase(manager: mockMemoryManager))
     }
 
     override func tearDown() async throws {

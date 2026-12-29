@@ -312,7 +312,7 @@ private extension ChatViewModelImageToolsTests {
             settingsManager: settings,
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
             getMemoryContextUseCase: MockGetMemoryContextUseCase(),
-            memoryManager: MockMemoryManager(),
+            manageMemoryUseCase: ManageMemoryUseCase(manager: MockMemoryManager()),
             triggerHapticFeedbackUseCase: MockTriggerHapticFeedbackUseCase(),
             streamingBackgroundUseCase: background,
             notifyStreamingCompletedUseCase: MockNotifyStreamingCompletedUseCase(),
