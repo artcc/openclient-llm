@@ -27,7 +27,7 @@ final class ModelsViewModelTTSTests: XCTestCase {
         mockSettingsManager = MockSettingsManager()
         sut = ModelsViewModel(
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
     }
 
@@ -146,7 +146,7 @@ final class ModelsViewModelTTSTests: XCTestCase {
         sut = ModelsViewModel(
             state: .loaded(.init()),
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
 
         // When
@@ -165,7 +165,7 @@ final class ModelsViewModelTTSTests: XCTestCase {
         sut = ModelsViewModel(
             state: .loaded(.init(selectedTTSVoices: voices)),
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
 
         // When
@@ -216,7 +216,7 @@ final class ModelsViewModelTTSTests: XCTestCase {
         sut = ModelsViewModel(
             state: .loaded(.init()),
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
 
         // When
@@ -241,7 +241,7 @@ final class ModelsViewModelTTSTests: XCTestCase {
         sut = ModelsViewModel(
             state: .loaded(.init()),
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
 
         // When
@@ -263,7 +263,7 @@ final class ModelsViewModelTTSTests: XCTestCase {
         sut = ModelsViewModel(
             state: .loaded(.init()),
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
 
         // When
@@ -284,7 +284,7 @@ final class ModelsViewModelTTSTests: XCTestCase {
         sut = ModelsViewModel(
             state: .loaded(.init()),
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
 
         // When

@@ -162,9 +162,8 @@ final class ChatViewModelDeviceDocumentTests: XCTestCase {
             state: .loaded(.init(
                 conversation: conversation, messages: messages + [assistant], selectedModel: model
             )),
-            attachmentRepository: attachments,
             saveConversationUseCase: save,
-            settingsManager: MockSettingsManager(),
+            preferences: .make(settings: MockSettingsManager(), attachments: attachments),
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
             getMemoryContextUseCase: MockGetMemoryContextUseCase(),
             compactConversationUseCase: CompactConversationUseCase(

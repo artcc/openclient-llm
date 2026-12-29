@@ -88,6 +88,25 @@ extension ConversationListViewModelTests {
         XCTAssertEqual(loadedState.conversations, [remoteConversation])
     }
 
+    func test_send_syncDisabledDuringPendingDownload_skipsScheduledRetry() async throws {
+        mockSettingsManager.isCloudSyncEnabled = true
+        mockLoadConversations.result = .success([])
+        mockFetchModels.result = .success([])
+        let gate = TestAsyncGate()
+        mockSyncConversations.executeHandler = {
+            await gate.wait()
+            return .pendingDownload
+        }
+        sut.send(.viewAppeared)
+        await waitUntil { self.mockSyncConversations.executeCallCount == 1 }
+        mockSettingsManager.isCloudSyncEnabled = false
+        await gate.open()
+        await waitUntil { self.sut.cloudRetryTask != nil }
+        let retry = try XCTUnwrap(sut.cloudRetryTask)
+        await retry.value
+        XCTAssertEqual(mockSyncConversations.executeCallCount, 1)
+    }
+
     func test_send_viewAppeared_withPendingDownload_retriesSynchronizationOnce() async throws {
         // Given
         mockLoadConversations.result = .success([])

@@ -20,8 +20,8 @@ extension ChatViewModelTests {
             isPrivateChat: true,
             state: .loaded(.init()),
             prepareImageAttachmentUseCase: mockPrepareImageAttachment,
-            attachmentRepository: mockAttachmentRepository,
-            saveConversationUseCase: mockSaveConversation
+            saveConversationUseCase: mockSaveConversation,
+            preferences: .make(settings: chatSettings, attachments: mockAttachmentRepository)
         )
 
         // When

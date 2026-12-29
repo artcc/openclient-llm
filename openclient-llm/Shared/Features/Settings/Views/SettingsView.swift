@@ -16,7 +16,6 @@ struct SettingsView: View {
     @Binding var requestedPresentation: SettingsPresentation?
 
     @State var viewModel: SettingsViewModel
-    @AppStorage(SettingsManager.messageBubbleColorKey) private var storedBubbleColor = MessageBubbleColor()
     @State var serverURL: String = ""
     @State var apiKey: String = ""
     @State var isAPIKeyVisible = false
@@ -33,12 +32,10 @@ struct SettingsView: View {
     @State private var showResetAlert = false
     @State var mcpServerSheet: MCPServerInfo?
     @State var presentedWebURL: WebDestination?
-    @State private var canShowMemoryTip = false
     @FocusState var focusedField: Field?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.tabListLayout) private var listLayout
     let liteLLMHintText = String(localized: "Optimised for LiteLLM. Any OpenAI-compatible server also works.")
-    private let settingsManager: SettingsManagerProtocol = SettingsManager()
 
     enum Field {
         case serverURL
@@ -194,7 +191,6 @@ private extension SettingsView {
             isPresented: $showResetAlert
         ) {
             Button(String(localized: "Reset"), role: .destructive) {
-                canShowMemoryTip = false
                 viewModel.send(.resetConfirmed)
             }
             Button(String(localized: "Cancel"), role: .cancel) {}
@@ -209,7 +205,6 @@ private extension SettingsView {
                 serverURL = initialState.serverURL
                 apiKey = initialState.apiKey
             }
-            canShowMemoryTip = settingsManager.getHasEnoughConversationsForMemoryTip()
         }
         .task(id: isTipJarEnabled) {
             guard isTipJarEnabled else { return }
@@ -229,7 +224,7 @@ private extension SettingsView {
                 viewModel.send(.cloudAvailabilityRefresh)
             }
         }
-        .onChange(of: storedBubbleColor) {
+        .onChange(of: viewModel.storedBubbleColor) {
             viewModel.send(.messageBubbleColorRefreshed)
         }
         .onChange(of: viewModel.state) { _, newState in
@@ -395,7 +390,7 @@ private extension SettingsView {
                 settingsDestinationLabel("Memory", systemImage: "brain.head.profile")
             }
             .buttonStyle(.plain)
-            .popoverTip(canShowMemoryTip ? AppTips.memory : nil)
+            .popoverTip(viewModel.canShowMemoryTip ? AppTips.memory : nil)
         } header: {
             Text(String(localized: "Personalization"))
         } footer: {

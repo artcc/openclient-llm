@@ -282,7 +282,9 @@ final class ToolRegistryTests: XCTestCase {
         let settings = MockSettingsManager()
         settings.setIsBuiltInToolEnabled(false, for: .saveMemory)
         let tool = MockChatTool(name: "save_memory")
-        let registry = ToolRegistry(tools: [ConfiguredBuiltInTool(tool: tool, settingsManager: settings)])
+        let registry = ToolRegistry(tools: [
+            ConfiguredBuiltInTool(tool: tool, builtIns: ManageBuiltInToolsUseCase(settings: settings))
+        ])
         let advertised = registry.definitions
         let call = ToolCall(id: "call", type: "function", function: .init(name: "save_memory", arguments: "{}"))
 
@@ -298,7 +300,9 @@ final class ToolRegistryTests: XCTestCase {
         // Given
         let settings = MockSettingsManager()
         let tool = MockChatTool(name: "save_memory")
-        let sut = ToolRegistry(tools: [ConfiguredBuiltInTool(tool: tool, settingsManager: settings)])
+        let sut = ToolRegistry(tools: [
+            ConfiguredBuiltInTool(tool: tool, builtIns: ManageBuiltInToolsUseCase(settings: settings))
+        ])
         let invocation = try await authorizedInvocation(in: sut, toolName: "save_memory", arguments: "{}")
 
         // When
@@ -316,7 +320,9 @@ final class ToolRegistryTests: XCTestCase {
         let settings = MockSettingsManager()
         settings.setIsBuiltInToolEnabled(false, for: .saveMemory)
         let tool = MockChatTool(name: "save_memory")
-        let sut = ToolRegistry(tools: [ConfiguredBuiltInTool(tool: tool, settingsManager: settings)])
+        let sut = ToolRegistry(tools: [
+            ConfiguredBuiltInTool(tool: tool, builtIns: ManageBuiltInToolsUseCase(settings: settings))
+        ])
         XCTAssertTrue(sut.definitions.isEmpty)
 
         // When
@@ -333,7 +339,9 @@ final class ToolRegistryTests: XCTestCase {
         // Given
         let settings = MockSettingsManager()
         let tool = ListImageAttachmentsTool(attachments: [], isAvailable: { false })
-        let sut = ToolRegistry(tools: [ConfiguredBuiltInTool(tool: tool, settingsManager: settings)])
+        let sut = ToolRegistry(tools: [
+            ConfiguredBuiltInTool(tool: tool, builtIns: ManageBuiltInToolsUseCase(settings: settings))
+        ])
 
         // When
         let definitions = sut.definitions

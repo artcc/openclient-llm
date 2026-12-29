@@ -214,10 +214,11 @@ extension ChatViewModelTests {
         let loaded = ChatViewModel.LoadedState(inputText: "Question", selectedModel: model, availableModels: [model])
         sut = ChatViewModel(
             isPrivateChat: isPrivate, manageAppReviewUseCase: reviews, draftStore: try makeTemporaryChatDraftStore(),
-            state: .loaded(loaded), fetchModelsUseCase: mockFetchModels, attachmentRepository: mockAttachmentRepository,
+            state: .loaded(loaded), fetchModelsUseCase: mockFetchModels,
             streamMessageUseCase: mockStreamMessage, generateImageUseCase: mockGenerateImage, agentStreamUseCase: agent,
             saveConversationUseCase: mockSaveConversation, getChatPreferencesUseCase: mockGetChatPreferences,
-            fetchMCPToolsUseCase: mockFetchMCPTools, settingsManager: MockSettingsManager(),
+            fetchMCPToolsUseCase: mockFetchMCPTools,
+            preferences: .make(settings: MockSettingsManager(), attachments: mockAttachmentRepository),
             getUserProfileContextUseCase: mockGetUserProfileContext, getMemoryContextUseCase: mockGetMemoryContext,
             streamingBackgroundUseCase: mockStreamingBackground,
             notifyStreamingCompletedUseCase: mockNotifyStreamingCompleted

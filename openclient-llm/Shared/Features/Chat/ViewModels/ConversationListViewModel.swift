@@ -13,49 +13,6 @@ import Foundation
 final class ConversationListViewModel {
     // MARK: - Properties
 
-    enum Event {
-        case viewAppeared
-        case newConversationTapped
-        case newPrivateConversationTapped
-        case refreshTapped
-        case conversation(ConversationEvent)
-        case filter(FilterEvent)
-        case backup(BackupEvent)
-
-        static func conversationTapped(_ conversation: Conversation) -> Self { .conversation(.tapped(conversation)) }
-        static func deleteConversation(_ id: UUID) -> Self { .conversation(.deleted(id)) }
-        static func pinToggled(_ id: UUID) -> Self { .conversation(.pinToggled(id)) }
-        static func tagsUpdated(_ id: UUID, _ tags: [ConversationTag]) -> Self { .conversation(.tagsUpdated(id, tags)) }
-        static func titleEdited(_ id: UUID, _ title: String) -> Self { .conversation(.titleEdited(id, title)) }
-        static func searchChanged(_ query: String) -> Self { .filter(.searchChanged(query)) }
-        static func tagFilterChanged(_ tag: String?) -> Self { .filter(.tagChanged(tag)) }
-        static var exportBackupTapped: Self { .backup(.exportTapped) }
-        static var backupDataConsumed: Self { .backup(.dataConsumed) }
-        static func importBackupData(_ data: Data) -> Self { .backup(.imported(data)) }
-        static var importResultConsumed: Self { .backup(.resultConsumed) }
-        static var errorMessageConsumed: Self { .backup(.errorConsumed) }
-        static var backupImportReadFailed: Self { .backup(.readFailed) }
-        static var backupExportWriteFailed: Self { .backup(.exportWriteFailed) }
-    }
-
-    enum ConversationEvent {
-        case tapped(Conversation)
-        case deleted(UUID)
-        case pinToggled(UUID)
-        case tagsUpdated(UUID, [ConversationTag])
-        case titleEdited(UUID, String)
-    }
-
-    enum BackupEvent {
-        case exportTapped
-        case dataConsumed
-        case imported(Data)
-        case resultConsumed
-        case errorConsumed
-        case readFailed
-        case exportWriteFailed
-    }
-
     enum State: Equatable {
         case loading
         case loaded(LoadedState)
@@ -97,12 +54,15 @@ final class ConversationListViewModel {
     private let syncConversationsUseCase: SyncConversationsUseCaseProtocol
     private let exportBackupUseCase: ExportBackupUseCaseProtocol
     private let importConversationsUseCase: ImportConversationsUseCaseProtocol
-    private let settingsManager: SettingsManagerProtocol
+    let getChatPreferencesUseCase: GetChatPreferencesUseCaseProtocol
+    private let cloudSettings: ManageCloudSyncSettingsUseCaseProtocol
+    private let manageMemoryTipUseCase: ManageMemoryTipUseCaseProtocol
     private let cloudRetryDelays: [Duration]
     var errorDismissTask: Task<Void, Never>?
     var hasStartedInitialLoad = false
 
     var cloudRetryTask: Task<Void, Never>?
+    var resetObservation: Task<Void, Never>?
     var onConversationSelected: ((Conversation?) -> Void)?
     var onPrivateChatSelected: (() -> Void)?
 
@@ -119,7 +79,10 @@ final class ConversationListViewModel {
         syncConversationsUseCase: SyncConversationsUseCaseProtocol = SyncConversationsUseCase(),
         exportBackupUseCase: ExportBackupUseCaseProtocol = ExportBackupUseCase(),
         importConversationsUseCase: ImportConversationsUseCaseProtocol = ImportConversationsUseCase(),
-        settingsManager: SettingsManagerProtocol = SettingsManager(),
+        getChatPreferencesUseCase: GetChatPreferencesUseCaseProtocol = GetChatPreferencesUseCase(),
+        cloudSettings: ManageCloudSyncSettingsUseCaseProtocol = ManageCloudSyncSettingsUseCase(),
+        resetEvents: AppDataResetEventsUseCaseProtocol = AppDataResetEventsUseCase(),
+        manageMemoryTipUseCase: ManageMemoryTipUseCaseProtocol = ManageMemoryTipUseCase(),
         folderRepository: any ConversationFolderRepositoryProtocol = ConversationFolderRepository(),
         cloudRetryDelays: [Duration] = [.seconds(1), .seconds(2), .seconds(4), .seconds(8)]
     ) {
@@ -133,12 +96,16 @@ final class ConversationListViewModel {
         self.syncConversationsUseCase = syncConversationsUseCase
         self.exportBackupUseCase = exportBackupUseCase
         self.importConversationsUseCase = importConversationsUseCase
-        self.settingsManager = settingsManager
+        self.getChatPreferencesUseCase = getChatPreferencesUseCase
+        self.cloudSettings = cloudSettings
+        self.manageMemoryTipUseCase = manageMemoryTipUseCase
         self.folderRepository = folderRepository
         self.cloudRetryDelays = cloudRetryDelays
-        observeAppDataReset()
+        observeAppDataReset(resetEvents)
         observeConversationUpdated()
     }
+
+    isolated deinit { resetObservation?.cancel() }
 
     // MARK: - Input functions
 
@@ -150,6 +117,8 @@ final class ConversationListViewModel {
         switch event {
         case .viewAppeared:
             loadData()
+        case .conversationCountChanged(let count):
+            manageMemoryTipUseCase.recordConversationCount(count)
         case .newConversationTapped:
             createNewConversation()
         case .newPrivateConversationTapped:
@@ -245,7 +214,7 @@ final class ConversationListViewModel {
             guard let self else { return }
             try? await Task.sleep(for: self.cloudRetryDelays[retryAttempt])
             guard !Task.isCancelled,
-                  self.settingsManager.getIsCloudSyncEnabled() else { return }
+                  self.cloudSettings.isEnabled else { return }
             await self.synchronizeAndReloadConversations(retryAttempt: retryAttempt + 1)
         }
     }
@@ -307,8 +276,8 @@ private extension ConversationListViewModel {
     func createNewConversation() {
         guard case .loaded(let loadedState) = state else { return }
 
-        let savedModelId = settingsManager.getSelectedModelId()
-        let fallback = settingsManager.requiresModelSelection ? nil : loadedState.availableModels.first?.id
+        let savedModelId = getChatPreferencesUseCase.getSelectedModelId()
+        let fallback = getChatPreferencesUseCase.requiresModelSelection ? nil : loadedState.availableModels.first?.id
         let modelId = savedModelId.flatMap { LLMModel.isDeviceID($0) ? $0 : nil }
             ?? loadedState.availableModels.first(where: { $0.id == savedModelId })?.id
             ?? fallback

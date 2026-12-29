@@ -31,7 +31,7 @@ final class SkillCatalogTests: XCTestCase {
         keychain.mcpAuthorizationScope = "test-scope"
         settings = SettingsManager(defaults: defaults, keychainManager: keychain)
         hub = Hub(skill: skill, document: document)
-        catalog = SkillCatalog(settings: settings, repository: hub)
+        catalog = SkillCatalog(useCase: ManageSkillsUseCase(settings: settings, repository: hub))
         await refresh()
         stream.chunks = [.token("Answer")]
         agent.events = [.token("Answer"), .completed]
@@ -81,9 +81,9 @@ final class SkillCatalogTests: XCTestCase {
         XCTAssertFalse(stored.contains(skill.id))
         XCTAssertFalse(stored.contains("Private instructions"))
         await hub.replaceDocument(document + " changed")
-        catalog = SkillCatalog(settings: settings, repository: hub)
+        catalog = SkillCatalog(useCase: ManageSkillsUseCase(settings: settings, repository: hub))
         await refresh()
-        let run = try XCTUnwrap(SkillRun(catalog: catalog, chatID: UUID(), authorized: { true }))
+        let run = try XCTUnwrap(catalog.makeRun(chatID: UUID(), authorized: { true }))
         do {
             try await run.select(skill)
             XCTFail("Accepted changed content")
@@ -96,7 +96,7 @@ final class SkillCatalogTests: XCTestCase {
         catalog.setEnabled(true, for: [skill])
         for index in 0...2 {
             await hub.configureResource(index == 2 ? "Changed" : "Original", reversed: index > 0)
-            let run = try XCTUnwrap(SkillRun(catalog: catalog, chatID: UUID(), authorized: { true }))
+            let run = try XCTUnwrap(catalog.makeRun(chatID: UUID(), authorized: { true }))
             try await run.select(skill)
             do {
                 let text = try await run.read(skill: skill.name, path: "note.md")
@@ -111,7 +111,7 @@ final class SkillCatalogTests: XCTestCase {
 
     func test_preview_accessDenied_revokesAnAlreadyActivePackage() async throws {
         catalog.setEnabled(true, for: [skill])
-        let run = try XCTUnwrap(SkillRun(catalog: catalog, chatID: UUID(), authorized: { true }))
+        let run = try XCTUnwrap(catalog.makeRun(chatID: UUID(), authorized: { true }))
         try await run.select(skill)
         await hub.update(entries: [])
         do {
@@ -152,7 +152,7 @@ final class SkillCatalogTests: XCTestCase {
         await hub.update(entries: [skill, other])
         await refresh()
         catalog.setEnabled(true, for: catalog.items)
-        let run = try XCTUnwrap(SkillRun(catalog: catalog, chatID: UUID(), authorized: { true }))
+        let run = try XCTUnwrap(catalog.makeRun(chatID: UUID(), authorized: { true }))
         try await run.select(skill)
         catalog.setEnabled(false, for: [other])
         XCTAssertTrue(run.isCurrent())
@@ -245,6 +245,8 @@ final class SkillCatalogTests: XCTestCase {
         first.send(.sendTapped)
         let preparation = first.skillPreparation
         second.skills.setEnabled(false, for: [skill])
+        XCTAssertNil(first.selectedSkill)
+        XCTAssertNil(second.selectedSkill)
         await preparation?.value
         XCTAssertNil(first.selectedSkill)
         XCTAssertNil(second.selectedSkill)
@@ -416,7 +418,8 @@ extension SkillCatalogTests {
             isPrivateChat: isPrivate, skills: catalog, draftStore: try makeTemporaryChatDraftStore(),
             state: .loaded(.init(inputText: "Review", selectedModel: model, modelCatalogScope: catalog.scope)),
             streamMessageUseCase: stream, agentStreamUseCase: agent, saveConversationUseCase: save,
-            fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(), settingsManager: settings,
+            fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
+            preferences: .make(settings: settings),
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
             getMemoryContextUseCase: MockGetMemoryContextUseCase(),
             streamingBackgroundUseCase: MockStreamingBackgroundUseCase(),

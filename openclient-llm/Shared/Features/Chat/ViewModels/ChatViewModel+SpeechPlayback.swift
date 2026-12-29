@@ -69,9 +69,7 @@ extension ChatViewModel {
     }
 
     private func speechSynthesis(chatID: UUID, consent: VoiceConsent?) -> any SynthesizeSpeechUseCaseProtocol {
-        let synthesis = synthesizeSpeechUseCase ?? SynthesizeSpeechUseCase(repository: TextToSpeechRepository(
-            apiClient: makeChatAPIClient(chatID: chatID)
-        ))
+        let synthesis = synthesizeSpeechUseCase ?? preferences.media.speech(chatID: chatID)
         guard let consent else { return synthesis }
         return AuthorizedSpeechSynthesis(synthesis: synthesis) { [weak self] in
             self?.allowsVoice(.speak, consent: consent) == true

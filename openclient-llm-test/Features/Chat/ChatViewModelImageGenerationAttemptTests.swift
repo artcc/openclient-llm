@@ -236,7 +236,6 @@ extension ChatViewModelImageGenerationAttemptTests {
                 isWebSearchToolConfigured: !settings.getWebSearchToolName().isEmpty
             )),
             fetchModelsUseCase: MockFetchModelsUseCase(),
-            attachmentRepository: MockAttachmentRepository(),
             streamMessageUseCase: MockStreamMessageUseCase(),
             generateImageUseCase: MockGenerateImageUseCase(),
             agentStreamUseCase: agentUseCase ?? agent,
@@ -245,7 +244,7 @@ extension ChatViewModelImageGenerationAttemptTests {
             getChatPreferencesUseCase: MockGetChatPreferencesUseCase(),
             saveSelectedModelUseCase: MockSaveSelectedModelUseCase(),
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
-            settingsManager: settings,
+            preferences: .make(settings: settings, attachments: MockAttachmentRepository()),
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
             getMemoryContextUseCase: MockGetMemoryContextUseCase(),
             manageMemoryUseCase: ManageMemoryUseCase(manager: MockMemoryManager()),

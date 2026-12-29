@@ -56,7 +56,7 @@ extension ChatViewModel {
     func resolveInitialSelection(in current: inout LoadedState) {
         current.resolveSelection(
             preferred: getChatPreferencesUseCase.getSelectedModelId(),
-            requiresSelection: settingsManager.requiresModelSelection
+            requiresSelection: getChatPreferencesUseCase.requiresModelSelection
         )
     }
 
@@ -107,7 +107,7 @@ extension ChatViewModel {
         if !current.isDeviceChat {
             refreshMCPTools()
         } else if loadTask == nil, current.modelCatalogScope != nil || fetchModelsUseCase.isConfigured,
-                  current.modelCatalogScope != settingsManager.getMCPAuthorizationScope() {
+                  current.modelCatalogScope != preferences.identity.scope {
             reloadServerCatalogForDeviceChat()
         }
     }
@@ -154,7 +154,7 @@ extension ChatViewModel {
             let previous = current.selectedModel
             current.selectedModel = local.first { $0.id == id }
             current.unavailableDeviceID = current.selectedModel == nil ? id : nil
-            if current.messages.isEmpty && settingsManager.requiresModelSelection {
+            if current.messages.isEmpty && getChatPreferencesUseCase.requiresModelSelection {
                 current.resolveSelection(preferred: nil, requiresSelection: true)
             }
             if current.deviceToolConsent != nil,
@@ -174,14 +174,8 @@ extension ChatViewModel {
     func serverToolOffer(for current: LoadedState) -> DeviceToolConsent? {
         guard let model = current.selectedModel, model.isOnDevice,
               model.capabilities.contains(.functionCalling),
-              let scope = current.modelCatalogScope, !scope.isEmpty,
-              scope == settingsManager.getMCPAuthorizationScope(),
-              let url = URLComponents(string: settingsManager.getServerBaseURL().trimmingCharacters(
-                  in: .whitespacesAndNewlines
-              )),
-              let scheme = url.scheme?.lowercased(), ["https", "http"].contains(scheme),
-              let host = url.host, !host.isEmpty else { return nil }
-        let server = "\(scheme)://\(host)" + (url.port.map { ":\($0)" } ?? "")
+              let scope = current.modelCatalogScope,
+              let server = preferences.identity.origin(for: .tools, scope: scope) else { return nil }
         return DeviceToolConsent(chatID: current.chatID, modelID: model.id, scope: scope, server: server)
     }
 
@@ -203,7 +197,7 @@ extension ChatViewModel {
         }
         guard case .loaded(var current) = state else { return }
         current.deviceToolConsent = consent
-        current.isWebSearchToolConfigured = !settingsManager.getWebSearchToolName().isEmpty
+        current.isWebSearchToolConfigured = !preferences.search.name.isEmpty
         current.isLoadingMCPTools = false
         // Tool availability closures recheck the live chat while estimating the updated context.
         state = .loaded(current)
@@ -219,11 +213,11 @@ extension ChatViewModel {
     func canUseDeviceImages(in current: LoadedState) -> Bool {
         guard current.isDeviceChat, allowsServerTools(in: current) else { return false }
         return current.availableModels.contains { model in
-            (model.isVisionSpecialist && settingsManager.getIsBuiltInToolEnabled(.analyzeImages)
-                && model.id == settingsManager.getSelectedVisionModelId())
+            (model.isVisionSpecialist && preferences.builtIns.isEnabled(.analyzeImages)
+                && model.id == preferences.images.visionID)
                 || (model.mode == .imageGeneration && model.supportsNativeVision
-                    && settingsManager.getIsBuiltInToolEnabled(.editImage)
-                    && model.id == settingsManager.getSelectedImageGenerationModelId())
+                    && preferences.builtIns.isEnabled(.editImage)
+                    && model.id == preferences.images.generationID)
         }
     }
 

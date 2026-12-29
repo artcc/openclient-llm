@@ -36,7 +36,6 @@ struct ConversationListView: View {
     @State var isShowingBackupImporter = false
     @State private var isShowingBackupExporter = false
     @State private var backupFileDocument: ConversationBackupFileDocument?
-    let settingsManager: SettingsManagerProtocol = SettingsManager()
 
 #if os(macOS)
     @State var isMacSearchExpanded = false
@@ -296,7 +295,7 @@ private extension ConversationListView {
 #endif
         }
         .onChange(of: loadedState.conversations.count, initial: true) { _, count in
-            updateMemoryTipEligibility(conversationCount: count)
+            viewModel.send(.conversationCountChanged(count))
         }
         .onChange(of: loadedState.activeTagFilter) { onHistoryInteraction?() }
     }

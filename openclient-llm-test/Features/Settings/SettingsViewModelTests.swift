@@ -20,6 +20,7 @@ final class SettingsViewModelTests: XCTestCase {
     var mockSettingsManager: MockSettingsManager!
     var mockUserProfileManager: MockUserProfileManager!
     private var mockResetUseCase: MockResetAppDataUseCase!
+    private let resetEvents = ResetEvents()
     var mockFetchSearchTools: MockFetchSearchToolsUseCase!
     var mockSynchronizeAppData: MockSynchronizeAppDataUseCase!
     var mockEnableCloudSync: MockEnableCloudSyncUseCase!
@@ -61,13 +62,14 @@ final class SettingsViewModelTests: XCTestCase {
             checkLiteLLMHealthUseCase: mockCheckLiteLLMHealth,
             fetchSearchToolsUseCase: mockFetchSearchTools,
             fetchMCPToolsUseCase: mockFetchMCPTools,
-            settingsManager: mockSettingsManager,
+            preferences: .make(settings: mockSettingsManager),
             synchronizeAppDataUseCase: mockSynchronizeAppData,
             cloudSyncCoordinator: mockEnableCloudSync,
             manageUserProfileUseCase: ManageUserProfileUseCase(manager: mockUserProfileManager),
             cloudSyncRuntimeStore: cloudSyncRuntimeStore,
             cloudAccountAssociation: mockCloudAccountAssociation,
             resetAppUseCase: mockResetUseCase,
+            resetEvents: resetEvents,
             manageAppIconUseCase: ManageAppIconUseCase(manager: mockAppIconManager),
             loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
             manageSupporterUseCase: MockManageSupporterUseCase(
@@ -249,56 +251,6 @@ extension SettingsViewModelTests {
         XCTAssertEqual(mockEnableCloudSync.startCallCount, 0)
     }
 
-    // MARK: - Tests — showTokenUsageToggled
-
-    func test_send_showTokenUsageToggled_false_disablesTokenUsage() {
-        // Given
-        mockSettingsManager.showTokenUsage = true
-        sut.send(.viewAppeared)
-
-        // When
-        sut.send(.showTokenUsageToggled(false))
-
-        // Then
-        guard case .loaded(let loadedState) = sut.state else {
-            XCTFail("Expected loaded state")
-            return
-        }
-        XCTAssertFalse(loadedState.showTokenUsage)
-        XCTAssertFalse(mockSettingsManager.showTokenUsage)
-    }
-
-    func test_send_showTokenUsageToggled_true_enablesTokenUsage() {
-        // Given
-        mockSettingsManager.showTokenUsage = false
-        sut.send(.viewAppeared)
-
-        // When
-        sut.send(.showTokenUsageToggled(true))
-
-        // Then
-        guard case .loaded(let loadedState) = sut.state else {
-            XCTFail("Expected loaded state")
-            return
-        }
-        XCTAssertTrue(loadedState.showTokenUsage)
-        XCTAssertTrue(mockSettingsManager.showTokenUsage)
-    }
-
-    func test_send_viewAppeared_loadsShowTokenUsageFromManager() {
-        // Given
-        mockSettingsManager.showTokenUsage = false
-
-        // When
-        sut.send(.viewAppeared)
-
-        // Then
-        guard case .loaded(let loadedState) = sut.state else {
-            XCTFail("Expected loaded state")
-            return
-        }
-        XCTAssertFalse(loadedState.showTokenUsage)
-    }
 }
 
 // MARK: - Cloud Conflict Tests
@@ -442,6 +394,7 @@ extension SettingsViewModelTests {
 
     func test_send_resetConfirmed_executesReset() async {
         // Given
+        mockSettingsManager.hasEnoughConversationsForMemoryTip = true
         sut.send(.viewAppeared)
 
         // When
@@ -450,6 +403,7 @@ extension SettingsViewModelTests {
 
         // Then
         XCTAssertTrue(mockResetUseCase.executeCalled)
+        XCTAssertFalse(sut.canShowMemoryTip)
     }
 
     func test_send_resetConfirmed_reloadsSettingsFromManager() async {
@@ -459,6 +413,10 @@ extension SettingsViewModelTests {
         // Simulate that after reset the manager returns a different non-empty URL.
         // Using a non-empty value avoids the #if DEBUG fallback to Constants.URLs.serverUrl.
         mockSettingsManager.serverBaseURL = "https://after-reset.local"
+        resetEvents.onPublish = { [weak sut] in
+            guard case .loaded(let state) = sut?.state else { return XCTFail("Expected reloaded settings") }
+            XCTAssertEqual(state.serverURL, "https://after-reset.local")
+        }
 
         // When
         sut.send(.resetConfirmed)
@@ -473,6 +431,7 @@ extension SettingsViewModelTests {
             return
         }
         XCTAssertEqual(loadedState.serverURL, "https://after-reset.local")
+        XCTAssertEqual(resetEvents.publications, 1)
     }
 
     func test_send_resetConfirmed_failure_retainsVisibleError() async {
@@ -490,6 +449,22 @@ extension SettingsViewModelTests {
         // Then
         guard case .loaded(let loadedState) = sut.state else { return XCTFail("Expected loaded state") }
         XCTAssertNotNil(loadedState.resetErrorMessage)
+        XCTAssertEqual(resetEvents.publications, 0)
     }
 
+}
+
+@MainActor
+private final class ResetEvents: AppDataResetEventsUseCaseProtocol {
+    var publications = 0
+    var onPublish: (() -> Void)?
+
+    func publish() {
+        publications += 1
+        onPublish?()
+    }
+
+    func resets() -> any AsyncSequence<Void, Never> {
+        AsyncStream<Void> { $0.finish() }
+    }
 }

@@ -19,7 +19,7 @@ nonisolated struct ActivatedSkill: Encodable, Sendable {
 final class SkillRun: SkillToolLoading {
     let available: [SkillInfo]
     private(set) var manual: ActivatedSkill?
-    private let catalog: SkillCatalog
+    private let catalog: ManageSkillsUseCase
     private let permissions: [String: UUID]
     private let idsByName: [String: String]
     private var disclosed = Set<String>()
@@ -28,7 +28,7 @@ final class SkillRun: SkillToolLoading {
     private var packages: [String: SkillArchive] = [:]
     private var loading = Set<String>()
 
-    init?(catalog: SkillCatalog, chatID: UUID, authorized: @escaping () -> Bool) {
+    init?(catalog: ManageSkillsUseCase, chatID: UUID, authorized: @escaping () -> Bool) {
         guard !catalog.permissions.isEmpty, let source = catalog.chatRepository(for: chatID) else { return nil }
         self.catalog = catalog
         self.source = source

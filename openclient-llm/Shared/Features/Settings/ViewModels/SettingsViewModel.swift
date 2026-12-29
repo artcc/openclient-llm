@@ -117,6 +117,8 @@ final class SettingsViewModel {
     }
 
     var state: State
+    var canShowMemoryTip = false
+    var storedBubbleColor: MessageBubbleColor { preferences.appearance.bubbleColor }
     let supporter: SupporterViewModel
     private let logUseCase: LogUseCaseProtocol
 
@@ -125,7 +127,7 @@ final class SettingsViewModel {
     }
 
     var lastSuccessfulCloudSyncAt: Date? {
-        settingsManager.getLastSuccessfulCloudSyncDate()
+        preferences.cloud.lastSuccessfulSync
     }
 
     let saveServerConfigurationUseCase: SaveServerConfigurationUseCaseProtocol
@@ -133,7 +135,7 @@ final class SettingsViewModel {
     let checkLiteLLMHealthUseCase: CheckLiteLLMHealthUseCaseProtocol
     private let fetchSearchToolsUseCase: FetchSearchToolsUseCaseProtocol
     let fetchMCPToolsUseCase: FetchMCPToolsUseCaseProtocol
-    let settingsManager: SettingsManagerProtocol
+    let preferences: SettingsPreferenceUseCases
     let skills: SkillCatalog
     let synchronizeAppDataUseCase: SynchronizeAppDataUseCaseProtocol
     let cloudSyncCoordinator: CloudSyncRuntimeCoordinating
@@ -141,6 +143,7 @@ final class SettingsViewModel {
     let cloudSyncRuntimeStore: CloudSyncRuntimeStoreProtocol
     let cloudAccountAssociation: CloudAccountAssociationProtocol
     private let resetAppUseCase: ResetAppDataUseCaseProtocol
+    private let resetEvents: AppDataResetEventsUseCaseProtocol
     private let checkNotificationPermissionUseCase: NotificationStatusCheckProtocol
     let notificationPermissionUseCase: NotificationPermissionUseCaseProtocol
     let manageAppIconUseCase: ManageAppIconUseCaseProtocol
@@ -168,13 +171,14 @@ final class SettingsViewModel {
         checkLiteLLMHealthUseCase: CheckLiteLLMHealthUseCaseProtocol = CheckLiteLLMHealthUseCase(),
         fetchSearchToolsUseCase: FetchSearchToolsUseCaseProtocol = FetchSearchToolsUseCase(),
         fetchMCPToolsUseCase: FetchMCPToolsUseCaseProtocol = FetchMCPToolsUseCase(),
-        settingsManager: SettingsManagerProtocol = SettingsManager(),
+        preferences: SettingsPreferenceUseCases = .make(),
         synchronizeAppDataUseCase: SynchronizeAppDataUseCaseProtocol = SynchronizeAppDataUseCase(),
         cloudSyncCoordinator: CloudSyncRuntimeCoordinating = ConversationCloudObserver.shared,
         manageUserProfileUseCase: ManageUserProfileUseCaseProtocol = ManageUserProfileUseCase(),
         cloudSyncRuntimeStore: CloudSyncRuntimeStoreProtocol = CloudSyncRuntimeStore.shared,
         cloudAccountAssociation: CloudAccountAssociationProtocol = CloudAccountAssociation.shared,
         resetAppUseCase: ResetAppDataUseCaseProtocol = ResetAppDataUseCase(),
+        resetEvents: AppDataResetEventsUseCaseProtocol = AppDataResetEventsUseCase(),
         checkNotificationPermissionUseCase: NotificationStatusCheckProtocol = CheckNotificationPermissionUseCase(),
         notificationPermissionUseCase: NotificationPermissionUseCaseProtocol = NotificationPermissionUseCase(),
         manageAppIconUseCase: ManageAppIconUseCaseProtocol = ManageAppIconUseCase(),
@@ -189,15 +193,16 @@ final class SettingsViewModel {
         self.checkLiteLLMHealthUseCase = checkLiteLLMHealthUseCase
         self.fetchSearchToolsUseCase = fetchSearchToolsUseCase
         self.fetchMCPToolsUseCase = fetchMCPToolsUseCase
-        self.settingsManager = settingsManager
+        self.preferences = preferences
         self.skills = skills
-        self.observedMCPAuthorizationScope = settingsManager.getMCPAuthorizationScope()
+        self.observedMCPAuthorizationScope = preferences.discovery.scope
         self.synchronizeAppDataUseCase = synchronizeAppDataUseCase
         self.cloudSyncCoordinator = cloudSyncCoordinator
         self.manageUserProfileUseCase = manageUserProfileUseCase
         self.cloudSyncRuntimeStore = cloudSyncRuntimeStore
         self.cloudAccountAssociation = cloudAccountAssociation
         self.resetAppUseCase = resetAppUseCase
+        self.resetEvents = resetEvents
         self.checkNotificationPermissionUseCase = checkNotificationPermissionUseCase
         self.notificationPermissionUseCase = notificationPermissionUseCase
         self.manageAppIconUseCase = manageAppIconUseCase
@@ -217,35 +222,28 @@ final class SettingsViewModel {
 // MARK: - Internal
 
 extension SettingsViewModel {
-    private var initialServerURL: String {
-        let savedServerURL = settingsManager.getServerBaseURL()
-#if DEBUG
-        if savedServerURL.isEmpty { return Constants.URLs.serverUrl }
-#endif
-        return savedServerURL
-    }
-
     func loadSettings() {
         cancelServerChecks()
         let remoteSettings = loadRemoteConfigUseCase.currentSettings(isTipJarAvailable: isTipJarAvailable)
         let iconSettings = manageAppIconUseCase.load(showIconPacks: remoteSettings.showIconPacks)
+        let server = preferences.server.load()
         let loadedState = LoadedState(
-            serverURL: initialServerURL,
-            apiKey: settingsManager.getAPIKey(),
-            customHeaders: settingsManager.getCustomHeaders(),
-            chatIDHeaderName: settingsManager.getChatIDHeaderName(),
-            isCloudSyncEnabled: settingsManager.getIsCloudSyncEnabled(),
-            showTokenUsage: settingsManager.getShowTokenUsage(),
-            modelConfiguration: settingsManager.getGlobalChatModelConfiguration(),
-            webSearchToolName: settingsManager.getWebSearchToolName(),
-            webSearchMaxResults: settingsManager.getWebSearchMaxResults(),
-            availableSearchTools: settingsManager.getAvailableSearchTools(),
-            isPrivacyScreenEnabled: settingsManager.getIsPrivacyScreenEnabled(),
+            serverURL: server.serverURL,
+            apiKey: server.apiKey,
+            customHeaders: server.customHeaders,
+            chatIDHeaderName: server.chatIDHeaderName,
+            isCloudSyncEnabled: preferences.cloud.isEnabled,
+            showTokenUsage: preferences.display.showTokenUsage,
+            modelConfiguration: preferences.model.configuration,
+            webSearchToolName: preferences.search.name,
+            webSearchMaxResults: preferences.search.maxResults,
+            availableSearchTools: preferences.search.tools,
+            isPrivacyScreenEnabled: preferences.display.isPrivacyScreenEnabled,
             isTipJarEnabled: remoteSettings.isTipJarEnabled,
             isFeedbackOptionVisible: remoteSettings.isFeedbackOptionVisible,
-            enabledMCPToolIds: Set(settingsManager.getEnabledMCPToolIds()),
-            appTheme: settingsManager.appTheme,
-            messageBubbleColor: settingsManager.messageBubbleColor,
+            enabledMCPToolIds: preferences.discovery.savedIDs,
+            appTheme: preferences.appearance.theme,
+            messageBubbleColor: storedBubbleColor,
             selectedAppIcon: iconSettings.selectedIcon,
             canChangeAppIcon: iconSettings.canChangeIcon,
             visibleAppIconCategories: iconSettings.visibleCategories
@@ -276,7 +274,7 @@ extension SettingsViewModel {
 
     func toggleShowTokenUsage(_ show: Bool) {
         guard case .loaded(var loadedState) = state else { return }
-        settingsManager.setShowTokenUsage(show)
+        preferences.display.setShowTokenUsage(show)
         loadedState.showTokenUsage = show
         state = .loaded(loadedState)
     }
@@ -299,7 +297,7 @@ extension SettingsViewModel {
 #if os(iOS)
     func togglePrivacyScreen(_ enabled: Bool) {
         guard case .loaded(var loadedState) = state else { return }
-        settingsManager.setIsPrivacyScreenEnabled(enabled)
+        preferences.display.setPrivacyScreenEnabled(enabled)
         loadedState.isPrivacyScreenEnabled = enabled
         state = .loaded(loadedState)
     }
@@ -307,14 +305,14 @@ extension SettingsViewModel {
 
     func updateWebSearchToolName(_ name: String) {
         guard case .loaded(var loadedState) = state else { return }
-        settingsManager.setWebSearchToolName(name)
+        preferences.search.select(name)
         loadedState.webSearchToolName = name
         state = .loaded(loadedState)
     }
 
     func updateWebSearchMaxResults(_ count: Int) {
         guard case .loaded(var loadedState) = state else { return }
-        settingsManager.setWebSearchMaxResults(count)
+        preferences.search.setMaxResults(count)
         loadedState.webSearchMaxResults = count
         state = .loaded(loadedState)
     }
@@ -342,16 +340,9 @@ extension SettingsViewModel {
             do {
                 let tools = try await fetchSearchToolsUseCase.execute()
                 guard case .loaded(var currentState) = state else { return }
-                settingsManager.setAvailableSearchTools(tools)
+                currentState.webSearchToolName = preferences.search.save(tools, current: currentState.webSearchToolName)
                 currentState.availableSearchTools = tools
                 currentState.isLoadingSearchTools = false
-                // Auto-select the first tool if the current name doesn't match any returned tool
-                if !tools.isEmpty,
-                   !tools.contains(where: { $0.searchToolName == currentState.webSearchToolName }) {
-                    let firstName = tools[0].searchToolName
-                    settingsManager.setWebSearchToolName(firstName)
-                    currentState.webSearchToolName = firstName
-                }
                 state = .loaded(currentState)
             } catch {
                 guard case .loaded(var currentState) = state else { return }
@@ -371,7 +362,7 @@ extension SettingsViewModel {
             do {
                 try await resetAppUseCase.execute()
                 loadSettings()
-                NotificationCenter.default.post(name: .appDataDidReset, object: nil)
+                resetEvents.publish()
             } catch {
                 logUseCase.execute(.init(.error, "App data reset failed"))
                 guard case .loaded(var currentState) = state else { return }

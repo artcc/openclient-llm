@@ -49,7 +49,7 @@ final class ModelsViewModelImageAndVisionTests: XCTestCase {
                 selectedSTTModelId: "transcription"
             )),
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettings
+            preferences: .make(settings: mockSettings)
         )
     }
 
@@ -219,7 +219,8 @@ extension ModelsViewModelImageAndVisionTests {
         // Given
         mockSettings.selectedVisionModelId = "vision"
         mockSettings.selectedImageGenerationModelId = "images"
-        sut = ModelsViewModel(fetchModelsUseCase: mockFetchModels, settingsManager: mockSettings)
+        sut = ModelsViewModel(fetchModelsUseCase: mockFetchModels,
+            preferences: .make(settings: mockSettings))
 
         // When
         sut.send(.visionModelSelected("dual"))

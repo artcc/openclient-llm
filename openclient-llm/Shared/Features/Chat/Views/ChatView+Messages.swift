@@ -17,7 +17,7 @@ extension ChatView {
         }?.id
         let lastMessageId = state.messages.last?.id
         let canReattachImages = !state.isStreaming && state.canAttachImages
-        let bubbleColor = messageBubbleColor
+        let bubbleColor = viewModel.messageBubbleColor
 
         // LazyVStack can fail to converge when upward scrolling overlaps live message layout updates.
         return VStack(spacing: 16) {

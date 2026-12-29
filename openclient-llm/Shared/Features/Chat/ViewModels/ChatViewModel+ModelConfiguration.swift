@@ -62,7 +62,7 @@ extension ChatViewModel {
 
     func effectiveModelConfiguration(for loadedState: LoadedState) -> ChatModelConfiguration {
         let overrides = loadedState.modelConfiguration
-        var configuration = overrides.hasCustomValues ? overrides : settingsManager.getGlobalChatModelConfiguration()
+        var configuration = overrides.hasCustomValues ? overrides : preferences.configuration.configuration
         if let model = loadedState.selectedModel, model.isOnDevice, let limit = model.maxInputTokens {
             configuration.contextWindowTokens = min(configuration.contextWindowTokens ?? limit, limit)
         }
@@ -89,7 +89,7 @@ extension ChatViewModel {
     }
 
     func observeModelConfigurationChanges() {
-        let notifications = NotificationCenter.default.notifications(named: .chatModelConfigurationDidChange)
+        let notifications = preferences.configuration.changes()
         modelConfigurationObservationTask = Task { [weak self] in
             for await _ in notifications {
                 guard let self else { return }

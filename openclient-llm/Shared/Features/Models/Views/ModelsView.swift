@@ -60,7 +60,7 @@ private extension ModelsView {
             guard ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" else { return }
             viewModel.send(.viewAppeared)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .appDataDidReset)) { _ in
+        .onReceive(viewModel.resets) { _ in
             modelForDetail = nil
             ttsCustomVoiceTexts.removeAll()
             ttsCustomModeActive.removeAll()

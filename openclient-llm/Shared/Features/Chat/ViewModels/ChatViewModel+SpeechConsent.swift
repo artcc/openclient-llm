@@ -37,12 +37,8 @@ extension ChatViewModel {
         if action == .record && audioModelID == LLMModel.appleSpeechRecognition.id {
             destination = .appleSpeech
         } else {
-            guard let scope = current.modelCatalogScope, !scope.isEmpty,
-                  scope == settingsManager.getMCPAuthorizationScope(),
-                  let url = URLComponents(string: settingsManager.getServerBaseURL()),
-                  let scheme = url.scheme, ["http", "https"].contains(scheme.lowercased()),
-                  let host = url.host, !host.isEmpty else { return nil }
-            let server = "\(scheme)://\(host)" + (url.port.map { ":\($0)" } ?? "")
+            guard let scope = current.modelCatalogScope,
+                  let server = preferences.identity.origin(for: .voice, scope: scope) else { return nil }
             destination = action == .record
                 ? .transcription(server: server, scope: scope)
                 : .synthesis(server: server, scope: scope)

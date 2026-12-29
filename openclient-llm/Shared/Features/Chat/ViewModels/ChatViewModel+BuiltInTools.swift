@@ -11,12 +11,12 @@ import Foundation
 extension ChatViewModel {
     func observeBuiltInToolSettingsChanges() {
         builtInToolSettingsObservationTask?.cancel()
+        let notifications = preferences.builtIns.changes()
         builtInToolSettingsObservationTask = Task { [weak self] in
-            let notifications = NotificationCenter.default.notifications(named: .builtInToolSettingsDidChange)
             for await _ in notifications {
                 guard let self else { return }
                 guard case .loaded(var loadedState) = state else { continue }
-                loadedState.isWebSearchToolConfigured = !settingsManager.getWebSearchToolName().isEmpty
+                loadedState.isWebSearchToolConfigured = !preferences.search.name.isEmpty
                 refreshContextUsage(in: &loadedState)
                 state = .loaded(loadedState)
             }

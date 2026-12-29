@@ -64,7 +64,8 @@ final class ChatMessageInterruptionTests: XCTestCase {
         XCTAssertEqual(ChatMessageListState(loadedState: state).messages, [user, interrupted])
         XCTAssertFalse(tool.isInterruptedResponse)
         XCTAssertFalse(toolCall.isInterruptedResponse)
-        let view = ChatView(viewModel: ChatViewModel(state: .loaded(state), settingsManager: MockSettingsManager()))
+        let view = ChatView(viewModel: ChatViewModel(state: .loaded(state),
+            preferences: .make(settings: MockSettingsManager())))
         XCTAssertTrue(view.shouldRenderMessage(interrupted, isStreaming: false))
         XCTAssertFalse(view.shouldRenderMessage(legacy, isStreaming: false))
     }

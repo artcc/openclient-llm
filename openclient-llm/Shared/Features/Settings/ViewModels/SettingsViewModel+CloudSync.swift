@@ -37,7 +37,7 @@ extension SettingsViewModel {
     }
 
     func refreshCloudAvailability() {
-        guard settingsManager.getIsCloudSyncEnabled(),
+        guard preferences.cloud.isEnabled,
               cloudSyncRuntimeStore.status != .synchronizing else { return }
         cloudSyncCoordinator.start()
     }
@@ -62,7 +62,7 @@ private extension SettingsViewModel {
         cloudEnableTask = nil
         synchronizationTask?.cancel()
         synchronizationTask = nil
-        settingsManager.setIsCloudSyncEnabled(true)
+        preferences.cloud.setEnabled(true)
         loadedState.isCloudSyncEnabled = true
         loadedState.showCloudSyncConflictAlert = false
         loadedState.showCloudAccountReviewAlert = false
@@ -82,7 +82,7 @@ private extension SettingsViewModel {
     func disableCloudSync() {
         guard case .loaded(var loadedState) = state else { return }
         cloudSyncGeneration += 1
-        settingsManager.setIsCloudSyncEnabled(false)
+        preferences.cloud.setEnabled(false)
         cloudEnableTask?.cancel()
         cloudEnableTask = nil
         synchronizationTask?.cancel()
@@ -182,6 +182,6 @@ private extension SettingsViewModel {
     }
 
     func isCurrentCloudOperation(_ generation: Int) -> Bool {
-        generation == cloudSyncGeneration && settingsManager.getIsCloudSyncEnabled()
+        generation == cloudSyncGeneration && preferences.cloud.isEnabled
     }
 }

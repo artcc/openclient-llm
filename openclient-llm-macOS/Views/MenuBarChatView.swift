@@ -38,7 +38,7 @@ struct MenuBarChatView: View {
         }
         .frame(width: Self.contentSize.width, height: Self.contentSize.height)
         .mcpToolAuthorizationPresentation(viewModel: viewModel, compact: true)
-        .onChange(of: viewModel.mcpAuthorizationCoordinator.pendingBatch != nil, initial: true) { _, isPending in
+        .onChange(of: viewModel.pendingMCPBatch != nil, initial: true) { _, isPending in
             onAuthorizationStateChanged(isPending)
         }
     }

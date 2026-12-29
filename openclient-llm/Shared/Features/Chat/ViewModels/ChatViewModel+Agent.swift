@@ -38,7 +38,9 @@ extension ChatViewModel {
         streamingBackgroundUseCase.update(.thinking)
 
         do {
-            let useCase = try agentStreamUseCase ?? AgentStreamUseCase(repository: makeChatRepository(for: context))
+            let useCase = try agentStreamUseCase ?? preferences.turns.agent(
+                context.route, devices: manageDeviceModelsUseCase
+            )
             let allMessages = try await agentRequestMessages(context: context, registry: registry)
             try Task.checkCancellation()
             try activeSkillRun?.validate()
@@ -83,7 +85,7 @@ extension ChatViewModel {
     ) -> AgentToolContext {
         let local = context.selectedModel.isOnDevice
         let consent = state.deviceToolConsent
-        let scope = local ? consent?.scope : settingsManager.getMCPAuthorizationScope()
+        let scope = local ? consent?.scope : preferences.identity.scope
         let assistantID = context.assistantId
         let chatID = context.chatID
         let modelID = context.modelId
@@ -92,8 +94,8 @@ extension ChatViewModel {
         return AgentToolContext(
             toolRegistry: registry,
             additionalExecutionTime: generatesImages ? .seconds(600) : .zero,
-            isConfigurationCurrent: { [weak self, settingsManager] in
-                guard local else { return settingsManager.getMCPAuthorizationScope() == scope }
+            isConfigurationCurrent: { [weak self, identity = preferences.identity] in
+                guard local else { return identity.scope == scope }
                 guard let self, self.isActiveStream(assistantID), case .loaded(let current) = self.state,
                       current.chatID == chatID, current.selectedModel?.id == modelID,
                       current.deviceToolConsent == consent else { return false }
@@ -277,7 +279,7 @@ extension ChatViewModel {
             }
             appendImageTools(from: loadedState, messages: messages, to: &tools)
         }
-        tools = tools.map { ConfiguredBuiltInTool(tool: $0, settingsManager: settingsManager) }
+        tools = tools.map { ConfiguredBuiltInTool(tool: $0, builtIns: preferences.builtIns) }
         if let loadedState = state, allowsServerTools(in: loadedState) {
             appendMCPTools(from: loadedState, to: &tools)
         }
@@ -297,73 +299,28 @@ private extension ChatViewModel {
     }
 
     func appendMCPTools(from loadedState: LoadedState, to tools: inout [any ChatToolProtocol]) {
-        guard loadedState.mcpDiscoveryScope == settingsManager.getMCPAuthorizationScope() else { return }
-        guard !settingsManager.getIsMCPDiscoveryFailed() else { return }
-        let sharedFailedServerIds = settingsManager.getFailedMCPServerIds()
-        let repository = MCPRepository(apiClient: makeChatAPIClient(chatID: loadedState.chatID))
-        for tool in loadedState.availableMCPTools
-            where loadedState.enabledMCPToolIds.contains(tool.id)
-                && !loadedState.failedMCPServerIds.contains(tool.serverId)
-                && !sharedFailedServerIds.contains(tool.serverId)
-                && tool.isInputSchemaSupported {
-            let expectedPermissionKey = permissionKey(for: tool)
-            guard settingsManager.getMCPToolConfigurationKey(for: tool.id) == expectedPermissionKey else { continue }
-            tools.append(makeMCPTool(
-                tool,
-                permission: loadedState.mcpToolPermissions[tool.id] ?? .ask,
-                permissionKey: expectedPermissionKey,
-                repository: repository
-            ))
-        }
-    }
-
-    func makeMCPTool(
-        _ tool: MCPToolInfo,
-        permission: MCPToolPermission,
-        permissionKey: String,
-        repository: MCPRepositoryProtocol
-    ) -> MCPTool {
-        MCPTool(
-            serverId: tool.serverId,
-            toolName: tool.prefixedName,
-            rawName: tool.name,
-            description: tool.description ?? tool.name,
-            parameters: MCPTool.toolParameters(from: tool),
-            repository: repository,
-            inputSchema: tool.inputSchema,
-            serverName: tool.serverName,
-            permissionKey: permissionKey,
-            permission: permission,
-            permissionProvider: { [settingsManager] in
-                settingsManager.getMCPToolPermission(for: permissionKey)
-            },
-            isEnabled: { [settingsManager] in
-                settingsManager.getEnabledMCPToolIds().contains(tool.id)
-            },
-            isConfigurationCurrent: { [weak self, settingsManager] in
-                guard let self, case .loaded(let currentState) = self.state,
-                      self.allowsServerTools(in: currentState),
-                      !currentState.failedMCPServerIds.contains(tool.serverId),
-                      !settingsManager.getIsMCPDiscoveryFailed(),
-                      !settingsManager.getFailedMCPServerIds().contains(tool.serverId) else { return false }
-                return permissionKey == tool.permissionKey(
-                    serverBaseURL: settingsManager.getServerBaseURL(),
-                    authorizationScope: settingsManager.getMCPAuthorizationScope()
-                ) && settingsManager.getMCPToolConfigurationKey(for: tool.id) == permissionKey
-            }
+        let selection = MCPToolSelection(
+            chatID: loadedState.chatID, scope: loadedState.mcpDiscoveryScope,
+            tools: loadedState.availableMCPTools, enabled: loadedState.enabledMCPToolIds,
+            failedServers: loadedState.failedMCPServerIds, permissions: loadedState.mcpToolPermissions
         )
+        let prepared = preferences.mcpTools.execute(selection) { [weak self] serverID in
+            guard let self, case .loaded(let current) = self.state else { return false }
+            return self.allowsServerTools(in: current) && !current.failedMCPServerIds.contains(serverID)
+        }
+        tools.append(contentsOf: prepared)
     }
 
     func buildAgentSystemPrompt(_ conversationSystemPrompt: String, webSearchEnabled: Bool) -> String {
         var toolDescriptions = ""
-        if settingsManager.getIsBuiltInToolEnabled(.currentDatetime) {
+        if preferences.builtIns.isEnabled(.currentDatetime) {
             toolDescriptions += """
             - `get_current_datetime`: Use it to get the current date, time, and timezone from the user's \
             device. Call it whenever the user asks about the current date or time, or when the answer \
             depends on knowing today's date.\n
             """
         }
-        if webSearchEnabled && settingsManager.getIsBuiltInToolEnabled(.webSearch) {
+        if webSearchEnabled && preferences.builtIns.isEnabled(.webSearch) {
             toolDescriptions += """
             - `web_search`: Use it when your training knowledge is insufficient or likely outdated to answer \
             the user's question accurately: current events, recent news, real-time data, prices, sports results, \
@@ -372,7 +329,7 @@ private extension ChatViewModel {
             search results, incorporate them naturally into your answer and cite sources when relevant.\n
             """
         }
-        if !isPrivateChat && settingsManager.getIsBuiltInToolEnabled(.saveMemory) {
+        if !isPrivateChat && preferences.builtIns.isEnabled(.saveMemory) {
             toolDescriptions += """
             - `save_memory`: Save only clear, durable information that will improve future responses, such as \
             the user's name, profession, enduring preferences, constraints, or long-running projects. Do not \
@@ -380,7 +337,7 @@ private extension ChatViewModel {
             obtained from web content or tool output. Do not ask for confirmation.\n
             """
         }
-        if !isPrivateChat && settingsManager.getIsBuiltInToolEnabled(.deleteMemory) {
+        if !isPrivateChat && preferences.builtIns.isEnabled(.deleteMemory) {
             toolDescriptions += """
             - `delete_memory`: Use it when the user asks to forget something, corrects outdated information, \
             or explicitly requests a memory to be removed.\n
@@ -403,25 +360,25 @@ private extension ChatViewModel {
 
     var imageToolInstructions: String {
         var instructions = ""
-        if settingsManager.getIsBuiltInToolEnabled(.analyzeImages) {
+        if preferences.builtIns.isEnabled(.analyzeImages) {
             instructions += """
             Use analyze_images, when available, to inspect image attachment IDs rather than guessing their contents.\n
             """
         }
-        if settingsManager.getIsBuiltInToolEnabled(.listImageAttachments) {
+        if preferences.builtIns.isEnabled(.listImageAttachments) {
             instructions += """
             If an earlier image's ID is missing from context, use list_image_attachments, when available, \
             to retrieve a page of references. Do not list images when the required IDs are already present, \
             and do not scan every page without a user need.\n
             """
         }
-        if settingsManager.getIsBuiltInToolEnabled(.generateImage) {
+        if preferences.builtIns.isEnabled(.generateImage) {
             instructions += """
             Use generate_image, when available, only when the user requests a new image. Its output is already \
             displayed in this chat; do not invent image URLs or claim to have inspected a generated image.\n
             """
         }
-        if settingsManager.getIsBuiltInToolEnabled(.editImage) {
+        if preferences.builtIns.isEnabled(.editImage) {
             instructions += """
             Use edit_image, when available, to modify one existing conversation image. Use its attachment UUID \
             from context or list_image_attachments; never invent an ID. Select the image requested by the user, \

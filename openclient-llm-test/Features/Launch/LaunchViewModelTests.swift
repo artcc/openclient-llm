@@ -36,7 +36,7 @@ final class LaunchViewModelTests: XCTestCase {
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: mockAttachmentMigration,
             loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
-            settingsManager: MockSettingsManager(),
+            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(settings: MockSettingsManager()),
             announcementSession: LaunchAnnouncementSession(),
             currentVersion: "1.0.0",
             launchDelay: .zero
@@ -60,7 +60,8 @@ final class LaunchViewModelTests: XCTestCase {
         let runtime = MockDeviceModelRuntime()
         let viewModel = LaunchViewModel(
             manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: manager, runtime: runtime),
-            settingsManager: MockSettingsManager(), announcementSession: LaunchAnnouncementSession()
+            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(settings: MockSettingsManager()),
+            announcementSession: LaunchAnnouncementSession()
         )
 
         await viewModel.sceneBecameActive()
@@ -250,7 +251,7 @@ extension LaunchViewModelTests {
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: mockAttachmentMigration,
             loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
-            settingsManager: MockSettingsManager(),
+            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(settings: MockSettingsManager()),
             announcementSession: LaunchAnnouncementSession(),
             currentVersion: "1.0.0",
             launchDelay: .milliseconds(500)
@@ -284,7 +285,7 @@ extension LaunchViewModelTests {
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: mockAttachmentMigration,
             loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
-            settingsManager: MockSettingsManager(),
+            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(settings: MockSettingsManager()),
             announcementSession: LaunchAnnouncementSession(),
             currentVersion: "1.0.0",
             launchDelay: .zero

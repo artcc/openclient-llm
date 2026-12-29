@@ -12,28 +12,24 @@ import XCTest
 extension ChatViewModelTests {
     func test_makeChatRepository_capturedPrincipalRoutesSummariesAndTurnsWithoutServerFallback() throws {
         let inventory = DeviceInventory()
-        let sut = try makeDeviceChat(inventory)
+        let devices = ManageDeviceModelsUseCase(manager: inventory, runtime: MockDeviceModelRuntime())
+        let turns = PrepareChatTurnUseCase(settings: chatSettings, attachments: mockAttachmentRepository)
         let server = LLMModel(id: "server")
-        sut.state = .loaded(.init(selectedModel: server))
         let local = LLMModel.mlxDeviceModel(offer: .init(
             name: "server", repoID: "Qwen/Qwen3-1.7B-MLX-4bit", revision: String(repeating: "a", count: 40)
         ), contextSize: 4_096)
         let id = UUID()
-        func context(_ model: LLMModel) -> ChatViewModel.SendMessageContext {
-            .init(
-                chatID: id, text: "hello", messages: [], modelId: model.id, assistantId: UUID(),
-                systemPrompt: "", parameters: .default, webSearchEnabled: false, modelCapabilities: model.capabilities,
-                selectedModel: model, contextWindowTokens: nil, contextSummary: nil,
-                contextSummaryCursorMessageId: nil, conversationConfiguration: .default
-            )
+        func repository(_ model: LLMModel, summary: Bool) throws -> any ChatRepositoryProtocol {
+            let route = ChatTurnRoute(chatID: id, modelId: model.id, selectedModel: model, contextWindowTokens: nil)
+            return try turns.repository(for: route, devices: devices, summary: summary)
         }
 
         for summary in [false, true] {
-            XCTAssertThrowsError(try sut.makeChatRepository(for: context(local), summary: summary))
-            XCTAssertThrowsError(try sut.makeChatRepository(for: context(LLMModel(id: local.id)), summary: summary))
+            XCTAssertThrowsError(try repository(local, summary: summary))
+            XCTAssertThrowsError(try repository(LLMModel(id: local.id), summary: summary))
             inventory.directoryURL = URL.temporaryDirectory
-            XCTAssertTrue(try sut.makeChatRepository(for: context(local), summary: summary) is MLXChatRepository)
-            XCTAssertTrue(try sut.makeChatRepository(for: context(server), summary: summary) is ChatRepository)
+            XCTAssertTrue(try repository(local, summary: summary) is MLXChatRepository)
+            XCTAssertTrue(try repository(server, summary: summary) is ChatRepository)
             inventory.directoryURL = nil
         }
     }
@@ -473,7 +469,7 @@ extension ChatViewModelTests {
             saveConversationUseCase: mockSaveConversation, getChatPreferencesUseCase: mockGetChatPreferences,
             saveSelectedModelUseCase: mockSaveSelectedModel, setWebSearchEnabledUseCase: mockSetWebSearchEnabled,
             fetchMCPToolsUseCase: mockFetchMCPTools,
-            settingsManager: settings, resolveAudioModelIdsUseCase: mockResolveAudioModelIds,
+            preferences: .make(settings: settings), resolveAudioModelIdsUseCase: mockResolveAudioModelIds,
             getUserProfileContextUseCase: mockGetUserProfileContext, getMemoryContextUseCase: mockGetMemoryContext,
             streamingBackgroundUseCase: mockStreamingBackground,
             notifyStreamingCompletedUseCase: mockNotifyStreamingCompleted, compactConversationUseCase: compaction

@@ -251,7 +251,7 @@ extension DeviceModelManagerTests {
         await manager.refresh()
         func window() -> ModelsViewModel {
             ModelsViewModel(
-                fetchModelsUseCase: MockFetchModelsUseCase(), settingsManager: MockSettingsManager(),
+                fetchModelsUseCase: MockFetchModelsUseCase(), preferences: .make(settings: MockSettingsManager()),
                 manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: manager)
             )
         }
@@ -349,7 +349,7 @@ extension DeviceModelManagerTests {
         let fetch = MockFetchModelsUseCase()
         fetch.result = .failure(APIError.serverUnreachable)
         let viewModel = ModelsViewModel(
-            fetchModelsUseCase: fetch, settingsManager: settings,
+            fetchModelsUseCase: fetch, preferences: .make(settings: settings),
             manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: manager)
         )
 

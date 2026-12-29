@@ -189,7 +189,8 @@ extension DeviceModelStoreTests {
         _ = try await store.install(plan) { _ in }
         let manager = recoveryManager(store, settings: settings)
         let models = ModelsViewModel(
-            fetchModelsUseCase: MockFetchModelsUseCase(), settingsManager: settings,
+            fetchModelsUseCase: MockFetchModelsUseCase(),
+            preferences: .make(settings: settings),
             manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: manager)
         )
         await models.refreshAsync()

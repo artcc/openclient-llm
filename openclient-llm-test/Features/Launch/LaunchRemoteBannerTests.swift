@@ -37,7 +37,7 @@ final class LaunchRemoteBannerTests: XCTestCase {
             attachmentMigrationUseCase: MockAttachmentMigrationUseCase(),
             loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
             manageSupporterUseCase: MockManageSupporterUseCase(isTipJarAvailable: isTipJarAvailable),
-            settingsManager: mockSettingsManager,
+            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(settings: mockSettingsManager),
             announcementSession: LaunchAnnouncementSession(),
             currentVersion: "1.0.0",
             localeIdentifier: "es-ES",

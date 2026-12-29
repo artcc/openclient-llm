@@ -188,12 +188,11 @@ extension ChatViewModelTests {
 
     func test_updateDeviceModels_removedDefaultInEmptyChat_requiresSelectionAfterReinstall() throws {
         let model = textOnlyModel(contextSize: 4_096)
-        let settings = MockSettingsManager()
         let inventory = DeviceInventory()
-        let sut = try makeDeviceChat(inventory, settings: settings, isPrivateChat: false)
+        let sut = try makeDeviceChat(inventory, isPrivateChat: false)
         let chat = Conversation(modelId: model.id)
         sut.state = .loaded(.init(conversation: chat, inputText: "Draft", selectedModel: model))
-        settings.setSelectedModelId(nil)
+        mockGetChatPreferences.requiresModelSelection = true
         sut.updateDeviceModels()
         inventory.readyModels = [model]
         sut.updateDeviceModels()

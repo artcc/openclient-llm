@@ -95,11 +95,10 @@ private extension ChatViewModel {
         guard partition.messages.contains(where: { $0.attachments.contains { $0.type == .pdf } }) else {
             return context.messages
         }
-        let prepared = try await DeviceDocumentContext.prepare(
+        let prepared = try await preferences.media.documents(
             messages: context.messages,
             compactedCount: partition.compactedCount,
-            model: context.selectedModel,
-            repository: attachmentRepository
+            model: context.selectedModel
         )
         try Task.checkCancellation()
         guard isActiveStream(context.assistantId), case .loaded(var current) = state,
@@ -150,7 +149,10 @@ private extension ChatViewModel {
             systemPrompt: systemPrompt,
             tools: tools
         )
-        guard let compacted = try await makeCompactionUseCase(for: sendContext).execute(
+        let compaction = try compactConversationUseCase ?? preferences.turns.compact(
+            sendContext.route, devices: manageDeviceModelsUseCase
+        )
+        guard let compacted = try await compaction.execute(
             messages: ImageAttachmentContext.messagesForModel(messages, model: sendContext.selectedModel),
             configuration: configuration
         ), compactionCursorAdvanced(

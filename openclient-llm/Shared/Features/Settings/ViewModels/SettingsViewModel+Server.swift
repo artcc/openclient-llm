@@ -88,10 +88,10 @@ extension SettingsViewModel {
             state = .loaded(loadedState)
             return
         }
-        let configurationChanged = loadedState.serverURL != settingsManager.getServerBaseURL()
-            || loadedState.apiKey != settingsManager.getAPIKey()
-            || !ServerHTTPHeader.hasSameValues(loadedState.customHeaders, settingsManager.getCustomHeaders())
-            || loadedState.chatIDHeaderName?.lowercased() != settingsManager.getChatIDHeaderName()?.lowercased()
+        let configurationChanged = preferences.server.hasChanges(EditableServerSettings(
+            serverURL: loadedState.serverURL, apiKey: loadedState.apiKey,
+            customHeaders: loadedState.customHeaders, chatIDHeaderName: loadedState.chatIDHeaderName
+        ))
         guard saveServerConfigurationUseCase.execute(
             serverURL: loadedState.serverURL, apiKey: loadedState.apiKey,
             customHeaders: loadedState.customHeaders, chatIDHeaderName: loadedState.chatIDHeaderName

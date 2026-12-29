@@ -9,16 +9,13 @@
 import SwiftUI
 
 extension ConversationListViewModel {
-    func observeAppDataReset() {
-        Task { [weak self] in
-            let notifications = NotificationCenter.default
-                .notifications(named: .appDataDidReset)
+    func observeAppDataReset(_ events: AppDataResetEventsUseCaseProtocol) {
+        resetObservation = Task { [weak self] in
+            let notifications = events.resets()
             for await _ in notifications {
-                guard let self else { return }
-                await MainActor.run {
-                    self.hasStartedInitialLoad = false
-                    self.loadData()
-                }
+                guard !Task.isCancelled, let self else { return }
+                hasStartedInitialLoad = false
+                loadData()
             }
         }
     }

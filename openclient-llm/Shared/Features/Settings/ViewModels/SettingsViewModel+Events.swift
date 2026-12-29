@@ -26,8 +26,7 @@ extension SettingsViewModel {
             changeAppIcon(to: icon)
         case .modelConfigurationChanged(let configuration):
             guard case .loaded(var loadedState) = state else { return }
-            settingsManager.setGlobalChatModelConfiguration(configuration)
-            loadedState.modelConfiguration = settingsManager.getGlobalChatModelConfiguration()
+            loadedState.modelConfiguration = preferences.model.save(configuration)
             state = .loaded(loadedState)
         case .webSearchToolNameChanged, .webSearchMaxResultsChanged, .fetchSearchToolsTapped,
              .fetchMCPToolsTapped, .mcpToolToggled, .mcpToolsToggled,
@@ -44,22 +43,22 @@ extension SettingsViewModel {
         guard case .loaded(var loadedState) = state else { return }
         switch event {
         case .appThemeSelected(let theme):
-            settingsManager.appTheme = theme
+            preferences.appearance.selectTheme(theme)
             loadedState.appTheme = theme
         case .messageBubbleColorSelected(let selection):
             // Preserve the most recent custom color, even when another window edited it.
-            settingsManager.messageBubbleColor.selection = selection
+            preferences.appearance.selectBubbleColor(selection)
         case .messageTextColorSelected(let textColor):
-            settingsManager.messageBubbleColor.textColor = textColor
+            preferences.appearance.selectTextColor(textColor)
         case .customBubbleColorChanged(let color):
-            guard settingsManager.messageBubbleColor.selection == .custom else { return }
-            settingsManager.messageBubbleColor.updateCustomColor(color)
+            guard storedBubbleColor.selection == .custom else { return }
+            preferences.appearance.updateCustomColor(color)
         case .messageBubbleColorRefreshed:
-            guard loadedState.messageBubbleColor != settingsManager.messageBubbleColor else { return }
+            guard loadedState.messageBubbleColor != storedBubbleColor else { return }
         default:
             return
         }
-        loadedState.messageBubbleColor = settingsManager.messageBubbleColor
+        loadedState.messageBubbleColor = storedBubbleColor
         state = .loaded(loadedState)
     }
 
@@ -67,6 +66,7 @@ extension SettingsViewModel {
         switch event {
         case .viewAppeared:
             loadSettings()
+            canShowMemoryTip = preferences.memoryTip.isEligible
         case .serverURLChanged(let url):
             updateServerURL(url)
         case .apiKeyChanged(let key):
@@ -82,6 +82,7 @@ extension SettingsViewModel {
         case .cloudAvailabilityRefresh:
             refreshCloudAvailability()
         case .resetConfirmed:
+            canShowMemoryTip = false
             resetApp()
         case .requestNotificationPermissionTapped, .notificationStatusRefresh:
             handleNotificationEvent(event)
@@ -128,10 +129,6 @@ extension SettingsViewModel {
         default:
             break
         }
-    }
-
-    func enabledMCPToolIds(savedIds: [String], tools: [MCPToolInfo]) -> Set<String> {
-        MCPToolInfo.migratedEnabledToolIds(savedIds: savedIds, tools: tools)
     }
 
     private func changeAppIcon(to icon: AppIcon) {

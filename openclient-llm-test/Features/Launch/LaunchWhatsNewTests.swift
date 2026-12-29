@@ -294,7 +294,7 @@ private extension LaunchWhatsNewTests {
             attachmentMigrationUseCase: MockAttachmentMigrationUseCase(),
             loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: MockRemoteConfigManager()),
             isMacOSDMG: isMacOSDMG,
-            settingsManager: settings,
+            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(settings: settings),
             announcementSession: session,
             currentVersion: version,
             localeIdentifier: "en"

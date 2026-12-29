@@ -11,7 +11,25 @@ import XCTest
 
 @MainActor
 extension SettingsViewModelTests {
+    func test_lastSuccessfulCloudSyncAt_externalSync_readsUpdatedDateWithoutReloading() {
+        sut.send(.viewAppeared)
+        XCTAssertNil(sut.lastSuccessfulCloudSyncAt)
+        let date = Date(timeIntervalSince1970: 1234)
+        mockSettingsManager.setLastSuccessfulCloudSyncDate(date)
+        XCTAssertEqual(sut.lastSuccessfulCloudSyncAt, date)
+    }
+
     // MARK: - Toggle
+
+    func test_send_cloudSyncReenabled_startsOncePerEnablement() {
+        sut.send(.viewAppeared)
+        sut.send(.cloudSyncToggled(true))
+        sut.send(.cloudSyncToggled(false))
+        sut.send(.cloudSyncToggled(true))
+        XCTAssertEqual(mockEnableCloudSync.startCallCount, 2)
+        XCTAssertEqual(mockEnableCloudSync.stopCallCount, 1)
+        XCTAssertTrue(mockSettingsManager.isCloudSyncEnabled)
+    }
 
     func test_send_cloudSyncToggled_enablesSync() async {
         // Given

@@ -26,6 +26,12 @@ extension ChatViewModel {
         let contextSummary: String?
         let contextSummaryCursorMessageId: UUID?
         let conversationConfiguration: ChatModelConfiguration
+
+        var route: ChatTurnRoute {
+            ChatTurnRoute(
+                chatID: chatID, modelId: modelId, selectedModel: selectedModel, contextWindowTokens: contextWindowTokens
+            )
+        }
     }
 
     func streamWithWebSearch(_ context: SendMessageContext) async {

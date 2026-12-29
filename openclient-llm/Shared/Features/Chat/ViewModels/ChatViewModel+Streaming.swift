@@ -16,8 +16,8 @@ extension ChatViewModel {
         streamingBackgroundUseCase.update(.thinking)
         log(.init(.debug, "performStreaming messages=\(sendContext.messages.count)"))
         do {
-            let useCase = try streamMessageUseCase ?? StreamMessageUseCase(
-                repository: makeChatRepository(for: sendContext)
+            let useCase = try streamMessageUseCase ?? preferences.turns.stream(
+                sendContext.route, devices: manageDeviceModelsUseCase
             )
             let requestContext = try await prepareRequestContext(
                 for: sendContext,

@@ -185,11 +185,7 @@ private extension ChatViewModel {
     }
 
     func transcriptionUseCase(modelID: String, chatID: UUID) -> any TranscribeAudioUseCaseProtocol {
-        if let transcribeAudioUseCase { return transcribeAudioUseCase }
-        if modelID == LLMModel.appleSpeechRecognition.id { return TranscribeAudioUseCase() }
-        return TranscribeAudioUseCase(repository: AudioTranscriptionRepository(
-            apiClient: makeChatAPIClient(chatID: chatID)
-        ))
+        transcribeAudioUseCase ?? preferences.media.transcription(modelID: modelID, chatID: chatID)
     }
 
     func startDurationTracking() {

@@ -10,7 +10,7 @@ import Foundation
 
 struct ConfiguredBuiltInTool: ChatToolProtocol {
     let tool: any ChatToolProtocol
-    let settingsManager: SettingsManagerProtocol
+    let builtIns: ManageBuiltInToolsUseCaseProtocol
 
     var definition: ToolDefinition { tool.definition }
 
@@ -20,7 +20,7 @@ struct ConfiguredBuiltInTool: ChatToolProtocol {
 
     private var isEnabled: Bool {
         guard let identifier = BuiltInTool(rawValue: definition.function.name) else { return false }
-        return settingsManager.getIsBuiltInToolEnabled(identifier)
+        return builtIns.isEnabled(identifier)
     }
 
     func execute(arguments: String) async throws -> ToolExecutionResult {

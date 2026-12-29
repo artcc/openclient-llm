@@ -20,7 +20,7 @@ extension ChatViewModelTests {
             initialFolderID: folderID,
             state: .loaded(.init(conversation: draft)),
             saveConversationUseCase: mockSaveConversation,
-            settingsManager: MockSettingsManager()
+            preferences: .make(settings: MockSettingsManager())
         )
         mockSaveConversation.failureAtCall = 1
 
@@ -42,7 +42,7 @@ extension ChatViewModelTests {
             initialFolderID: folderID,
             state: .loaded(.init(conversation: draft)),
             saveConversationUseCase: mockSaveConversation,
-            settingsManager: MockSettingsManager()
+            preferences: .make(settings: MockSettingsManager())
         )
 
         sut.send(.systemPromptChanged("First checkpoint"))
@@ -317,12 +317,13 @@ extension ChatViewModelTests {
             saveConversationUseCase: mockSaveConversation,
             getChatPreferencesUseCase: mockGetChatPreferences,
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
+            preferences: .make(settings: chatSettings),
             getConversationStartersUseCase: mockGetConversationStarters
         )
 
         // When
         sut.send(.viewAppeared)
-        try await Task.sleep(for: .milliseconds(100))
+        await sut.loadTask?.value
 
         // Then
         guard case .loaded(let loadedState) = sut.state else {
@@ -349,12 +350,13 @@ extension ChatViewModelTests {
             saveConversationUseCase: mockSaveConversation,
             getChatPreferencesUseCase: mockGetChatPreferences,
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
+            preferences: .make(settings: chatSettings),
             getConversationStartersUseCase: mockGetConversationStarters
         )
 
         // When
         sut.send(.viewAppeared)
-        try await Task.sleep(for: .milliseconds(100))
+        await sut.loadTask?.value
 
         // Then
         guard case .loaded(let loadedState) = sut.state else {

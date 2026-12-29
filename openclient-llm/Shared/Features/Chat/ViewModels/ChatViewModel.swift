@@ -63,6 +63,7 @@ final class ChatViewModel {
     var onForkCreated: ((Conversation) -> Void)?
     let isPrivateChat: Bool
     private let logUseCase: LogUseCaseProtocol
+    var messageBubbleColor: MessageBubbleColor { preferences.appearance.bubbleColor }
     let manageAppReviewUseCase: ManageAppReviewUseCaseProtocol?
     let consumeChatInputUseCase: ConsumeChatInputUseCaseProtocol?
     @ObservationIgnored var reviewAttempt: (id: UUID, initialAttachmentCount: Int)?
@@ -75,10 +76,8 @@ final class ChatViewModel {
     let manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol
     @ObservationIgnored var deviceModelObservers = Set<AnyCancellable>()
     let prepareImageAttachmentUseCase: PrepareImageAttachmentUseCaseProtocol
-    let attachmentRepository: AttachmentRepositoryProtocol
     let streamMessageUseCase: StreamMessageUseCaseProtocol?
     let generateImageUseCase: GenerateImageUseCaseProtocol?
-    let imageToolChatRepository: ChatRepositoryProtocol?
     let imageToolGenerationUseCase: GenerateImageUseCaseProtocol?
     let agentStreamUseCase: AgentStreamUseCaseProtocol?
     let webSearchUseCase: WebSearchUseCaseProtocol?
@@ -91,8 +90,12 @@ final class ChatViewModel {
     let saveSelectedModelUseCase: SaveSelectedModelUseCaseProtocol
     let setWebSearchEnabledUseCase: SetWebSearchEnabledUseCaseProtocol
     let fetchMCPToolsUseCase: FetchMCPToolsUseCaseProtocol
-    let settingsManager: SettingsManagerProtocol
-    let mcpAuthorizationCoordinator: MCPToolAuthorizationCoordinator
+    let preferences: ChatPreferenceUseCases
+    private var resetObservation: Task<Void, Never>?
+    let mcpAuthorizationCoordinator: any ManageMCPAuthorizationUseCaseProtocol
+    var pendingMCPBatch: MCPToolAuthorizationBatch? { mcpAuthorizationCoordinator.pendingBatch }
+    var mcpSubmissionError: String? { mcpAuthorizationCoordinator.submissionError }
+    var conflictedMCPKeys: Set<String> { mcpAuthorizationCoordinator.conflictedPermissionKeys }
     let resolveAudioModelIdsUseCase: ResolveAudioModelIdsUseCaseProtocol
     let getUserProfileContextUseCase: GetUserProfileContextUseCaseProtocol?
     let getMemoryContextUseCase: GetMemoryContextUseCaseProtocol?
@@ -142,7 +145,7 @@ final class ChatViewModel {
     let skillRequester = UUID()
     var selectedSkill: SkillInfo?
     var skillPreparation: Task<Void, Never>?
-    @ObservationIgnored var skillObserver: NSObjectProtocol?
+    @ObservationIgnored var skillObserver: AnyCancellable?
     @ObservationIgnored var activeSkillRun: SkillRun?
 
     // MARK: - Init
@@ -164,7 +167,6 @@ final class ChatViewModel {
         fetchModelsUseCase: FetchModelsUseCaseProtocol = FetchModelsUseCase(),
         manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol = ManageDeviceModelsUseCase(),
         prepareImageAttachmentUseCase: PrepareImageAttachmentUseCaseProtocol = PrepareImageAttachmentUseCase(),
-        attachmentRepository: AttachmentRepositoryProtocol = AttachmentRepository(),
         streamMessageUseCase: StreamMessageUseCaseProtocol? = nil,
         generateImageUseCase: GenerateImageUseCaseProtocol? = nil,
         agentStreamUseCase: AgentStreamUseCaseProtocol? = nil,
@@ -178,8 +180,8 @@ final class ChatViewModel {
         saveSelectedModelUseCase: SaveSelectedModelUseCaseProtocol = SaveSelectedModelUseCase(),
         setWebSearchEnabledUseCase: SetWebSearchEnabledUseCaseProtocol = SetWebSearchEnabledUseCase(),
         fetchMCPToolsUseCase: FetchMCPToolsUseCaseProtocol = FetchMCPToolsUseCase(),
-        settingsManager: SettingsManagerProtocol = SettingsManager(),
-        mcpAuthorizationCoordinator: MCPToolAuthorizationCoordinator? = nil,
+        preferences: ChatPreferenceUseCases = .make(),
+        mcpAuthorizationCoordinator: (any ManageMCPAuthorizationUseCaseProtocol)? = nil,
         resolveAudioModelIdsUseCase: ResolveAudioModelIdsUseCaseProtocol = ResolveAudioModelIdsUseCase(),
         getUserProfileContextUseCase: GetUserProfileContextUseCaseProtocol? = nil,
         getMemoryContextUseCase: GetMemoryContextUseCaseProtocol? = nil,
@@ -191,7 +193,6 @@ final class ChatViewModel {
         streamingBackgroundUseCase: StreamingBackgroundUseCaseProtocol = StreamingBackgroundUseCase(),
         notifyStreamingCompletedUseCase: NotifyStreamingCompletedUseCaseProtocol = NotifyStreamingCompletedUseCase(),
         compactConversationUseCase: CompactConversationUseCaseProtocol? = nil,
-        imageToolChatRepository: ChatRepositoryProtocol? = nil,
         imageToolGenerationUseCase: GenerateImageUseCaseProtocol? = nil
     ) {
         self.state = state
@@ -210,10 +211,8 @@ final class ChatViewModel {
         self.fetchModelsUseCase = fetchModelsUseCase
         self.manageDeviceModelsUseCase = manageDeviceModelsUseCase
         self.prepareImageAttachmentUseCase = prepareImageAttachmentUseCase
-        self.attachmentRepository = attachmentRepository
         self.streamMessageUseCase = streamMessageUseCase
         self.generateImageUseCase = generateImageUseCase
-        self.imageToolChatRepository = imageToolChatRepository
         self.imageToolGenerationUseCase = imageToolGenerationUseCase
         self.agentStreamUseCase = agentStreamUseCase
         self.webSearchUseCase = webSearchUseCase
@@ -226,9 +225,8 @@ final class ChatViewModel {
         self.saveSelectedModelUseCase = saveSelectedModelUseCase
         self.setWebSearchEnabledUseCase = setWebSearchEnabledUseCase
         self.fetchMCPToolsUseCase = fetchMCPToolsUseCase
-        self.settingsManager = settingsManager
-        self.mcpAuthorizationCoordinator = mcpAuthorizationCoordinator
-            ?? MCPToolAuthorizationCoordinator(settingsManager: settingsManager)
+        self.preferences = preferences
+        self.mcpAuthorizationCoordinator = mcpAuthorizationCoordinator ?? preferences.mcpTools.makeAuthorization()
         self.resolveAudioModelIdsUseCase = resolveAudioModelIdsUseCase
         self.getUserProfileContextUseCase = getUserProfileContextUseCase ?? (
             isPrivateChat ? nil : GetUserProfileContextUseCase()
@@ -255,7 +253,8 @@ final class ChatViewModel {
     }
 
     isolated deinit {
-        if let skillObserver { NotificationCenter.default.removeObserver(skillObserver) }
+        resetObservation?.cancel()
+        skillObserver?.cancel()
         skillPreparation?.cancel()
         skills.withdraw(skillRequester)
         speechTask?.cancel()
@@ -403,56 +402,6 @@ private extension ChatViewModel {
 }
 
 extension ChatViewModel {
-    func publishLocalCatalogIfReady() {
-        guard case .loading = state, loadTask != nil else { return }
-        let saved = pendingConversation?.modelId ?? ""
-        let preferred = saved.isEmpty ? getChatPreferencesUseCase.getSelectedModelId() ?? "" : saved
-        let local = manageDeviceModelsUseCase.readyModels
-        let awaitingSelection = saved.isEmpty && settingsManager.requiresModelSelection
-        if !local.isEmpty || LLMModel.isDeviceID(preferred) || awaitingSelection {
-            publishInitialState(models: local, localOnly: true)
-        }
-    }
-
-    func fetchAndBuildServerCatalog() async {
-        guard fetchModelsUseCase.isConfigured else {
-            if case .loading = state {
-                publishInitialState(models: manageDeviceModelsUseCase.readyModels, localOnly: true)
-            }
-            loadTask = nil
-            return
-        }
-        let catalogScope = settingsManager.getMCPAuthorizationScope()
-        observedMCPAuthorizationScope = catalogScope
-        var resolvedModels: [LLMModel] = []
-        var modelError: String?
-
-        do {
-            resolvedModels = try await fetchModelsUseCase.execute()
-        } catch {
-            modelError = error.localizedDescription
-        }
-
-        guard !Task.isCancelled else { return }
-        guard catalogScope == settingsManager.getMCPAuthorizationScope() else {
-            loadTask = Task { await fetchAndBuildServerCatalog() }
-            return
-        }
-        finishServerCatalog(resolvedModels, scope: catalogScope, error: modelError)
-    }
-
-    func finishServerCatalog(_ models: [LLMModel], scope: String, error: String?) {
-        if case .loaded(var current) = state {
-            mergeServerCatalog(models, scope: scope, error: error, into: &current)
-            state = .loaded(current)
-        } else {
-            publishInitialState(models: models + manageDeviceModelsUseCase.readyModels, error: error)
-        }
-        loadTask = nil
-        refreshMCPTools()
-        refreshSkills()
-    }
-
     func handleConfigurationEvent(_ event: Event) {
         switch event {
         case .modelSelected(let model): selectModel(model)
@@ -481,14 +430,11 @@ extension ChatViewModel {
     }
 
     func observeAppDataReset() {
-        Task { [weak self] in
-            let notifications = NotificationCenter.default
-                .notifications(named: .appDataDidReset)
+        resetObservation = Task { [weak self] in
+            guard let notifications = self?.preferences.resetEvents.resets() else { return }
             for await _ in notifications {
-                guard let self else { return }
-                await MainActor.run {
-                    self.resetAfterAppDataReset()
-                }
+                guard !Task.isCancelled, let self else { return }
+                resetAfterAppDataReset()
             }
         }
     }

@@ -154,7 +154,8 @@ Launch and Settings check local Tip Jar availability through `ManageSupporterUse
 share a `SupporterViewModel` that refreshes and observes subscription status through this UseCase.
 `PurchaseTipUseCase` handles the catalog, purchases and restoration through `TipJarManager`.
 
-`LaunchViewModel` loads Remote Config through `LoadRemoteConfigUseCase`. `SettingsViewModel` uses the same
+`LaunchViewModel` uses `ManageLaunchAnnouncementsUseCase` for first-install and dismissal preferences.
+It loads Remote Config through `LoadRemoteConfigUseCase`. `SettingsViewModel` uses the same
 UseCase to read the latest Tip Jar, feedback and icon pack options without triggering a fetch. It passes the
 icon packs to `ManageAppIconUseCase`, which resolves visible categories and handles icon changes through `AppIconManager`.
 
@@ -162,9 +163,14 @@ Each Home window shares one `ManageAppReviewUseCase` with its non-private chats.
 record usage independently of that window's visit. `AppReviewManager` stores local totals and coordinates process
 limits with the announcement session. SwiftUI presents the StoreKit request on return to active history.
 
-`SettingsManager` exposes preferences from `UserDefaults` and delegates server configuration, credentials and the
-authorization scope shared by MCP and Skills Hub to `KeychainManager`. Remote Config and model downloads use separate
-network clients that do not inherit the configured server's credentials, custom headers or chat ID.
+Chat, Models and Settings receive groups of protocol-backed UseCases for their preferences. Each group shares
+a settings facade across its operations. `SettingsManager` reads preferences from `UserDefaults` and delegates
+server configuration, credentials and the authorization scope shared by MCP and Skills Hub to `KeychainManager`.
+Remote Config and model downloads use separate network clients that do not inherit the configured server's
+credentials, custom headers or chat ID.
+
+After a successful reset, Settings reloads its state before publishing through `AppDataResetEventsUseCase`.
+Open chats and conversation lists observe that event. Launch handles initial cleanup separately.
 
 ## Platform Strategy
 
@@ -226,7 +232,8 @@ on the wire. An unavailable on-device model leaves the history accessible and ge
 becomes available or the user selects another one. Switching an on-device chat to a server model requires confirmation.
 
 ```text
-ChatViewModel → StreamMessageUseCase / AgentStreamUseCase / CompactConversationUseCase
+ChatViewModel → PrepareChatTurnUseCase
+                └── StreamMessageUseCase / AgentStreamUseCase / CompactConversationUseCase
                     └── ChatRepositoryProtocol
                          ├── ChatRepository      → APIClient → configured server
                          ├── AppleChatRepository → Foundation Models
@@ -236,6 +243,9 @@ ChatViewModel → StreamMessageUseCase / AgentStreamUseCase / CompactConversatio
 The same engine handles the response and any context summaries. `MLXChatRuntime` keeps one resident model and runs
 one generation at a time across windows. `ManageDeviceModelsUseCase` waits for the MLX worker to stop before
 releasing the model reservation, including on cancellation.
+
+`PrepareChatMediaUseCase` assembles speech and image operations. Each remote chat client captures the server
+configuration and chat ID when created. Tool authorization is rechecked at execution time.
 During local preparation, the chat keeps a checkpoint so a rejected prompt can restore the draft or prior response.
 
 Models with `.functionCalling` use `AgentStreamUseCase` and `ToolRegistry`; dedicated image models use the separate
@@ -250,8 +260,9 @@ model and server authorization scope. Speech actions require separate confirmati
 locally. `AgentStreamUseCase` adds matching schemas to later rounds as context allows. Each round authorizes only
 the tools advertised in that request and batches MCP approval prompts before execution.
 
-Settings, Chat and the macOS menu bar share `SkillCatalog.shared`. It loads metadata through `SkillsRepository`
-and `APIClient` independently of MCP discovery. `SettingsManager` stores local enablement and fingerprints scoped
+Settings, Chat and the macOS menu bar share `SkillCatalog.shared`. This presentation model observes one
+`ManageSkillsUseCase`, which loads metadata through `SkillsRepository` and `APIClient` independently of MCP
+discovery and synchronously invalidates revoked grants. `SettingsManager` stores local enablement and fingerprints scoped
 to the server, authorization scope, skill identity and revision. On-device chats require server-tool consent even
 to search the cached catalog.
 

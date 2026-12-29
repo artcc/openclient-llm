@@ -26,7 +26,7 @@ final class ModelsViewModelTests: XCTestCase {
         mockSettingsManager = MockSettingsManager()
         sut = ModelsViewModel(
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
     }
 
@@ -52,7 +52,8 @@ final class ModelsViewModelTests: XCTestCase {
         let settings = SettingsManager(defaults: defaults, keychainManager: MockKeychainManager())
         settings.setSelectedModelId(LLMModel.appleDeviceID)
         let state = ModelsViewModel.LoadedState(models: [], selectedModelId: LLMModel.appleDeviceID)
-        sut = ModelsViewModel(state: .loaded(state), fetchModelsUseCase: mockFetchModels, settingsManager: settings)
+        sut = ModelsViewModel(state: .loaded(state), fetchModelsUseCase: mockFetchModels,
+            preferences: .make(settings: settings))
 
         settings.setSelectedModelId("server")
         await withCheckedContinuation { continuation in
@@ -72,7 +73,8 @@ final class ModelsViewModelTests: XCTestCase {
         }
         let saved = LLMModel.deviceID(repoID: "Qwen/Qwen3-1.7B-MLX-4bit")
         mockSettingsManager.selectedModelId = saved
-        sut = ModelsViewModel(fetchModelsUseCase: UnconfiguredServer(), settingsManager: mockSettingsManager)
+        sut = ModelsViewModel(fetchModelsUseCase: UnconfiguredServer(),
+            preferences: .make(settings: mockSettingsManager))
 
         await sut.refreshAsync()
         sut.send(.modelTapped(LLMModel(id: LLMModel.appleDeviceID)))
@@ -92,7 +94,7 @@ final class ModelsViewModelTests: XCTestCase {
         sut = ModelsViewModel(
             state: .loaded(.init(models: [model], serverBaseURL: server)),
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
 
         sut.send(.modelCapabilitiesChanged("model", [.vision, .imageGeneration], serverBaseURL: server))
@@ -113,7 +115,7 @@ final class ModelsViewModelTests: XCTestCase {
         sut = ModelsViewModel(
             state: .loaded(.init(models: [model], serverBaseURL: server)),
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
 
         sut.send(.modelCapabilitiesChanged("model", nil, serverBaseURL: server))
@@ -132,7 +134,7 @@ final class ModelsViewModelTests: XCTestCase {
         sut = ModelsViewModel(
             state: .loaded(.init(models: [model], serverBaseURL: currentServer)),
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
 
         sut.send(.modelCapabilitiesChanged("model", [.vision], serverBaseURL: originalServer))
@@ -153,7 +155,8 @@ final class ModelsViewModelTests: XCTestCase {
         mockSettingsManager.selectedRealtimeModelId = chat.id
         mockFetchModels.result = .success([chat, realtime, LLMModel(id: "other-live", mode: .realtime)])
         sut = ModelsViewModel(
-            state: .loaded(.init()), fetchModelsUseCase: mockFetchModels, settingsManager: mockSettingsManager
+            state: .loaded(.init()), fetchModelsUseCase: mockFetchModels,
+            preferences: .make(settings: mockSettingsManager)
         )
 
         await sut.refreshAsync()
@@ -173,7 +176,7 @@ final class ModelsViewModelTests: XCTestCase {
         sut = ModelsViewModel(
             state: .loaded(.init(models: models)),
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
 
         sut.send(.realtimeModelTapped(model))
@@ -270,7 +273,7 @@ final class ModelsViewModelTests: XCTestCase {
         sut = ModelsViewModel(
             state: .loaded(.init(models: models)),
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
         mockFetchModels.result = .failure(APIError.serverUnreachable)
 

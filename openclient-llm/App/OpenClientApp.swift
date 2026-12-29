@@ -14,12 +14,12 @@ struct OpenClientApp: App {
 
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
-    @AppStorage(SettingsManager.appThemeKey) private var appTheme: AppTheme = .system
+    private let appearance = ManageAppearanceUseCase()
     @State private var isObscured = false
 
     @Environment(\.scenePhase) private var scenePhase
 
-    private let settingsManager: SettingsManagerProtocol = SettingsManager()
+    private let displayPreferences = ManageDisplayPreferencesUseCase()
 
     // MARK: - Init
 
@@ -39,9 +39,9 @@ struct OpenClientApp: App {
                             .animation(.easeInOut(duration: 0.2), value: isObscured)
                     }
                 }
-                .preferredColorScheme(appTheme.colorScheme)
+                .preferredColorScheme(appearance.theme.colorScheme)
                 .onChange(of: scenePhase) { _, newPhase in
-                    guard settingsManager.getIsPrivacyScreenEnabled() else { return }
+                    guard displayPreferences.isPrivacyScreenEnabled else { return }
                     switch newPhase {
                     case .active:
                         isObscured = false

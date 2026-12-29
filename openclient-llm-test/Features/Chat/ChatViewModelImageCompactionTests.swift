@@ -142,7 +142,7 @@ final class ChatViewModelImageCompactionTests: XCTestCase {
                 selectedModel: model, availableModels: [model]
             )),
             saveConversationUseCase: save,
-            settingsManager: MockSettingsManager(),
+            preferences: .make(settings: MockSettingsManager()),
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
             getMemoryContextUseCase: MockGetMemoryContextUseCase(),
             compactConversationUseCase: compaction

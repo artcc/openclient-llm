@@ -57,7 +57,8 @@ final class ConversationListViewModelTests: XCTestCase {
             syncConversationsUseCase: mockSyncConversations,
             exportBackupUseCase: mockExportBackup,
             importConversationsUseCase: mockImportConversations,
-            settingsManager: mockSettingsManager,
+            getChatPreferencesUseCase: GetChatPreferencesUseCase(settingsManager: mockSettingsManager),
+            cloudSettings: ManageCloudSyncSettingsUseCase(settings: mockSettingsManager),
             folderRepository: mockFolders,
             cloudRetryDelays: [.zero]
         )

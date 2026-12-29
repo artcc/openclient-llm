@@ -6,6 +6,7 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
 import Foundation
 
 extension ChatViewModel {
@@ -53,23 +54,15 @@ extension ChatViewModel {
     }
 
     func observeSkills() {
-        skillObserver = NotificationCenter.default.addObserver(
-            forName: .skillCatalogDidChange, object: nil, queue: .main
-        ) { [weak self] notification in
-            guard let changed = notification.object as? SkillCatalog else { return }
-            MainActor.assumeIsolated {
-                guard let self, changed === self.skills else { return }
-                self.skillsChanged()
-            }
-        }
+        skillObserver = skills.changes.sink { [weak self] in self?.skillsChanged() }
     }
 
     func makeSkillRun(in current: LoadedState) -> SkillRun? {
         guard let model = current.selectedModel, model.mode != .imageGeneration,
-              allowsServerTools(in: current), !skills.permissions.isEmpty,
-              skills.scope == settingsManager.getMCPAuthorizationScope() else { return nil }
+              allowsServerTools(in: current), skills.hasPermissions,
+              skills.scope == preferences.identity.scope else { return nil }
         let chatID = current.chatID
-        return SkillRun(catalog: skills, chatID: chatID) { [weak self] in
+        return skills.makeRun(chatID: chatID) { [weak self] in
             guard let self, case .loaded(let live) = self.state, live.chatID == chatID,
                   live.selectedModel == model else { return false }
             return self.allowsServerTools(in: live)
@@ -215,9 +208,7 @@ private extension ChatViewModel {
     func compactSkillHistory(
         _ messages: [ChatMessage], model: LLMModel, chatID: UUID, configuration: CompactionConfiguration
     ) async throws -> CompactedConversation {
-        let useCase = compactConversationUseCase ?? CompactConversationUseCase(
-            repository: makeChatRepository(chatID: chatID), attachmentRepository: attachmentRepository
-        )
+        let useCase = compactConversationUseCase ?? preferences.turns.compactSkillHistory(chatID: chatID)
         guard let next = try await useCase.execute(
             messages: ImageAttachmentContext.messagesForModel(messages, model: model), configuration: configuration
         ), next.cursorMessageId != messages.last?.id, compactionCursorAdvanced(

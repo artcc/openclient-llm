@@ -53,8 +53,8 @@ extension ChatViewModel {
         guard let message = loadedState.messages.first(where: { $0.id == messageId }) else { return }
         let matches = message.attachments.filter { $0.id == attachmentId && $0.type == .image }
         guard matches.count == 1, let attachment = matches.first else { return }
-        prepareImages([ImageInput(fileName: attachment.fileName) { [attachmentRepository] in
-            try attachment.transientData ?? attachmentRepository.load(attachment: attachment)
+        prepareImages([ImageInput(fileName: attachment.fileName) { [media = preferences.media] in
+            try media.imageData(attachment)
         }])
     }
 

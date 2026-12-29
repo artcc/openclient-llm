@@ -294,7 +294,7 @@ extension ChatViewModelTests {
             transcribeAudioUseCase: transcriber,
             getChatPreferencesUseCase: mockGetChatPreferences,
             fetchMCPToolsUseCase: mockFetchMCPTools,
-            settingsManager: settings,
+            preferences: .make(settings: settings),
             resolveAudioModelIdsUseCase: ResolveAudioModelIdsUseCase(settingsManager: settings),
             getConversationStartersUseCase: mockGetConversationStarters,
             recordAudioUseCase: recorder,

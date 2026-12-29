@@ -18,20 +18,20 @@ final class MenuBarManager: NSObject {
 
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
-    private var serverConfigurationObserver: NSObjectProtocol?
+    private var serverConfigurationObserver: AnyCancellable?
     private var deviceModelObserver: AnyCancellable?
     private var isAuthorizationPending = false
-    private let settingsManager: SettingsManagerProtocol
+    private let catalog: ManageModelCatalogUseCaseProtocol
     private let manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol
     private var openMainWindow: (@MainActor () -> Void)?
 
     // MARK: - Init
 
     init(
-        settingsManager: SettingsManagerProtocol = SettingsManager(),
+        catalog: ManageModelCatalogUseCaseProtocol = ManageModelCatalogUseCase(),
         manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol = ManageDeviceModelsUseCase()
     ) {
-        self.settingsManager = settingsManager
+        self.catalog = catalog
         self.manageDeviceModelsUseCase = manageDeviceModelsUseCase
         super.init()
     }
@@ -40,14 +40,8 @@ final class MenuBarManager: NSObject {
 
     func setUp() {
         guard serverConfigurationObserver == nil else { return }
-        serverConfigurationObserver = NotificationCenter.default.addObserver(
-            forName: .serverConfigurationDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.updateAvailability()
-            }
+        serverConfigurationObserver = catalog.serverChanges.sink { [weak self] in
+            self?.updateAvailability()
         }
         deviceModelObserver = manageDeviceModelsUseCase.availabilityChanges.sink { [weak self] in
             guard let self else { return }
@@ -67,7 +61,7 @@ final class MenuBarManager: NSObject {
     // MARK: - Private
 
     private func updateAvailability(keepChat: Bool = false) {
-        if !manageDeviceModelsUseCase.readyModels.isEmpty || settingsManager.hasValidServerConfiguration() {
+        if !manageDeviceModelsUseCase.readyModels.isEmpty || catalog.isConfigured {
             setUpStatusItem()
         } else {
             tearDownStatusItem(keepChat: keepChat)

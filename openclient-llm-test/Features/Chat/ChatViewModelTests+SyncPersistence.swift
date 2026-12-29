@@ -202,6 +202,35 @@ extension ChatViewModelTests {
         XCTAssertEqual(savedAssistant.attachments.first?.transientData, Data([0x01, 0x02]))
     }
 
+    func test_resetEvents_twoOpenChats_discardDeletedConversations() async throws {
+        let events = ChatResetEvents()
+        let chats = try ["first", "second"].map { id in
+            let deleted = Conversation(modelId: id, messages: [.init(role: .user, content: "Deleted")])
+            return ChatViewModel(
+                draftStore: try makeTemporaryChatDraftStore(),
+                state: .loaded(.init(conversation: deleted, messages: deleted.messages)),
+                fetchModelsUseCase: mockFetchModels,
+                saveConversationUseCase: mockSaveConversation,
+                getChatPreferencesUseCase: mockGetChatPreferences,
+                fetchMCPToolsUseCase: mockFetchMCPTools,
+                preferences: .make(settings: chatSettings, attachments: mockAttachmentRepository, resetEvents: events),
+                resolveAudioModelIdsUseCase: mockResolveAudioModelIds,
+                getConversationStartersUseCase: mockGetConversationStarters
+            )
+        }
+        await waitUntil { events.subscriptions == chats.count }
+
+        events.publish()
+
+        await waitUntil {
+            chats.allSatisfy {
+                guard case .loaded(let state) = $0.state else { return false }
+                return state.conversation == nil && state.messages.isEmpty
+            }
+        }
+        XCTAssertTrue(mockSaveConversation.savedConversations.isEmpty)
+    }
+
     func test_resetAfterAppDataReset_pendingConversationIsLoading_doesNotRestoreOrSaveDeletedChat() async {
         let deleted = Conversation(modelId: "model", messages: [.init(role: .user, content: "Deleted")])
         sut.send(.conversationLoaded(deleted))
@@ -256,6 +285,19 @@ extension ChatViewModelTests {
 }
 
 // MARK: - Private
+
+@MainActor
+private final class ChatResetEvents: AppDataResetEventsUseCaseProtocol {
+    private let events = AppDataResetEventsUseCase(center: NotificationCenter())
+    private(set) var subscriptions = 0
+
+    func publish() { events.publish() }
+
+    func resets() -> any AsyncSequence<Void, Never> {
+        subscriptions += 1
+        return events.resets()
+    }
+}
 
 private extension ChatViewModelTests {
     func configureQueuedPersistence(

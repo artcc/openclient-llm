@@ -10,6 +10,30 @@ import XCTest
 @testable import openclient_llm
 
 extension ChatViewModelImageToolsTests {
+    func test_generateImage_specialistReplaced_pendingInvocationCannotUseEitherModel() async throws {
+        let sut = makeViewModel(pending: [imageAttachment()])
+        let other = LLMModel(id: "replacement", mode: .imageGeneration)
+        var state = try loadedState(sut)
+        state.availableModels.append(other)
+        sut.state = .loaded(state)
+        try await sendMessage(sut)
+        let registry = try capturedRegistry()
+        let invocation = try await authorizedInvocation(
+            registry, name: "generate_image", arguments: #"{"prompt":"A cat"}"#
+        )
+
+        ManageImageModelsUseCase(settings: settings).selectGeneration(other.id)
+        XCTAssertTrue(try visualToolNames(sut).contains("generate_image"))
+        XCTAssertFalse(registry.definitions.contains { $0.function.name == "generate_image" })
+        do {
+            _ = try await registry.execute(invocation)
+            XCTFail("Expected outdated invocation to fail")
+        } catch {
+            XCTAssertEqual(error as? GenerateImageTool.ExecutionError, .unavailable)
+        }
+        XCTAssertEqual(specialistGeneration.executeCallCount, 0)
+    }
+
     func test_analyzeImages_revokedAfterAuthorization_removesDefinitionAndRejectsExecution() async throws {
         // Given
         let image = imageAttachment()

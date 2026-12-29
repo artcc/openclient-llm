@@ -8,9 +8,20 @@
 
 import Foundation
 
+@MainActor
+protocol ManageMCPAuthorizationUseCaseProtocol: MCPToolAuthorizing {
+    var pendingBatch: MCPToolAuthorizationBatch? { get }
+    var submissionError: String? { get }
+    var conflictedPermissionKeys: Set<String> { get }
+    func select(_ decision: MCPToolAuthorizationDecision, for requestId: UUID, batchId: UUID)
+    func submit(batchId: UUID)
+    func dismiss(batchId: UUID)
+    func cancelPending()
+}
+
 @Observable
 @MainActor
-final class MCPToolAuthorizationCoordinator: MCPToolAuthorizing {
+final class MCPToolAuthorizationCoordinator: ManageMCPAuthorizationUseCaseProtocol {
     // MARK: - Properties
 
     private(set) var pendingBatch: MCPToolAuthorizationBatch?

@@ -183,7 +183,7 @@ extension ChatViewModelTests {
             getChatPreferencesUseCase: mockGetChatPreferences,
             setWebSearchEnabledUseCase: mockSetWebSearchEnabled,
             fetchMCPToolsUseCase: mockFetchMCPTools,
-            settingsManager: settings,
+            preferences: .make(settings: settings),
             getUserProfileContextUseCase: mockGetUserProfileContext,
             getMemoryContextUseCase: mockGetMemoryContext,
             getConversationStartersUseCase: mockGetConversationStarters,

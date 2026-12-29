@@ -11,6 +11,21 @@ import XCTest
 
 @MainActor
 extension SettingsViewModelTests {
+    func test_publish_twoWindows_onlyOutdatedCatalogNeedsRefresh() throws {
+        let chat = ManageMCPDiscoveryUseCase(settings: mockSettingsManager)
+        let settings = ManageMCPDiscoveryUseCase(settings: mockSettingsManager)
+        let result = makeDiscoveryResult(tool: makePermissionTool())
+        let older = chat.begin()
+        let newer = settings.begin()
+        let published = try XCTUnwrap(settings.publish(result, previous: [], revision: newer))
+
+        XCTAssertFalse(settings.needsRefresh(revision: newer, tools: published.tools))
+        XCTAssertTrue(chat.needsRefresh(revision: older, tools: published.tools))
+        XCTAssertNil(chat.publish(result, previous: [], revision: older))
+        XCTAssertFalse(chat.publishFailure(revision: older))
+        XCTAssertFalse(settings.needsRefresh(revision: newer, tools: published.tools))
+    }
+
     func test_fetchMCPTools_newTool_defaultsPermissionToAsk() async {
         // Given
         let tool = makePermissionTool()
@@ -200,7 +215,7 @@ extension SettingsViewModelTests {
         let secondViewModel = SettingsViewModel(
             state: .loaded(SettingsViewModel.LoadedState()),
             fetchMCPToolsUseCase: secondFetch,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
         let olderTool = makePermissionTool()
         let newerTool = MCPToolInfo(
@@ -275,6 +290,8 @@ extension SettingsViewModelTests {
         }
         XCTAssertTrue(loadedState.availableMCPTools.isEmpty)
         XCTAssertEqual(loadedState.mcpDiscoveryScope, "new-scope")
+        sut.send(.mcpToolsPermissionChanged(toolIds: [oldTool.id], permission: .alwaysAllow))
+        XCTAssertEqual(mockSettingsManager.mcpPermissionBatchWriteCount, 0)
     }
 
     func test_fetchMCPTools_failedServerRemovesAllowedTool_doesNotRetainTool() async {

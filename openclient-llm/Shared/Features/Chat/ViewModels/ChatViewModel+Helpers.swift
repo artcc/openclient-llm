@@ -113,7 +113,7 @@ extension ChatViewModel {
     func refreshContextUsage(in loadedState: inout LoadedState, calibratedPromptTokens: Int? = nil) {
         loadedState.deviceImageInputAllowed = canUseDeviceImages(in: loadedState)
         let tools = contextTools(for: loadedState)
-        loadedState.isBuiltInWebSearchEnabled = settingsManager.getIsBuiltInToolEnabled(.webSearch)
+        loadedState.isBuiltInWebSearchEnabled = preferences.builtIns.isEnabled(.webSearch)
         let profileContext = isPrivateChat ? "" : getUserProfileContextUseCase?.execute() ?? ""
         let memoryContext = isPrivateChat ? "" : getMemoryContextUseCase?.execute() ?? ""
         let requestPrompt = requestSystemPrompt(
@@ -467,7 +467,7 @@ extension ChatViewModel {
             loadedState: loadedState, skills: activeSkillRun
         ).definitions
         if activeSkillRun == nil, loadedState.selectedModel?.mode != .imageGeneration,
-           allowsServerTools(in: loadedState), !skills.permissions.isEmpty, skills.isCurrent {
+           allowsServerTools(in: loadedState), skills.hasPermissions, skills.isCurrent {
             definitions.append(SkillTool.Operation.search.definition)
         }
         return definitions

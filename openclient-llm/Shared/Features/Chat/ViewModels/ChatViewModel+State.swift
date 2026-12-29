@@ -15,6 +15,7 @@ extension ChatViewModel {
     }
 
     struct LoadedState: Equatable {
+        var chatID: UUID { conversation?.id ?? pendingSessionId }
         var conversation: Conversation?
         var messages: [ChatMessage] = []
         var inputText: String = ""
@@ -106,8 +107,9 @@ extension ChatViewModel {
         if refreshingDeviceChat && !LLMModel.isDeviceID(conversation.modelId) {
             reconcilePersistedModel(in: &loadedState)
         } else if LLMModel.isDeviceID(conversation.modelId) || wasDevice
-                    || (conversation.modelId.isEmpty && settingsManager.requiresModelSelection) {
-            loadedState.resolveSelection(preferred: nil, requiresSelection: settingsManager.requiresModelSelection)
+                    || (conversation.modelId.isEmpty && getChatPreferencesUseCase.requiresModelSelection) {
+            let requiresSelection = getChatPreferencesUseCase.requiresModelSelection
+            loadedState.resolveSelection(preferred: nil, requiresSelection: requiresSelection)
         } else if let model = loadedState.availableModels.first(where: { $0.id == conversation.modelId }) {
             loadedState.selectedModel = model
         }

@@ -11,12 +11,6 @@ import Foundation
 extension ConversationListView {
     // MARK: - Tips
 
-    func updateMemoryTipEligibility(conversationCount: Int) {
-        if conversationCount >= 3 {
-            settingsManager.setHasEnoughConversationsForMemoryTip(true)
-        }
-    }
-
     func organizationTip(
         for conversation: Conversation,
         loadedState: ConversationListViewModel.LoadedState

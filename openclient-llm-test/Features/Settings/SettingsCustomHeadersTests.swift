@@ -236,7 +236,7 @@ final class SettingsCustomHeadersTests: XCTestCase {
             checkLiteLLMHealthUseCase: MockCheckLiteLLMHealthUseCase(),
             fetchSearchToolsUseCase: MockFetchSearchToolsUseCase(),
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
-            settingsManager: MockSettingsManager(),
+            preferences: .make(settings: MockSettingsManager()),
             synchronizeAppDataUseCase: MockSynchronizeAppDataUseCase(),
             cloudSyncCoordinator: MockEnableCloudSyncUseCase(),
             manageUserProfileUseCase: ManageUserProfileUseCase(manager: MockUserProfileManager()),
