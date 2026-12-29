@@ -13,6 +13,16 @@ import XCTest
 
 @MainActor
 extension ChatViewModelTests {
+    func test_speakMessage_serverChangedBeforeDispatch_doesNotSendText() async {
+        let message = ChatMessage(role: .assistant, content: "Read this aloud")
+        let synthesis = configureSpeech(messages: [message], settings: chatSettings)
+        sut.send(.speakMessageTapped(message))
+        chatSettings.setAPIKey("replacement")
+        await sut.speechTask?.value
+        XCTAssertTrue(synthesis.texts.isEmpty)
+        assertSpeechIdle()
+    }
+
     func test_send_playerConfirmsStart_transitionsFromPreparingToPlayingUntilFinished() async {
         let message = ChatMessage(role: .assistant, content: "Read this aloud")
         let synthesize = configureSpeech(messages: [message])
@@ -351,19 +361,18 @@ extension ChatViewModelTests {
         messages: [ChatMessage], settings: MockSettingsManager = MockSettingsManager()
     ) -> MockSynthesizeSpeechUseCase {
         let synthesize = MockSynthesizeSpeechUseCase()
-        mockPlayAudio = MockPlayAudioUseCase()
+        mockPlayAudio = MockAudioPlayerManager()
         mockStreamMessage.chunks = [.token("New answer")]
         sut = ChatViewModel(
             isPrivateChat: true,
-            draftStore: sut.draftStore,
+            manageChatDraftsUseCase: sut.manageChatDraftsUseCase,
             state: .loaded(.init(messages: messages, selectedModel: LLMModel(id: "chat"), ttsModelId: "tts-1")),
-            attachmentRepository: mockAttachmentRepository,
             streamMessageUseCase: mockStreamMessage,
             saveConversationUseCase: mockSaveConversation,
             synthesizeSpeechUseCase: synthesize,
             getChatPreferencesUseCase: mockGetChatPreferences,
-            settingsManager: settings,
-            playAudioUseCase: mockPlayAudio,
+            preferences: .make(settings: settings, attachments: mockAttachmentRepository),
+            readAloudUseCase: ReadAloudUseCase(player: PlayAudioUseCase(manager: mockPlayAudio)),
             recordAudioUseCase: MockRecordAudioUseCase(),
             triggerHapticFeedbackUseCase: MockTriggerHapticFeedbackUseCase(),
             streamingBackgroundUseCase: mockStreamingBackground,

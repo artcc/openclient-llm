@@ -19,11 +19,11 @@ protocol PlayAudioUseCaseProtocol: AnyObject {
 final class PlayAudioUseCase: PlayAudioUseCaseProtocol {
     // MARK: - Properties
 
-    private let manager: AudioPlayerManager
+    private let manager: AudioPlayerManagerProtocol
 
     // MARK: - Init
 
-    init(manager: AudioPlayerManager = AudioPlayerManager()) {
+    init(manager: AudioPlayerManagerProtocol = AudioPlayerManager()) {
         self.manager = manager
     }
 

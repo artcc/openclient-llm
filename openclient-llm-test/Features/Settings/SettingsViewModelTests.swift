@@ -6,6 +6,7 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
 import XCTest
 @testable import openclient_llm
 
@@ -20,6 +21,7 @@ final class SettingsViewModelTests: XCTestCase {
     var mockSettingsManager: MockSettingsManager!
     var mockUserProfileManager: MockUserProfileManager!
     private var mockResetUseCase: MockResetAppDataUseCase!
+    private let resetEvents = ResetEvents()
     var mockFetchSearchTools: MockFetchSearchToolsUseCase!
     var mockSynchronizeAppData: MockSynchronizeAppDataUseCase!
     var mockEnableCloudSync: MockEnableCloudSyncUseCase!
@@ -51,23 +53,31 @@ final class SettingsViewModelTests: XCTestCase {
         sut = makeSettingsViewModel(isTipJarAvailable: true)
     }
 
-    func makeSettingsViewModel(isTipJarAvailable: Bool) -> SettingsViewModel {
+    func makeSettingsViewModel(
+        isTipJarAvailable: Bool,
+        observedStatuses: [SupporterStatus] = [],
+        saveConfiguration: SaveServerConfigurationUseCaseProtocol? = nil
+    ) -> SettingsViewModel {
         SettingsViewModel(
-            saveServerConfigurationUseCase: mockSaveServerConfig,
+            saveServerConfigurationUseCase: saveConfiguration ?? mockSaveServerConfig,
             testServerConnectionUseCase: mockTestConnection,
             checkLiteLLMHealthUseCase: mockCheckLiteLLMHealth,
             fetchSearchToolsUseCase: mockFetchSearchTools,
             fetchMCPToolsUseCase: mockFetchMCPTools,
-            settingsManager: mockSettingsManager,
+            preferences: .make(settings: mockSettingsManager),
             synchronizeAppDataUseCase: mockSynchronizeAppData,
-            cloudSyncCoordinator: mockEnableCloudSync,
-            userProfileManager: mockUserProfileManager,
-            cloudSyncRuntimeStore: cloudSyncRuntimeStore,
-            cloudAccountAssociation: mockCloudAccountAssociation,
+            manageCloudSyncRuntimeUseCase: ManageCloudSyncRuntimeUseCase(
+                coordinator: mockEnableCloudSync, store: cloudSyncRuntimeStore, account: mockCloudAccountAssociation
+            ),
+            manageUserProfileUseCase: ManageUserProfileUseCase(manager: mockUserProfileManager),
             resetAppUseCase: mockResetUseCase,
+            resetEvents: resetEvents,
+            checkNotificationPermissionUseCase: NotificationStatusStub(),
             manageAppIconUseCase: ManageAppIconUseCase(manager: mockAppIconManager),
-            remoteConfigManager: mockRemoteConfigManager,
-            isTipJarAvailable: isTipJarAvailable
+            loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
+            manageSupporterUseCase: MockManageSupporterUseCase(
+                isTipJarAvailable: isTipJarAvailable, observedStatuses: observedStatuses
+            )
         )
     }
 
@@ -244,56 +254,6 @@ extension SettingsViewModelTests {
         XCTAssertEqual(mockEnableCloudSync.startCallCount, 0)
     }
 
-    // MARK: - Tests — showTokenUsageToggled
-
-    func test_send_showTokenUsageToggled_false_disablesTokenUsage() {
-        // Given
-        mockSettingsManager.showTokenUsage = true
-        sut.send(.viewAppeared)
-
-        // When
-        sut.send(.showTokenUsageToggled(false))
-
-        // Then
-        guard case .loaded(let loadedState) = sut.state else {
-            XCTFail("Expected loaded state")
-            return
-        }
-        XCTAssertFalse(loadedState.showTokenUsage)
-        XCTAssertFalse(mockSettingsManager.showTokenUsage)
-    }
-
-    func test_send_showTokenUsageToggled_true_enablesTokenUsage() {
-        // Given
-        mockSettingsManager.showTokenUsage = false
-        sut.send(.viewAppeared)
-
-        // When
-        sut.send(.showTokenUsageToggled(true))
-
-        // Then
-        guard case .loaded(let loadedState) = sut.state else {
-            XCTFail("Expected loaded state")
-            return
-        }
-        XCTAssertTrue(loadedState.showTokenUsage)
-        XCTAssertTrue(mockSettingsManager.showTokenUsage)
-    }
-
-    func test_send_viewAppeared_loadsShowTokenUsageFromManager() {
-        // Given
-        mockSettingsManager.showTokenUsage = false
-
-        // When
-        sut.send(.viewAppeared)
-
-        // Then
-        guard case .loaded(let loadedState) = sut.state else {
-            XCTFail("Expected loaded state")
-            return
-        }
-        XCTAssertFalse(loadedState.showTokenUsage)
-    }
 }
 
 // MARK: - Cloud Conflict Tests
@@ -437,6 +397,7 @@ extension SettingsViewModelTests {
 
     func test_send_resetConfirmed_executesReset() async {
         // Given
+        mockSettingsManager.hasEnoughConversationsForMemoryTip = true
         sut.send(.viewAppeared)
 
         // When
@@ -445,29 +406,56 @@ extension SettingsViewModelTests {
 
         // Then
         XCTAssertTrue(mockResetUseCase.executeCalled)
+        XCTAssertFalse(sut.canShowMemoryTip)
     }
 
-    func test_send_resetConfirmed_reloadsSettingsFromManager() async {
+    func test_send_resetConfirmed_reloadsOnceBeforeClearingOtherWindowDrafts() async {
         // Given
-        mockSettingsManager.serverBaseURL = "https://example.com"
+        let other = makeSettingsViewModel(isTipJarAvailable: true)
+        let unopened = makeSettingsViewModel(isTipJarAvailable: true)
+        mockSettingsManager.serverBaseURL = "https://previous.example"
+        mockSettingsManager.apiKey = "previous"
+        mockSettingsManager.customHeaders = [.init(name: "X-Test", value: "previous")]
+        mockSettingsManager.chatIDHeaderName = "X-Chat"
+        mockSettingsManager.hasEnoughConversationsForMemoryTip = true
+        mockSettingsManager.isCloudSyncEnabled = true
         sut.send(.viewAppeared)
-        // Simulate that after reset the manager returns a different non-empty URL.
-        // Using a non-empty value avoids the #if DEBUG fallback to Constants.URLs.serverUrl.
-        mockSettingsManager.serverBaseURL = "https://after-reset.local"
+        other.send(.viewAppeared)
+        other.send(.apiKeyChanged("unsaved"))
+        other.send(.advancedServerSettingsOpened)
 
         // When
-        sut.send(.resetConfirmed)
-        await waitUntil {
-            guard case .loaded(let loadedState) = self.sut.state else { return false }
-            return loadedState.serverURL == "https://after-reset.local"
+        mockSettingsManager.serverBaseURL = "https://reset.example"
+        mockSettingsManager.apiKey = ""
+        mockSettingsManager.customHeaders = []
+        mockSettingsManager.chatIDHeaderName = nil
+        mockSettingsManager.isCloudSyncEnabled = false
+        let published = expectation(description: "Reset published after the sender reloaded")
+        resetEvents.onPublish = { [weak sut] in
+            guard case .loaded(let state) = sut?.state else { return XCTFail("Expected reloaded settings") }
+            XCTAssertEqual(state.serverURL, "https://reset.example")
+            sut?.send(.apiKeyChanged("new draft"))
+            published.fulfill()
         }
+        sut.send(.resetConfirmed)
+        await fulfillment(of: [published], timeout: 2)
 
         // Then
-        guard case .loaded(let loadedState) = sut.state else {
-            XCTFail("Expected loaded state")
-            return
+        guard case .loaded(let sender) = sut.state, case .loaded(let receiver) = other.state else {
+            return XCTFail("Expected both open windows to be loaded")
         }
-        XCTAssertEqual(loadedState.serverURL, "https://after-reset.local")
+        XCTAssertEqual(resetEvents.publications, 1)
+        XCTAssertEqual(sender.apiKey, "new draft")
+        XCTAssertEqual(unopened.state, .loading)
+        XCTAssertFalse(other.canShowMemoryTip)
+        XCTAssertFalse(receiver.isCloudSyncEnabled)
+        XCTAssertNil(receiver.customHeaderDraft)
+        XCTAssertNil(receiver.chatIDHeaderNameDraft)
+        other.send(.saveTapped)
+        XCTAssertEqual(mockSaveServerConfig.savedServerURL, "https://reset.example")
+        XCTAssertEqual(mockSaveServerConfig.savedAPIKey, "")
+        XCTAssertEqual(mockSaveServerConfig.savedCustomHeaders, [])
+        XCTAssertNil(mockSaveServerConfig.savedChatIDHeaderName)
     }
 
     func test_send_resetConfirmed_failure_retainsVisibleError() async {
@@ -485,6 +473,25 @@ extension SettingsViewModelTests {
         // Then
         guard case .loaded(let loadedState) = sut.state else { return XCTFail("Expected loaded state") }
         XCTAssertNotNil(loadedState.resetErrorMessage)
+        XCTAssertEqual(resetEvents.publications, 0)
     }
 
+}
+
+@MainActor
+private final class ResetEvents: PublishAppDataResetUseCaseProtocol {
+    private let events = AppDataResetEventsUseCase(center: NotificationCenter())
+    var resetSources: AnyPublisher<UUID?, Never> { events.resetSources }
+    var publications = 0
+    var onPublish: (() -> Void)?
+
+    func publish(from source: UUID?) {
+        publications += 1
+        onPublish?()
+        events.publish(from: source)
+    }
+}
+
+private struct NotificationStatusStub: NotificationStatusCheckProtocol {
+    func execute() async -> NotificationPermissionStatus { .notDetermined }
 }

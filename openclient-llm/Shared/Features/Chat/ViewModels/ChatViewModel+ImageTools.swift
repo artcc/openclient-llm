@@ -13,13 +13,13 @@ extension ChatViewModel {
         guard case .loaded(var loadedState) = state else { return }
         let names = Set(registry.definitions.map(\.function.name))
         loadedState.imageToolModelNames = [:]
-        if names.contains("analyze_images"), let model = settingsManager.getSelectedVisionModelId() {
+        if names.contains("analyze_images"), let model = preferences.images.visionID {
             loadedState.imageToolModelNames["analyze_images"] = model
         }
-        if names.contains("generate_image"), let model = settingsManager.getSelectedImageGenerationModelId() {
+        if names.contains("generate_image"), let model = preferences.images.generationID {
             loadedState.imageToolModelNames["generate_image"] = model
         }
-        if names.contains("edit_image"), let model = settingsManager.getSelectedImageGenerationModelId() {
+        if names.contains("edit_image"), let model = preferences.images.generationID {
             loadedState.imageToolModelNames["edit_image"] = model
         }
         state = .loaded(loadedState)
@@ -32,35 +32,33 @@ extension ChatViewModel {
     ) {
         guard let principal = loadedState.selectedModel,
               principal.capabilities.contains(.functionCalling),
-              loadedState.modelCatalogScope == settingsManager.getMCPAuthorizationScope() else { return }
-        let client = makeChatAPIClient(chatID: loadedState.chatID)
-        let repository = imageToolChatRepository ?? ChatRepository(
-            apiClient: client,
-            attachmentRepository: attachmentRepository
-        )
+              let scope = loadedState.modelCatalogScope, !scope.isEmpty,
+              scope == preferences.identity.scope else { return }
+        let imageTools = preferences.media.imageTools(chatID: loadedState.chatID)
         let attachments = messages.map { $0.flatMap(\.attachments) }
             ?? (loadedState.messages.flatMap(\.attachments) + loadedState.pendingAttachments)
         var inventoryChecks: [@MainActor @Sendable () -> Bool] = []
         if !principal.supportsNativeVision,
            attachments.contains(where: { $0.type == .image }),
            let specialist = loadedState.availableModels.first(where: {
-               $0.id == settingsManager.getSelectedVisionModelId() && $0.isVisionSpecialist
+               $0.id == preferences.images.visionID && $0.isVisionSpecialist
            }) {
-            tools += visionTools(
-                specialist: specialist, principal: principal, state: loadedState,
-                attachments: attachments, repository: repository
-            )
-            inventoryChecks.append(imageToolAvailability(
+            let isAvailable = imageToolAvailability(
                 model: specialist, principal: principal, state: loadedState, vision: true
+            )
+            tools.append(imageTools.analysis(
+                model: specialist, inputs: attachments, chatID: loadedState.chatID,
+                preparation: prepareImageAttachmentUseCase, isAvailable: isAvailable
             ))
+            inventoryChecks.append(isAvailable)
         }
         if !principal.supportsNativeImageGeneration,
            let specialist = loadedState.availableModels.first(where: {
-               $0.id == settingsManager.getSelectedImageGenerationModelId() && $0.isImageGenerationSpecialist
+               $0.id == preferences.images.generationID && $0.isImageGenerationSpecialist
            }) {
             let executor = generationTool(
                 specialist: specialist, principal: principal, state: loadedState,
-                messages: messages ?? loadedState.messages, client: client
+                messages: messages ?? loadedState.messages, imageTools: imageTools
             )
             tools.append(executor)
             if specialist.mode == .imageGeneration, specialist.supportsNativeVision,
@@ -94,8 +92,8 @@ extension ChatViewModel {
         return EditImageTool(
             attachments: attachments, conversationId: state.conversation?.id ?? state.pendingSessionId,
             executor: executor,
-            isAvailable: { [weak self, settingsManager] in
-                guard generationAvailable(), settingsManager.getIsBuiltInToolEnabled(.editImage),
+            isAvailable: { [weak self, builtIns = preferences.builtIns] in
+                guard generationAvailable(), builtIns.isEnabled(.editImage),
                       let self else { return false }
                 guard case .loaded(let current) = self.state else { return true }
                 guard let model = current.availableModels.first(where: { $0.id == specialist.id }) else { return false }
@@ -109,32 +107,18 @@ extension ChatViewModel {
         principal: LLMModel,
         state: LoadedState,
         messages: [ChatMessage],
-        client: APIClient
+        imageTools: ChatImageTools
     ) -> GenerateImageTool {
         let isAvailable = imageToolAvailability(model: specialist, principal: principal, state: state, vision: false)
-        let generation: any GenerateImageUseCaseProtocol = imageToolGenerationUseCase ?? (
-            specialist.mode == .imageGeneration
-                ? GenerateImageUseCase(
-                    repository: ImageGenerationRepository(apiClient: client),
-                    attachmentRepository: attachmentRepository,
-                    isRequestAvailable: { [weak self, settingsManager] hasImages in
-                        guard isAvailable() else { return false }
-                        guard hasImages else { return settingsManager.getIsBuiltInToolEnabled(.generateImage) }
-                        guard settingsManager.getIsBuiltInToolEnabled(.editImage),
-                              let self, case .loaded(let current) = self.state,
-                              let model = current.availableModels.first(where: { $0.id == specialist.id }) else {
-                            return false
-                        }
-                        return model.mode == .imageGeneration && model.supportsNativeVision
-                    }
-                )
-                    as any GenerateImageUseCaseProtocol
-                : GenerateChatImageUseCase(
-                    repository: imageToolChatRepository ?? makeChatRepository(
-                        chatID: state.chatID, generatesImages: true
-                    )
-                ) as any GenerateImageUseCaseProtocol
-        )
+        let builtIns = preferences.builtIns
+        let generation = imageToolGenerationUseCase ?? imageTools.generation(specialist) { [weak self] hasImages in
+            guard isAvailable() else { return false }
+            guard hasImages else { return builtIns.isEnabled(.generateImage) }
+            guard builtIns.isEnabled(.editImage),
+                  let self, case .loaded(let current) = self.state,
+                  let model = current.availableModels.first(where: { $0.id == specialist.id }) else { return false }
+            return model.mode == .imageGeneration && model.supportsNativeVision
+        }
         let user = messages.last { $0.role == .user }
         return GenerateImageTool(
             modelId: specialist.id,
@@ -166,35 +150,13 @@ extension ChatViewModel {
             self.state = .loaded(current)
             await self.persistConversation()
             try Task.checkCancellation()
-            guard isAvailable(), case .loaded(let latest) = self.state,
+            let tool: BuiltInTool = operation == .editing ? .editImage : .generateImage
+            guard isAvailable(), self.preferences.builtIns.isEnabled(tool), case .loaded(let latest) = self.state,
                   (latest.conversation?.id ?? latest.pendingSessionId) == conversationId,
                   let user = latest.messages.last(where: { $0.role == .user }),
                    user.id == userId, user.imageGenerationAttempted == true,
                    user.imageOperationAttempted == operation else { throw CancellationError() }
         }
-    }
-
-    private func visionTools(
-        specialist: LLMModel,
-        principal: LLMModel,
-        state: LoadedState,
-        attachments: [ChatMessage.Attachment],
-        repository: ChatRepositoryProtocol
-    ) -> [any ChatToolProtocol] {
-        let isAvailable = imageToolAvailability(model: specialist, principal: principal, state: state, vision: true)
-        return [
-            AnalyzeImagesTool(
-                modelId: specialist.id,
-                attachments: attachments,
-                conversationId: state.conversation?.id ?? state.pendingSessionId,
-                chatRepository: repository,
-                attachmentRepository: attachmentRepository,
-                prepareImageAttachmentUseCase: prepareImageAttachmentUseCase,
-                maxOutputTokens: specialist.maxOutputTokens,
-                maxInputTokens: specialist.maxInputTokens,
-                isAvailable: isAvailable
-            )
-        ]
     }
 
     private func imageToolAvailability(
@@ -205,11 +167,11 @@ extension ChatViewModel {
     ) -> @MainActor @Sendable () -> Bool {
         let scope = snapshot.modelCatalogScope
         let conversationId = snapshot.conversation?.id ?? snapshot.pendingSessionId
-        return { [weak self, settingsManager] in
-            guard scope == settingsManager.getMCPAuthorizationScope() else { return false }
+        return { [weak self, preferences] in
+            guard scope == preferences.identity.scope else { return false }
             let selectedId = vision
-                ? settingsManager.getSelectedVisionModelId()
-                : settingsManager.getSelectedImageGenerationModelId()
+                ? preferences.images.visionID
+                : preferences.images.generationID
             guard selectedId == model.id else { return false }
             // Definitions are also estimated while the initial loaded state is being constructed.
             guard let self else { return false }
@@ -221,7 +183,7 @@ extension ChatViewModel {
                   let available = current.availableModels.first(where: { $0.id == model.id }) else { return false }
             return vision
                 ? available.isVisionSpecialist && current.selectedModel?.supportsNativeVision == false
-                    && settingsManager.getIsBuiltInToolEnabled(.analyzeImages)
+                    && preferences.builtIns.isEnabled(.analyzeImages)
                 : available.isImageGenerationSpecialist && current.selectedModel?.supportsNativeImageGeneration == false
         }
     }

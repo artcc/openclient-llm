@@ -1,8 +1,8 @@
 # Contributing to OpenClient
 
 > [!IMPORTANT]
-> **OpenClient is not accepting external contributions at this time.** GitHub issues and pull requests are reserved for maintainers.
-> You can [send feedback](#feedback) from the app.
+> Anyone can [report bugs and request features](#feedback) on GitHub or in the app.
+> **Pull requests are reserved for maintainers.** OpenClient is not currently accepting external code contributions.
 
 ## Getting Started
 
@@ -45,8 +45,17 @@ SwiftLint fixes, test coverage, and opt-in LiteLLM integration checks.
 
 ## Feedback
 
-To report a bug or suggest a feature, open **Settings → Suggest Features** in the app when available.
-Other users may see your posts on the Votice feedback board. Remove credentials and personal data before posting.
+1. [Search open and closed issues](https://github.com/artcc/openclient-llm/issues?q=is%3Aissue) for your bug or idea.
+   If you find a match, add any new details there.
+2. Otherwise, [open a new issue](https://github.com/artcc/openclient-llm/issues/new/choose) and choose **Bug report**
+   or **Feature request**.
+3. Write the title and description in English and fill in the required fields.
+
+Maintainers review reports and decide which proposals to accept and how to prioritize them.
+You can also send feedback through Votice in the app under **Settings → Suggest Features** when available.
+
+GitHub issues are public, and other users may see your Votice posts. Remove credentials, private URLs, chat content,
+and personal data from your posts, screenshots, and logs before sharing them.
 
 ### Reporting Bugs
 
@@ -110,6 +119,6 @@ Be respectful and constructive. Please read and follow our [Code of Conduct](COD
 
 ## License and Contributor Agreement
 
-OpenClient is not currently accepting external contributions. The [Contributor License Agreement](CONTRIBUTOR_LICENSE_AGREEMENT.md)
+OpenClient is not currently accepting external code contributions. The [Contributor License Agreement](CONTRIBUTOR_LICENSE_AGREEMENT.md)
 describes the rights contributors retain and those they grant to the repository owner. Accepted contributions are
 published under the [project's license](LICENSE).

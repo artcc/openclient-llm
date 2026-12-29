@@ -8,6 +8,11 @@
 
 import Foundation
 
+nonisolated struct InterruptedCloudDeletion: Error {
+    let previousMarker: CloudPurgeMarker?
+    let underlyingError: Error
+}
+
 protocol CloudDataManagementUseCaseProtocol: Sendable {
     func inventory() async -> CloudDataInventory
     func deleteConversation(id: UUID) async throws
@@ -15,6 +20,7 @@ protocol CloudDataManagementUseCaseProtocol: Sendable {
     func deleteMemory(id: UUID) async throws
     func deletePromptTemplate(id: UUID) async throws
     func deleteAll() async throws -> CloudDeletionResult
+    func retryDeleteAll(_ interruption: InterruptedCloudDeletion) async throws -> CloudDeletionResult
     func retryDeletion(_ result: CloudDeletionResult) async throws -> CloudDeletionResult
     func resumeDeletion() async throws -> CloudDeletionResult?
 }
@@ -24,6 +30,7 @@ struct CloudDataManagementUseCase: CloudDataManagementUseCaseProtocol {
 
     private let cloudSyncManager: CloudSyncManagerProtocol
     private let conversationRepository: ConversationRepositoryProtocol
+    private let index: ConversationIndexCleaning
     private let userProfileManager: UserProfileManagerProtocol
     private let memoryManager: MemoryManagerProtocol
     private let promptTemplateRepository: PromptTemplateRepositoryProtocol
@@ -35,6 +42,7 @@ struct CloudDataManagementUseCase: CloudDataManagementUseCaseProtocol {
     init(
         cloudSyncManager: CloudSyncManagerProtocol = CloudSyncManager(),
         conversationRepository: ConversationRepositoryProtocol = ConversationRepository(),
+        index: ConversationIndexCleaning = SpotlightManager(),
         userProfileManager: UserProfileManagerProtocol = UserProfileManager(),
         memoryManager: MemoryManagerProtocol = MemoryManager(),
         promptTemplateRepository: PromptTemplateRepositoryProtocol = PromptTemplateRepository(),
@@ -43,6 +51,7 @@ struct CloudDataManagementUseCase: CloudDataManagementUseCaseProtocol {
     ) {
         self.cloudSyncManager = cloudSyncManager
         self.conversationRepository = conversationRepository
+        self.index = index
         self.userProfileManager = userProfileManager
         self.memoryManager = memoryManager
         self.promptTemplateRepository = promptTemplateRepository
@@ -59,6 +68,7 @@ struct CloudDataManagementUseCase: CloudDataManagementUseCaseProtocol {
     func deleteConversation(id: UUID) async throws {
         try requireCloudSyncEnabled()
         try await conversationRepository.deleteSynchronized(id)
+        index.remove(ids: [id])
         postChangeNotification(for: .conversations)
     }
 
@@ -81,14 +91,15 @@ struct CloudDataManagementUseCase: CloudDataManagementUseCaseProtocol {
     }
 
     func deleteAll() async throws -> CloudDeletionResult {
-        try await performDeletion(categories: Set(CloudDataCategory.allCases), marker: nil)
+        try await startDeletion(retrying: nil)
+    }
+
+    func retryDeleteAll(_ interruption: InterruptedCloudDeletion) async throws -> CloudDeletionResult {
+        try await startDeletion(retrying: interruption)
     }
 
     func retryDeletion(_ result: CloudDeletionResult) async throws -> CloudDeletionResult {
-        let journal = try await cloudSyncManager.loadCloudPurgeJournal()
-        let categories = journal?.marker == result.marker
-            ? result.failedCategories.intersection(journal?.unfinishedCategories ?? [])
-            : result.failedCategories
+        let categories = result.failedCategories
         guard !categories.isEmpty else { return result }
         let retry = try await performDeletion(categories: categories, marker: result.marker)
         var outcomes = result.outcomes
@@ -117,33 +128,79 @@ struct CloudDataManagementUseCase: CloudDataManagementUseCaseProtocol {
 // MARK: - Private
 
 private extension CloudDataManagementUseCase {
+    func startDeletion(retrying interruption: InterruptedCloudDeletion?) async throws -> CloudDeletionResult {
+        try await mutationGate.perform {
+            // A failed start may already have persisted a new marker before writing its journal.
+            let marker = try await cloudSyncManager.loadCloudPurgeMarker()
+            if let interruption, marker != interruption.previousMarker {
+                guard let marker else { throw CloudSyncError.cloudContentChanged }
+                return try await performDeletion(categories: Set(CloudDataCategory.allCases), marker: marker)
+            }
+            do {
+                return try await performDeletion(categories: Set(CloudDataCategory.allCases), marker: nil)
+            } catch {
+                throw InterruptedCloudDeletion(previousMarker: marker, underlyingError: error)
+            }
+        }
+    }
+
     func performDeletion(
         categories: Set<CloudDataCategory>,
         marker: CloudPurgeMarker?
     ) async throws -> CloudDeletionResult {
         try await mutationGate.perform {
-            var result = try await cloudSyncManager.deleteCloudData(categories: categories, marker: marker)
+            let result = try await deleteRemoteData(categories: categories, marker: marker)
             var outcomes = result.outcomes
             for category in categories where outcomes[category] == .deleted {
                 do {
-                    let journal = try await cloudSyncManager.loadCloudPurgeJournal()
-                    guard journal?.categoryStates[category] != .completed else { continue }
+                    guard let journal = try await cloudSyncManager.loadCloudPurgeJournal(),
+                          journal.marker == result.marker,
+                          let state = journal.categoryStates[category], state != .pending else {
+                        throw CloudSyncError.cloudContentChanged
+                    }
+                    // Another device can finish the shared journal without touching this device's data.
                     try await deleteLocalData(for: category, through: result.marker)
-                    try await cloudSyncManager.completeLocalPurgeCleanup(category: category, marker: result.marker)
+                    if state != .completed {
+                        try await cloudSyncManager.completeLocalPurgeCleanup(category: category, marker: result.marker)
+                    }
                     postChangeNotification(for: category)
                 } catch {
                     outcomes[category] = .failed(.fileAccess)
                 }
             }
-            result = CloudDeletionResult(marker: result.marker, outcomes: outcomes)
-            return result
+            return CloudDeletionResult(marker: result.marker, outcomes: outcomes)
         }
+    }
+
+    func deleteRemoteData(
+        categories: Set<CloudDataCategory>,
+        marker: CloudPurgeMarker?
+    ) async throws -> CloudDeletionResult {
+        guard let marker, let journal = try await cloudSyncManager.loadCloudPurgeJournal(),
+              journal.marker == marker else {
+            return try await cloudSyncManager.deleteCloudData(categories: categories, marker: marker)
+        }
+        let pending = categories.intersection(journal.unfinishedCategories)
+        var outcomes: [CloudDataCategory: CloudDeletionCategoryOutcome] = [:]
+        if pending.isEmpty {
+            guard try await cloudSyncManager.loadCloudPurgeMarker() == marker else {
+                throw CloudSyncError.cloudContentChanged
+            }
+        } else {
+            outcomes = try await cloudSyncManager.deleteCloudData(categories: pending, marker: marker).outcomes
+        }
+        for category in categories.subtracting(pending) {
+            outcomes[category] = .deleted
+        }
+        return CloudDeletionResult(marker: marker, outcomes: outcomes)
     }
 
     func deleteLocalData(for category: CloudDataCategory, through marker: CloudPurgeMarker) async throws {
         switch category {
         case .conversations:
-            try await conversationRepository.purgeLocalData(through: marker)
+            try await conversationRepository.purgeLocalData(through: marker) { [index] ids in
+                index.remove(ids: ids)
+            }
         case .profile:
             try userProfileManager.purgeLocalProfile(through: marker)
         case .memory:

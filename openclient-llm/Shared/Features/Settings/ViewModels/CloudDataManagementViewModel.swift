@@ -86,6 +86,12 @@ final class CloudDataManagementViewModel {
         case partiallyFailed([Category])
     }
 
+    private enum Retry {
+        case resume
+        case request(DeletionRequest, InterruptedCloudDeletion?)
+        case partial(CloudDeletionResult)
+    }
+
     // MARK: - Properties
 
     private(set) var state: State
@@ -96,9 +102,7 @@ final class CloudDataManagementViewModel {
 
     private let useCase: CloudDataManagementUseCaseProtocol
     private var task: Task<Void, Never>?
-    private var failedRequest: DeletionRequest?
-    private var partialDeletionResult: CloudDeletionResult?
-    private var resumeDeletionFailed = false
+    private var retry: Retry?
 
     // MARK: - Init
 
@@ -173,14 +177,13 @@ private extension CloudDataManagementViewModel {
             guard let self else { return }
             do {
                 if let result = try await useCase.resumeDeletion() {
-                    resumeDeletionFailed = false
-                    handleDeletionResult(result, request: .all)
+                    handleDeletionResult(result)
                 } else {
-                    resumeDeletionFailed = false
+                    retry = nil
                     operationState = .idle
                 }
             } catch {
-                resumeDeletionFailed = true
+                retry = .resume
                 operationState = .failed
             }
             let inventory = await useCase.inventory()
@@ -190,10 +193,9 @@ private extension CloudDataManagementViewModel {
         }
     }
 
-    func performDeletion(_ request: DeletionRequest) {
+    func performDeletion(_ request: DeletionRequest, retrying interruption: InterruptedCloudDeletion? = nil) {
         operationState = .deleting
-        failedRequest = nil
-        partialDeletionResult = nil
+        retry = nil
         task = Task { [weak self] in
             guard let self else { return }
             do {
@@ -203,14 +205,16 @@ private extension CloudDataManagementViewModel {
                     operationState = .succeeded
                     await reloadInventoryAfterDeletion()
                 case .all:
-                    let result = try await useCase.deleteAll()
-                    handleDeletionResult(result, request: request)
-                    if operationState == .succeeded {
-                        await reloadInventoryAfterDeletion()
+                    let result: CloudDeletionResult
+                    if let interruption {
+                        result = try await useCase.retryDeleteAll(interruption)
+                    } else {
+                        result = try await useCase.deleteAll()
                     }
+                    await reloadInventoryAfterDeletion(result)
                 }
             } catch {
-                failedRequest = request
+                retry = .request(request, error as? InterruptedCloudDeletion ?? interruption)
                 operationState = .failed
             }
             task = nil
@@ -218,26 +222,24 @@ private extension CloudDataManagementViewModel {
     }
 
     func retryDeletion() {
-        guard !isOperationActive else { return }
-        if let partialDeletionResult {
+        guard !isOperationActive, let retry else { return }
+        switch retry {
+        case .partial(let partialDeletionResult):
             operationState = .deleting
             task = Task { [weak self] in
                 guard let self else { return }
                 do {
                     let result = try await useCase.retryDeletion(partialDeletionResult)
-                    handleDeletionResult(result, request: .all)
-                    if operationState == .succeeded {
-                        await reloadInventoryAfterDeletion()
-                    }
+                    await reloadInventoryAfterDeletion(result)
                 } catch {
                     operationState = .partiallyFailed(categories(for: partialDeletionResult.failedCategories))
                 }
                 task = nil
             }
-        } else if resumeDeletionFailed {
+        case .resume:
             resumeDeletionAndLoadInventory(showsLoading: false)
-        } else if let failedRequest {
-            performDeletion(failedRequest)
+        case .request(let request, let interruption):
+            performDeletion(request, retrying: interruption)
         }
     }
 
@@ -254,7 +256,7 @@ private extension CloudDataManagementViewModel {
         }
     }
 
-    func handleDeletionResult(_ result: CloudDeletionResult, request: DeletionRequest) {
+    func handleDeletionResult(_ result: CloudDeletionResult) {
         var outcomes = result.outcomes
         for category in CloudDataCategory.allCases where outcomes[category] == nil {
             outcomes[category] = .failed(.fileAccess)
@@ -262,19 +264,18 @@ private extension CloudDataManagementViewModel {
         let normalizedResult = CloudDeletionResult(marker: result.marker, outcomes: outcomes)
         let failedCategories = categories(for: normalizedResult.failedCategories)
         guard failedCategories.isEmpty else {
-            partialDeletionResult = normalizedResult
-            failedRequest = request
+            retry = .partial(normalizedResult)
             operationState = .partiallyFailed(failedCategories)
             return
         }
-        partialDeletionResult = nil
-        failedRequest = nil
+        retry = nil
         operationState = .succeeded
     }
 
-    func reloadInventoryAfterDeletion() async {
+    func reloadInventoryAfterDeletion(_ result: CloudDeletionResult? = nil) async {
         let inventory = await useCase.inventory()
         guard !Task.isCancelled else { return }
+        if let result { handleDeletionResult(result) }
         state = makeState(from: inventory)
     }
 

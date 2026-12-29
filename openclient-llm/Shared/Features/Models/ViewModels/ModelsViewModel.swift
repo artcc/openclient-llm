@@ -17,6 +17,7 @@ final class ModelsViewModel {
     enum Event {
         case viewAppeared
         case refreshTapped
+        case deviceModelAction(DeviceModelEntry.Action, DeviceModelEntry)
         case modelTapped(LLMModel)
         case ttsModelTapped(LLMModel)
         case sttModelTapped(LLMModel)
@@ -77,7 +78,13 @@ final class ModelsViewModel {
     }
 
     private(set) var state: State
-    let deviceModels: DeviceModelManager
+
+    var deviceEntries: [DeviceModelEntry] { manageDeviceModelsUseCase.entries }
+    var deviceInventoryError: String? { manageDeviceModelsUseCase.inventoryError }
+    var deviceStorageBytes: Int64? { manageDeviceModelsUseCase.totalBytes }
+    var isResettingDeviceModels: Bool { manageDeviceModelsUseCase.isResetting }
+
+    func isDeviceModelInUse(_ modelID: String) -> Bool { manageDeviceModelsUseCase.isInUse(modelID) }
 
     var isLoadingModels: Bool {
         guard case .loaded(let loaded) = state else { return true }
@@ -90,8 +97,11 @@ final class ModelsViewModel {
     }
 
     private let fetchModelsUseCase: FetchModelsUseCaseProtocol
-    private let settingsManager: SettingsManagerProtocol
+    private let manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol
+    private let preferences: ModelPreferenceUseCases
+    var resets: AnyPublisher<Void, Never> { preferences.catalog.resets }
     private var loadingSelection: String?
+    @ObservationIgnored private var loadedCatalogScope: String?
     @ObservationIgnored private var serverTask: Task<Void, Never>?
     private var deviceTask: Task<Void, Never>?
     @ObservationIgnored private var configurationChanges: AnyCancellable?
@@ -104,22 +114,22 @@ final class ModelsViewModel {
     init(
         state: State = .loading,
         fetchModelsUseCase: FetchModelsUseCaseProtocol = FetchModelsUseCase(),
-        settingsManager: SettingsManagerProtocol = SettingsManager(),
-        deviceModels: DeviceModelManager = .shared
+        preferences: ModelPreferenceUseCases = .make(),
+        manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol = ManageDeviceModelsUseCase()
     ) {
         self.state = state
         self.fetchModelsUseCase = fetchModelsUseCase
-        self.settingsManager = settingsManager
-        self.deviceModels = deviceModels
-        selectionChanges = NotificationCenter.default.publisher(for: .selectedModelDidChange)
+        self.preferences = preferences
+        self.manageDeviceModelsUseCase = manageDeviceModelsUseCase
+        selectionChanges = preferences.catalog.selectionChanges
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.reloadSelection() }
-        modelRemovals = deviceModels.modelRemovals.sink { [weak self] id in
+        modelRemovals = manageDeviceModelsUseCase.modelRemovals.sink { [weak self] id in
             guard let self, self.selectedModelID == id else { return }
             self.reloadSelection()
         }
-        configurationChanges = NotificationCenter.default.publisher(for: .serverConfigurationDidChange)
-            .merge(with: NotificationCenter.default.publisher(for: .appDataDidReset))
+        configurationChanges = preferences.catalog.serverChanges
+            .merge(with: preferences.catalog.resets)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 guard let self, self.hasStartedInitialLoad else { return }
@@ -139,6 +149,8 @@ final class ModelsViewModel {
         switch event {
         case .viewAppeared, .refreshTapped:
             refreshModels(for: event)
+        case .deviceModelAction(let action, let entry):
+            manageDeviceModelsUseCase.perform(action, for: entry)
         case .modelTapped(let model):
             selectModel(model)
         case .ttsModelTapped(let model):
@@ -183,18 +195,20 @@ private extension ModelsViewModel {
     func reloadSelection() {
         switch state {
         case .loading:
-            loadingSelection = settingsManager.getSelectedModelId()
+            loadingSelection = preferences.chat.getSelectedModelId()
         case .loaded(var loaded):
-            loaded.selectedModelId = settingsManager.getSelectedModelId()
+            loaded.selectedModelId = preferences.chat.getSelectedModelId()
+            loaded.selectedVisionModelId = preferences.images.visionID
+            loaded.selectedImageGenerationModelId = preferences.images.generationID
             state = .loaded(loaded)
         }
     }
 
     func refreshDeviceModels() {
         deviceTask?.cancel()
-        deviceTask = Task { [weak self, deviceModels] in
+        deviceTask = Task { [weak self, manageDeviceModelsUseCase] in
             guard !Task.isCancelled else { return }
-            await deviceModels.refresh()
+            await manageDeviceModelsUseCase.refresh()
             guard !Task.isCancelled else { return }
             self?.deviceTask = nil
         }
@@ -202,9 +216,14 @@ private extension ModelsViewModel {
 
     func loadModels() {
         hasStartedInitialLoad = true
-        loadingSelection = settingsManager.getSelectedModelId()
-        state = .loading
+        clearServerCatalog()
         refreshServer()
+    }
+
+    func clearServerCatalog() {
+        loadedCatalogScope = nil
+        loadingSelection = preferences.chat.getSelectedModelId()
+        state = .loading
     }
 
     func refreshServer() {
@@ -224,7 +243,7 @@ private extension ModelsViewModel {
 
     func selectModel(_ model: LLMModel) {
         if LLMModel.isDeviceID(model.id) {
-            guard model.isOnDevice, deviceModels.readyModels.contains(model) else { return }
+            guard model.isOnDevice, manageDeviceModelsUseCase.readyModels.contains(model) else { return }
         }
         switch state {
         case .loading:
@@ -234,12 +253,12 @@ private extension ModelsViewModel {
             loadedState.selectedModelId = model.id
             state = .loaded(loadedState)
         }
-        settingsManager.setSelectedModelId(model.id)
+        preferences.saveSelection.execute(modelId: model.id)
     }
 
     func updateModelCapabilities(_ capabilities: [LLMModel.Capability]?, for modelId: String, serverBaseURL: String) {
         guard !LLMModel.isDeviceID(modelId) else { return }
-        settingsManager.setModelCapabilityOverride(capabilities, for: modelId, serverBaseURL: serverBaseURL)
+        preferences.catalog.setCapabilities(capabilities, for: modelId, server: serverBaseURL)
         guard case .loaded(var loadedState) = state,
               MCPToolInfo.normalizedServerURL(loadedState.serverBaseURL)
                 == MCPToolInfo.normalizedServerURL(serverBaseURL),
@@ -252,14 +271,14 @@ private extension ModelsViewModel {
         guard case .loaded(var loadedState) = state else { return }
         loadedState.selectedTTSModelId = model.id
         state = .loaded(loadedState)
-        settingsManager.setSelectedTTSModelId(model.id)
+        preferences.audio.selectSpeech(model.id)
     }
 
     func selectSTTModel(_ model: LLMModel) {
         guard case .loaded(var loadedState) = state else { return }
         loadedState.selectedSTTModelId = model.id
         state = .loaded(loadedState)
-        settingsManager.setSelectedSTTModelId(model.id)
+        preferences.audio.selectTranscription(model.id)
     }
 
     func selectRealtimeModel(_ model: LLMModel) {
@@ -267,15 +286,15 @@ private extension ModelsViewModel {
               loadedState.models.contains(where: { $0.id == model.id && $0.mode == .realtime }) else { return }
         loadedState.selectedRealtimeModelId = model.id
         state = .loaded(loadedState)
-        settingsManager.setSelectedRealtimeModelId(model.id)
+        preferences.audio.selectRealtime(model.id)
     }
 
     func selectVoice(_ voice: String, forModelId modelId: String) {
         guard case .loaded(var loadedState) = state,
-              let voiceId = SettingsManager.normalizedTTSVoiceId(voice) else { return }
+              let voiceId = preferences.audio.normalizedVoice(voice) else { return }
         loadedState.selectedTTSVoices[modelId] = voiceId
         state = .loaded(loadedState)
-        settingsManager.setSelectedTTSVoice(voiceId, forModelId: modelId)
+        preferences.audio.selectVoice(voiceId, for: modelId)
     }
 
     func selectVisionModel(_ modelId: String?) {
@@ -285,7 +304,7 @@ private extension ModelsViewModel {
         }
         loadedState.selectedVisionModelId = modelId
         state = .loaded(loadedState)
-        settingsManager.setSelectedVisionModelId(modelId)
+        preferences.images.selectVision(modelId)
     }
 
     func selectImageGenerationModel(_ modelId: String?) {
@@ -295,88 +314,76 @@ private extension ModelsViewModel {
         }
         loadedState.selectedImageGenerationModelId = modelId
         state = .loaded(loadedState)
-        settingsManager.setSelectedImageGenerationModelId(modelId)
+        preferences.images.selectGeneration(modelId)
     }
 
     func performRefresh() async {
-        guard fetchModelsUseCase.isConfigured else {
-            state = .loaded(LoadedState(
-                selectedModelId: settingsManager.getSelectedModelId(), isServerConfigured: false
-            ))
+        // A failed credential save can rotate the scope without a server change notification.
+        // Allow one fresh request in that case, without retrying indefinitely on an unstable scope.
+        for attempt in 0...1 {
+            guard !Task.isCancelled else { return }
+            guard fetchModelsUseCase.isConfigured else {
+                loadedCatalogScope = nil
+                state = .loaded(LoadedState(
+                    selectedModelId: preferences.chat.getSelectedModelId(), isServerConfigured: false
+                ))
+                return
+            }
+            let serverBaseURL = preferences.catalog.serverURL
+            let scope = preferences.catalog.authorizationScope
+            if let loadedCatalogScope, loadedCatalogScope != scope {
+                clearServerCatalog()
+            }
+            guard !scope.isEmpty else {
+                publishServerFailure(serverBaseURL: serverBaseURL)
+                return
+            }
+            let models = try? await fetchModelsUseCase.execute()
+            guard !Task.isCancelled, preferences.catalog.serverURL == serverBaseURL else { return }
+            guard preferences.catalog.authorizationScope == scope else {
+                clearServerCatalog()
+                if attempt == 0 { continue }
+                publishServerFailure(serverBaseURL: serverBaseURL)
+                return
+            }
+            if let models {
+                loadedCatalogScope = scope
+                state = .loaded(loadedState(from: models, serverBaseURL: serverBaseURL))
+            } else {
+                publishServerFailure(serverBaseURL: serverBaseURL)
+            }
             return
         }
-        let serverBaseURL = settingsManager.getServerBaseURL()
-        do {
-            let models = try await fetchModelsUseCase.execute()
-            guard !Task.isCancelled, settingsManager.getServerBaseURL() == serverBaseURL else { return }
-            state = .loaded(loadedState(from: models, serverBaseURL: serverBaseURL))
-        } catch {
-            guard !Task.isCancelled, settingsManager.getServerBaseURL() == serverBaseURL else { return }
-            var failed = LoadedState(
-                serverBaseURL: serverBaseURL,
-                selectedModelId: settingsManager.getSelectedModelId(),
-                selectedVisionModelId: settingsManager.getSelectedVisionModelId(),
-                selectedImageGenerationModelId: settingsManager.getSelectedImageGenerationModelId()
-            )
-            if case .loaded(let current) = state, current.serverBaseURL == serverBaseURL {
-                failed = current
-            }
-            failed.isRefreshing = false
-            failed.errorMessage = String(localized: "Could not load server models. Check your connection and settings.")
-            state = .loaded(failed)
+    }
+
+    func publishServerFailure(serverBaseURL: String) {
+        var failed = LoadedState(
+            serverBaseURL: serverBaseURL,
+            selectedModelId: preferences.chat.getSelectedModelId(),
+            selectedVisionModelId: preferences.images.visionID,
+            selectedImageGenerationModelId: preferences.images.generationID
+        )
+        if case .loaded(let current) = state, current.serverBaseURL == serverBaseURL {
+            failed = current
         }
+        failed.isRefreshing = false
+        failed.errorMessage = String(localized: "Could not load server models. Check your connection and settings.")
+        state = .loaded(failed)
     }
 
     func loadedState(from models: [LLMModel], serverBaseURL: String) -> LoadedState {
         let allModels = [LLMModel.appleSpeechRecognition] + models
+        let audio = preferences.audio.restoreDefaults(from: models)
         return LoadedState(
             models: allModels,
             serverBaseURL: serverBaseURL,
-            selectedModelId: settingsManager.getSelectedModelId(),
-            selectedTTSModelId: selectDefaultModel(
-                from: models, mode: .audioSpeech, savedModelId: settingsManager.getSelectedTTSModelId(),
-                save: settingsManager.setSelectedTTSModelId
-            ),
-            selectedSTTModelId: resolveSelectedSTTModelId(from: allModels),
-            selectedRealtimeModelId: selectDefaultModel(
-                from: models, mode: .realtime, savedModelId: settingsManager.getSelectedRealtimeModelId(),
-                save: settingsManager.setSelectedRealtimeModelId
-            ),
-            selectedVisionModelId: settingsManager.getSelectedVisionModelId(),
-            selectedImageGenerationModelId: settingsManager.getSelectedImageGenerationModelId(),
-            selectedTTSVoices: buildTTSVoices(from: models)
+            selectedModelId: preferences.chat.getSelectedModelId(),
+            selectedTTSModelId: audio.speech,
+            selectedSTTModelId: audio.transcription,
+            selectedRealtimeModelId: audio.realtime,
+            selectedVisionModelId: preferences.images.visionID,
+            selectedImageGenerationModelId: preferences.images.generationID,
+            selectedTTSVoices: audio.voices
         )
-    }
-
-    func selectDefaultModel(
-        from models: [LLMModel], mode: LLMModel.Mode, savedModelId: String?, save: (String?) -> Void
-    ) -> String? {
-        if let savedModelId, models.contains(where: { $0.id == savedModelId && $0.mode == mode }) {
-            return savedModelId
-        }
-        guard let model = models.first(where: { $0.mode == mode }) else { return nil }
-        save(model.id)
-        return model.id
-    }
-
-    func resolveSelectedSTTModelId(from models: [LLMModel]) -> String {
-        let savedModelId = settingsManager.getSelectedSTTModelId()
-        if let savedModelId, models.contains(where: {
-            $0.id == savedModelId && $0.mode == .audioTranscription
-        }) {
-            return savedModelId
-        }
-
-        let defaultModelId = LLMModel.appleSpeechRecognition.id
-        settingsManager.setSelectedSTTModelId(defaultModelId)
-        return defaultModelId
-    }
-
-    func buildTTSVoices(from models: [LLMModel]) -> [String: String] {
-        var voices: [String: String] = [:]
-        for model in models where model.mode == .audioSpeech {
-            voices[model.id] = settingsManager.getSelectedTTSVoice(forModelId: model.id)
-        }
-        return voices
     }
 }

@@ -15,6 +15,7 @@ protocol ShareManagerProtocol: AnyObject {
     var hasPendingShare: Bool { get set }
     func load() throws -> ShareExtensionItem?
     func loadAttachmentData(_ attachment: ShareExtensionItem.Attachment) -> Data?
+    func release(_ item: ShareExtensionItem)
     func clear(_ item: ShareExtensionItem)
 }
 
@@ -39,6 +40,10 @@ final class ShareManager: ShareManagerProtocol {
 
     func loadAttachmentData(_ attachment: ShareExtensionItem.Attachment) -> Data? {
         ShareExtensionStore.loadAttachmentData(attachment)
+    }
+
+    func release(_ item: ShareExtensionItem) {
+        ShareExtensionStore.release(item)
     }
 
     func clear(_ item: ShareExtensionItem) {

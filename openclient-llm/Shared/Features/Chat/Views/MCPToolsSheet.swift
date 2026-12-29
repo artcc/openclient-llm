@@ -145,22 +145,17 @@ private extension MCPToolsSheet {
         tools: [MCPToolInfo],
         loadedState: ChatViewModel.LoadedState
     ) -> some View {
+        let catalog = loadedState.mcpEditCatalog
         MCPServerToolsView(
             tools: tools,
             isServerAvailable: !loadedState.failedMCPServerIds.contains(server.serverId),
             enabledToolIds: loadedState.enabledMCPToolIds,
             permissions: loadedState.mcpToolPermissions,
-            onToolEnabledChanged: { toolId, enabled in
-                viewModel.send(.mcpToolToggled(toolId: toolId, enabled: enabled))
+            onToolsEnabledChanged: { ids, enabled in
+                viewModel.send(.mcpToolsToggled(toolIds: ids, enabled: enabled, catalog: catalog))
             },
-            onAllToolsEnabledChanged: { enabled in
-                viewModel.send(.mcpToolsToggled(toolIds: tools.map(\.id), enabled: enabled))
-            },
-            onPermissionChanged: { toolId, permission in
-                viewModel.send(.mcpToolPermissionChanged(toolId: toolId, permission: permission))
-            },
-            onAllPermissionsChanged: { permission in
-                viewModel.send(.mcpToolsPermissionChanged(toolIds: tools.map(\.id), permission: permission))
+            onPermissionsChanged: { ids, permission in
+                viewModel.send(.mcpToolsPermissionChanged(toolIds: ids, permission: permission, catalog: catalog))
             },
             onRetry: { viewModel.send(.mcpToolsRefreshed) }
         )

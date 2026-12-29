@@ -207,13 +207,17 @@ This project is licensed under the [GNU Affero General Public License v3.0](LICE
 
 ## Contributing
 
-**OpenClient is not accepting external contributions at this time.** GitHub issues and pull requests are reserved for maintainers.
+Anyone can report bugs and request features on [GitHub Issues](https://github.com/artcc/openclient-llm/issues).
+**Pull requests are reserved for maintainers.** OpenClient is not currently accepting external code contributions.
 
 ## Feedback
 
-To report a bug or suggest a feature, open **Settings → Suggest Features** in the app when available.
-This opens the feedback board powered by [Votice](https://github.com/ArtCC/votice-sdk), another open source project by the same author.
+Search existing issues before [opening a new one](https://github.com/artcc/openclient-llm/issues/new/choose).
+Use the **Bug report** or **Feature request** form and write in English.
 See the [feedback guidelines](CONTRIBUTING.md#feedback) for what to include.
+
+You can also open **Settings → Suggest Features** in the app when available to use the feedback board
+powered by [Votice](https://github.com/ArtCC/votice-sdk), another open source project by the same author.
 
 ## Author
 

@@ -10,6 +10,20 @@ import XCTest
 @testable import openclient_llm
 
 extension ImportConversationsUseCaseTests {
+    func test_execute_syncFailureAfterCommit_returnsCountsAndWarning() async throws {
+        // Given
+        mockSaveConversation.importSynchronization = .failed
+        let data = try ExportConversationUseCase().execute(Conversation(modelId: "chat"))
+
+        // When
+        let result = try await sut.execute(data)
+
+        // Then
+        XCTAssertEqual(result.importedConversationCount, 1)
+        XCTAssertEqual(result.synchronization, .failed)
+        XCTAssertEqual(mockSaveConversation.importBatches.count, 1)
+    }
+
     func test_execute_legacyV1WithoutOrganization_importsUnfiled() async throws {
         // Given
         let id = UUID()

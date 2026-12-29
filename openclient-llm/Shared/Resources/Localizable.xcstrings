@@ -32825,6 +32825,70 @@
         }
       }
     },
+    "Loading search tools requires access to secure storage." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Laden der Suchwerkzeuge ist Zugriff auf den sicheren Speicher erforderlich."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Η φόρτωση των εργαλείων αναζήτησης απαιτεί πρόσβαση σε ασφαλή αποθηκευτικό χώρο."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading search tools requires access to secure storage."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para cargar las herramientas de búsqueda se necesita acceso al almacenamiento seguro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le chargement des outils de recherche nécessite l’accès au stockage sécurisé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per caricare gli strumenti di ricerca è necessario accedere all’archiviazione sicura."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索ツールを読み込むには、安全なストレージへのアクセスが必要です。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voor het laden van zoekhulpmiddelen is toegang tot beveiligde opslag vereist."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para carregar as ferramentas de pesquisa, é necessário aceder ao armazenamento seguro."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åtkomst till säker lagring krävs för att läsa in sökverktygen."
+          }
+        }
+      }
+    },
     "Loading settings..." : {
       "comment" : "A label displayed while loading settings.",
       "localizations" : {
@@ -53413,6 +53477,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Serverfel (kod %lld)."
+          }
+        }
+      }
+    },
+    "Server tools require access to secure storage." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serverwerkzeuge erfordern Zugriff auf den sicheren Speicher."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Τα εργαλεία διακομιστή απαιτούν πρόσβαση σε ασφαλή αποθηκευτικό χώρο."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server tools require access to secure storage."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las herramientas del servidor requieren acceso al almacenamiento seguro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les outils du serveur nécessitent l’accès au stockage sécurisé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli strumenti del server richiedono l’accesso all’archiviazione sicura."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバーツールには安全なストレージへのアクセスが必要です。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serverhulpmiddelen vereisen toegang tot beveiligde opslag."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As ferramentas do servidor requerem acesso ao armazenamento seguro."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serververktyg kräver åtkomst till säker lagring."
           }
         }
       }

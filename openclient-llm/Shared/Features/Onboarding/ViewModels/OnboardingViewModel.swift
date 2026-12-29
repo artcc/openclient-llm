@@ -52,6 +52,8 @@ final class OnboardingViewModel {
     }
 
     private(set) var state: State
+    @ObservationIgnored private(set) var connectionTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var healthTask: Task<Void, Never>?
 
     var onComplete: (() -> Void)?
 
@@ -79,22 +81,27 @@ final class OnboardingViewModel {
         self.requestNotificationPermissionUseCase = requestNotificationPermissionUseCase
     }
 
+    isolated deinit {
+        cancelServerChecks()
+    }
+
     // MARK: - Input functions
 
     func send(_ event: Event) {
         switch event {
         case .viewAppeared:
+            cancelServerChecks()
             state = .loaded(LoadedState())
         case .getStartedTapped:
             updateStep(.serverConfiguration)
         case .backTapped:
             handleBack()
         case .skipTapped:
-            handleSkip()
+            finishOnboarding()
         case .serverURLChanged(let url):
-            updateServerURL(url)
+            updateServerDraft(\.serverURL, to: url)
         case .apiKeyChanged(let key):
-            updateAPIKey(key)
+            updateServerDraft(\.apiKey, to: key)
         case .testConnectionTapped:
             testConnection()
         case .nextTapped:
@@ -129,61 +136,66 @@ private extension OnboardingViewModel {
         }
     }
 
-    func handleSkip() {
+    func finishOnboarding() {
+        cancelServerChecks()
         completeOnboardingUseCase.execute()
         Task { await requestNotificationPermissionUseCase.execute() }
         onComplete?()
     }
 
-    func updateServerURL(_ url: String) {
+    func updateServerDraft(_ field: WritableKeyPath<LoadedState, String>, to value: String) {
         guard case .loaded(var loadedState) = state else { return }
-        loadedState.serverURL = url
+        cancelServerChecks()
+        loadedState[keyPath: field] = value
         loadedState.connectionStatus = .idle
+        loadedState.showLiteLLMHint = false
         state = .loaded(loadedState)
     }
 
-    func updateAPIKey(_ key: String) {
-        guard case .loaded(var loadedState) = state else { return }
-        loadedState.apiKey = key
-        loadedState.connectionStatus = .idle
-        state = .loaded(loadedState)
+    func cancelServerChecks() {
+        connectionTask?.cancel()
+        connectionTask = nil
+        healthTask?.cancel()
+        healthTask = nil
     }
 
     func testConnection() {
         guard case .loaded(var loadedState) = state else { return }
+        cancelServerChecks()
         let serverURL = loadedState.serverURL
         let apiKey = loadedState.apiKey
         loadedState.connectionStatus = .testing
         state = .loaded(loadedState)
 
-        Task {
+        connectionTask = Task { [weak self, testServerConnectionUseCase] in
+            guard !Task.isCancelled else { return }
+            let status: ConnectionStatus
             do {
                 try await testServerConnectionUseCase.execute(serverURL: serverURL, apiKey: apiKey)
-                guard case .loaded(var currentState) = state else { return }
-                currentState.connectionStatus = .success
-                state = .loaded(currentState)
+                status = .success
             } catch {
-                guard case .loaded(var currentState) = state else { return }
-                currentState.connectionStatus = .failure(error.localizedDescription)
-                state = .loaded(currentState)
+                status = .failure(error.localizedDescription)
             }
-            await updateLiteLLMHint(serverURL: serverURL)
+            guard !Task.isCancelled, let self, case .loaded(var currentState) = state else { return }
+            connectionTask = nil
+            currentState.connectionStatus = status
+            state = .loaded(currentState)
+            checkLiteLLMHealth()
         }
     }
 
     func checkLiteLLMHealth() {
         guard case .loaded(let loadedState) = state, !loadedState.serverURL.isEmpty else { return }
+        healthTask?.cancel()
         let serverURL = loadedState.serverURL
-        Task {
-            await updateLiteLLMHint(serverURL: serverURL)
+        healthTask = Task { [weak self, checkLiteLLMHealthUseCase] in
+            guard !Task.isCancelled else { return }
+            let isLiteLLM = await checkLiteLLMHealthUseCase.execute(serverURL: serverURL)
+            guard !Task.isCancelled, let self, case .loaded(var currentState) = state else { return }
+            healthTask = nil
+            currentState.showLiteLLMHint = !isLiteLLM
+            state = .loaded(currentState)
         }
-    }
-
-    func updateLiteLLMHint(serverURL: String) async {
-        let isLiteLLM = await checkLiteLLMHealthUseCase.execute(serverURL: serverURL)
-        guard case .loaded(var currentState) = state else { return }
-        currentState.showLiteLLMHint = !isLiteLLM
-        state = .loaded(currentState)
     }
 
     func handleComplete() {
@@ -199,8 +211,6 @@ private extension OnboardingViewModel {
             state = .loaded(loadedState)
             return
         }
-        completeOnboardingUseCase.execute()
-        Task { await requestNotificationPermissionUseCase.execute() }
-        onComplete?()
+        finishOnboarding()
     }
 }

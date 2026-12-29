@@ -15,6 +15,21 @@ import XCTest
 extension ChatViewModelTests {
     // MARK: - exportConversation
 
+    func test_exportedData_loadingAnotherConversation_discardsPreviousShareLink() {
+        let first = Conversation(modelId: "chat", messages: [.init(role: .user, content: "First")])
+        let second = Conversation(modelId: "chat", messages: [.init(role: .user, content: "Second")])
+        sut.state = .loaded(.init(conversation: first, messages: first.messages))
+        mockExportConversation.result = .success(Data([1]))
+        sut.send(.exportConversation)
+        guard case .loaded(let exported) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertNotNil(exported.exportedData)
+
+        sut.send(.conversationLoaded(second))
+        guard case .loaded(let current) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertEqual(current.conversation?.id, second.id)
+        XCTAssertNil(current.exportedData)
+    }
+
     func test_send_exportConversation_withConversation_setsExportedData() async throws {
         // Given
         let expectedData = Data("{\"test\":true}".utf8)

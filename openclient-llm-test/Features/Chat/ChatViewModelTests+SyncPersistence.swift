@@ -109,6 +109,65 @@ extension ChatViewModelTests {
         XCTAssertEqual(mockSaveConversation.savedConversations.last?.systemPrompt, "Second")
     }
 
+    func test_send_promptSaveFails_queuedFavouritePersistsBothChanges() async throws {
+        // Given
+        let reply = ChatMessage(role: .assistant, content: "Answer")
+        let conversation = Conversation(modelId: "chat", systemPrompt: "Original", messages: [reply])
+        sut.state = .loaded(.init(availableModels: [LLMModel(id: "chat")]))
+        sut.send(.conversationLoaded(conversation))
+        mockSaveConversation.failureAtCall = 1
+
+        // When
+        sut.send(.systemPromptChanged("Updated"))
+        sut.send(.toggleFavourite(reply.id))
+        let save = try XCTUnwrap(sut.persistenceTask)
+        let result = await save.value
+
+        // Then
+        XCTAssertTrue(result.didPersist)
+        XCTAssertEqual(mockSaveConversation.expectedBases.last ?? nil, conversation)
+        let saved = try XCTUnwrap(mockSaveConversation.savedConversations.last)
+        XCTAssertEqual(saved.systemPrompt, "Updated")
+        XCTAssertEqual(saved.messages.first?.isFavourite, true)
+        XCTAssertEqual(sut.persistenceBase, saved)
+        guard case .loaded(let current) = sut.state else { return XCTFail("Expected loaded chat") }
+        XCTAssertEqual(current.systemPrompt, "Updated")
+        XCTAssertEqual(current.messages, saved.messages)
+    }
+
+    func test_send_middleSaveFails_keepsReconciledHistoryAndPendingPrompt() async throws {
+        // Given
+        let reply = ChatMessage(role: .assistant, content: "Local")
+        let remote = ChatMessage(role: .user, content: "Remote")
+        let conversation = Conversation(modelId: "chat", messages: [reply])
+        sut.state = .loaded(.init(availableModels: [LLMModel(id: "chat")]))
+        sut.send(.conversationLoaded(conversation))
+        mockSaveConversation.failureAtCall = 2
+        mockSaveConversation.executeHandler = { submitted, _ in
+            var saved = submitted
+            if submitted.systemPrompt == "First" { saved.messages.append(remote) }
+            return saved
+        }
+
+        // When
+        sut.send(.systemPromptChanged("First"))
+        sut.send(.systemPromptChanged("Second"))
+        sut.send(.toggleFavourite(reply.id))
+        let save = try XCTUnwrap(sut.persistenceTask)
+        let result = await save.value
+
+        // Then
+        XCTAssertTrue(result.didPersist)
+        XCTAssertEqual(mockSaveConversation.executeCallCount, 3)
+        let base = try XCTUnwrap(mockSaveConversation.expectedBases.last ?? nil)
+        XCTAssertEqual(base.systemPrompt, "First")
+        XCTAssertEqual(base.messages, [reply, remote])
+        let saved = try XCTUnwrap(mockSaveConversation.savedConversations.last)
+        XCTAssertEqual(saved.systemPrompt, "Second")
+        XCTAssertEqual(saved.messages.map(\.id), [reply.id, remote.id])
+        XCTAssertEqual(saved.messages.first?.isFavourite, true)
+    }
+
     func test_persistence_reconciledResult_updatesVisibleHistoryAndDurableBase() async throws {
         // Given
         mockFetchModels.result = .success([LLMModel(id: "gpt-4")])
@@ -200,6 +259,34 @@ extension ChatViewModelTests {
         let savedAssistant = try XCTUnwrap(finalSubmission.messages.first(where: { $0.id == assistantId }))
         XCTAssertEqual(savedAssistant.content, "Final")
         XCTAssertEqual(savedAssistant.attachments.first?.transientData, Data([0x01, 0x02]))
+    }
+
+    func test_resetEvents_twoOpenChats_discardDeletedConversations() async throws {
+        let events = AppDataResetEventsUseCase(center: NotificationCenter())
+        let chats = try ["first", "second"].map { id in
+            let deleted = Conversation(modelId: id, messages: [.init(role: .user, content: "Deleted")])
+            return ChatViewModel(
+                manageChatDraftsUseCase: try makeDraftsUseCase(),
+                state: .loaded(.init(conversation: deleted, messages: deleted.messages)),
+                fetchModelsUseCase: mockFetchModels,
+                saveConversationUseCase: mockSaveConversation,
+                getChatPreferencesUseCase: mockGetChatPreferences,
+                fetchMCPToolsUseCase: mockFetchMCPTools,
+                preferences: .make(settings: chatSettings, attachments: mockAttachmentRepository, resetEvents: events),
+                resolveAudioModelIdsUseCase: mockResolveAudioModelIds,
+                getConversationStartersUseCase: mockGetConversationStarters
+            )
+        }
+        events.publish()
+        XCTAssertTrue(chats.allSatisfy { $0.state == .loading })
+
+        await waitUntil {
+            chats.allSatisfy {
+                guard case .loaded(let state) = $0.state else { return false }
+                return state.conversation == nil && state.messages.isEmpty
+            }
+        }
+        XCTAssertTrue(mockSaveConversation.savedConversations.isEmpty)
     }
 
     func test_resetAfterAppDataReset_pendingConversationIsLoading_doesNotRestoreOrSaveDeletedChat() async {

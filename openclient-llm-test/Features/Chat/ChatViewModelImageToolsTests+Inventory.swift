@@ -300,7 +300,6 @@ private extension ChatViewModelImageToolsTests {
             )),
             fetchModelsUseCase: MockFetchModelsUseCase(),
             prepareImageAttachmentUseCase: preparation,
-            attachmentRepository: attachments,
             streamMessageUseCase: stream,
             generateImageUseCase: nativeGeneration,
             agentStreamUseCase: agent,
@@ -309,15 +308,17 @@ private extension ChatViewModelImageToolsTests {
             getChatPreferencesUseCase: preferences,
             saveSelectedModelUseCase: saveSelectedModel,
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
-            settingsManager: settings,
+            preferences: .make(
+                settings: settings, attachments: attachments,
+                imageToolChat: ChatRepository(apiClient: apiClient, attachmentRepository: attachments)
+            ),
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
             getMemoryContextUseCase: MockGetMemoryContextUseCase(),
-            memoryManager: MockMemoryManager(),
+            manageMemoryUseCase: ManageMemoryUseCase(manager: MockMemoryManager()),
             triggerHapticFeedbackUseCase: MockTriggerHapticFeedbackUseCase(),
             streamingBackgroundUseCase: background,
             notifyStreamingCompletedUseCase: MockNotifyStreamingCompletedUseCase(),
             compactConversationUseCase: compaction,
-            imageToolChatRepository: ChatRepository(apiClient: apiClient, attachmentRepository: attachments),
             imageToolGenerationUseCase: specialistGeneration
         )
     }

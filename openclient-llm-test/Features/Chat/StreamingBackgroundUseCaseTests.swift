@@ -6,11 +6,27 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
+import UIKit
 import XCTest
 @testable import openclient_llm
 
 @MainActor
 final class StreamingBackgroundUseCaseTests: XCTestCase {
+    func test_observeBackgroundEntry_untilCancelled_deliversSynchronously() {
+        let center = NotificationCenter()
+        let sut = StreamingBackgroundUseCase(backgroundTaskManager: MockBackgroundTaskManager(), center: center)
+        let probe = ExpirationProbe()
+        let observation = sut.observeBackgroundEntry { probe.callCount += 1 }
+
+        center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        XCTAssertEqual(probe.callCount, 1)
+        observation?.cancel()
+        center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+
+        XCTAssertEqual(probe.callCount, 1)
+    }
+
     func test_begin_initializesLocalizedContinuedTask() {
         // Given
         let manager = MockBackgroundTaskManager()

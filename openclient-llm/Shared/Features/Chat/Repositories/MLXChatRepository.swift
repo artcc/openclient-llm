@@ -28,10 +28,6 @@ nonisolated struct MLXChatRepository: ChatRepositoryProtocol {
         await MLXChatRuntime.shared.reset()
     }
 
-    static func releaseIdleModel() async {
-        await MLXChatRuntime.shared.releaseIdleModel()
-    }
-
     func sendMessage(
         messages: [ChatMessage],
         model: String,

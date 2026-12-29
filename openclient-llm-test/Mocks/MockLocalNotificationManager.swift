@@ -9,11 +9,15 @@
 import Foundation
 @testable import openclient_llm
 
+@MainActor
 final class MockLocalNotificationManager: LocalNotificationManagerProtocol {
+    var onRequestAuthorization: (() -> Void)?
     private(set) var completionCallCount = 0
     private(set) var expirationCallCount = 0
 
-    func requestAuthorization() async {}
+    func requestAuthorization() async {
+        onRequestAuthorization?()
+    }
 
     func sendCompletionNotification() {
         completionCallCount += 1

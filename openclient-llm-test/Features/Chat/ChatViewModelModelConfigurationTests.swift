@@ -380,7 +380,7 @@ private extension ChatViewModelModelConfigurationTests {
             agentStreamUseCase: agent,
             saveConversationUseCase: save,
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
-            settingsManager: settings,
+            preferences: .make(settings: settings),
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
             getMemoryContextUseCase: MockGetMemoryContextUseCase(),
             streamingBackgroundUseCase: MockStreamingBackgroundUseCase(),

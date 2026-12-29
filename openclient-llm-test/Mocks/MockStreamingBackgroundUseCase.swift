@@ -6,6 +6,7 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
 import Foundation
 @testable import openclient_llm
 
@@ -20,8 +21,14 @@ final class MockStreamingBackgroundUseCase: StreamingBackgroundUseCaseProtocol {
     private(set) var expirationHandler: (@MainActor @Sendable () -> Void)?
     private(set) var isActive = false
     var shouldSendCompletionNotification = true
+    private let entries = PassthroughSubject<Void, Never>()
+    private(set) var isInBackground = false
 
     // MARK: - StreamingBackgroundUseCaseProtocol
+
+    func observeBackgroundEntry(_ handler: @escaping @MainActor @Sendable () -> Void) -> AnyCancellable? {
+        entries.sink { handler() }
+    }
 
     func begin(expirationHandler: @escaping @MainActor @Sendable () -> Void) {
         guard !isActive else { return }
@@ -43,6 +50,11 @@ final class MockStreamingBackgroundUseCase: StreamingBackgroundUseCaseProtocol {
     }
 
     // MARK: - Test helpers
+
+    func enterBackground() {
+        isInBackground = true
+        entries.send(())
+    }
 
     func expire() {
         guard isActive else { return }

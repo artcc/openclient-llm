@@ -31,6 +31,14 @@ struct UserProfileView: View {
                     loadedView()
                 }
             }
+            .disabled(viewModel.saveState == .saving)
+            .safeAreaInset(edge: .bottom) {
+                if case .failed(let message) = viewModel.saveState {
+                    Label(message, systemImage: "exclamationmark.triangle")
+                        .font(.callout)
+                        .padding()
+                }
+            }
             .navigationTitle(String(localized: "Personal Context"))
 #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -40,33 +48,41 @@ struct UserProfileView: View {
                     Button(String(localized: "Cancel")) {
                         dismiss()
                     }
+                    .disabled(viewModel.saveState == .saving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "Save")) {
+                    Button {
                         viewModel.send(.save(
                             name: name,
                             description: profileDescription,
                             extraInfo: extraInfo
                         ))
-                        dismiss()
+                    } label: {
+                        if viewModel.saveState == .saving {
+                            ProgressView()
+                                .accessibilityLabel(String(localized: "Save"))
+                        } else {
+                            Text(String(localized: "Save"))
+                        }
                     }
-                    .disabled(!hasChanges)
+                    .disabled(!viewModel.canSave(name: name, description: profileDescription, extraInfo: extraInfo))
                 }
             }
         }
+        .interactiveDismissDisabled(viewModel.saveState == .saving)
+        .onChange(of: viewModel.saveState) { _, status in
+            if status == .saved { dismiss() }
+        }
         .task {
             viewModel.send(.viewAppeared)
-            if case .loaded(let loadedState) = viewModel.state {
-                name = loadedState.name
-                profileDescription = loadedState.profileDescription
-                extraInfo = loadedState.extraInfo
-            }
         }
-        .onChange(of: viewModel.state) { _, newState in
-            guard case .loaded(let loadedState) = newState else { return }
-            // iCloud pushed external changes — refresh local fields only if the user
-            // hasn't started editing (local values still match the previous originals).
-            guard !hasChanges else { return }
+        .onChange(of: viewModel.state) { previous, newState in
+            // Compare with the profile the user started editing, before the external update.
+            guard case .loaded(let loadedState) = newState,
+                  viewModel.saveState == .idle,
+                  !previous.hasChanges(name: name, description: profileDescription, extraInfo: extraInfo) else {
+                return
+            }
             name = loadedState.name
             profileDescription = loadedState.profileDescription
             extraInfo = loadedState.extraInfo
@@ -77,13 +93,6 @@ struct UserProfileView: View {
 // MARK: - Private
 
 private extension UserProfileView {
-    var hasChanges: Bool {
-        guard case .loaded(let loadedState) = viewModel.state else { return false }
-        return name != loadedState.originalName
-        || profileDescription != loadedState.originalDescription
-        || extraInfo != loadedState.originalExtraInfo
-    }
-
 #if os(macOS)
     var macOSLoadedView: some View {
         ScrollView {

@@ -12,28 +12,24 @@ import XCTest
 extension ChatViewModelTests {
     func test_makeChatRepository_capturedPrincipalRoutesSummariesAndTurnsWithoutServerFallback() throws {
         let inventory = DeviceInventory()
-        let sut = try makeDeviceChat(inventory)
+        let devices = ManageDeviceModelsUseCase(manager: inventory, runtime: MockDeviceModelRuntime())
+        let turns = PrepareChatTurnUseCase(settings: chatSettings, attachments: mockAttachmentRepository)
         let server = LLMModel(id: "server")
-        sut.state = .loaded(.init(selectedModel: server))
         let local = LLMModel.mlxDeviceModel(offer: .init(
             name: "server", repoID: "Qwen/Qwen3-1.7B-MLX-4bit", revision: String(repeating: "a", count: 40)
         ), contextSize: 4_096)
         let id = UUID()
-        func context(_ model: LLMModel) -> ChatViewModel.SendMessageContext {
-            .init(
-                chatID: id, text: "hello", messages: [], modelId: model.id, assistantId: UUID(),
-                systemPrompt: "", parameters: .default, webSearchEnabled: false, modelCapabilities: model.capabilities,
-                selectedModel: model, contextWindowTokens: nil, contextSummary: nil,
-                contextSummaryCursorMessageId: nil, conversationConfiguration: .default
-            )
+        func repository(_ model: LLMModel, summary: Bool) throws -> any ChatRepositoryProtocol {
+            let route = ChatTurnRoute(chatID: id, modelId: model.id, selectedModel: model, contextWindowTokens: nil)
+            return try turns.repository(for: route, devices: devices, summary: summary)
         }
 
         for summary in [false, true] {
-            XCTAssertThrowsError(try sut.makeChatRepository(for: context(local), summary: summary))
-            XCTAssertThrowsError(try sut.makeChatRepository(for: context(LLMModel(id: local.id)), summary: summary))
+            XCTAssertThrowsError(try repository(local, summary: summary))
+            XCTAssertThrowsError(try repository(LLMModel(id: local.id), summary: summary))
             inventory.directoryURL = URL.temporaryDirectory
-            XCTAssertTrue(try sut.makeChatRepository(for: context(local), summary: summary) is MLXChatRepository)
-            XCTAssertTrue(try sut.makeChatRepository(for: context(server), summary: summary) is ChatRepository)
+            XCTAssertTrue(try repository(local, summary: summary) is MLXChatRepository)
+            XCTAssertTrue(try repository(server, summary: summary) is ChatRepository)
             inventory.directoryURL = nil
         }
     }
@@ -118,6 +114,26 @@ extension ChatViewModelTests {
         XCTAssertEqual(rejected.messages, history)
         XCTAssertNotNil(rejected.errorMessage)
         XCTAssertNil(sut.streamTask)
+    }
+
+    func test_send_missingServerScope_keepsLocalAgentAvailableWithoutRemoteTools() async throws {
+        let device = DeviceInventory()
+        let local = LLMModel.appleDeviceModel(contextSize: 4_096)
+        device.readyModels = [local]
+        let settings = MockSettingsManager()
+        settings.mcpAuthorizationScope = ""
+        let agent = MockAgentStreamUseCase()
+        agent.events = [.token("local"), .completed]
+        let sut = try makeDeviceChat(device, settings: settings, agent: agent)
+        sut.state = .loaded(.init(inputText: "hello", selectedModel: local, modelCatalogScope: ""))
+
+        sut.send(.sendTapped)
+        await sut.streamTask?.value
+
+        guard case .loaded(let state) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertEqual(state.messages.last?.content, "local")
+        XCTAssertNil(state.errorMessage)
+        XCTAssertEqual(agent.receivedToolNames, ["get_current_datetime"])
     }
 
     func test_send_privateDeviceChat_capsContextAndReleasesModelAfterGeneration() async throws {
@@ -466,34 +482,17 @@ extension ChatViewModelTests {
         agent: MockAgentStreamUseCase = MockAgentStreamUseCase()
     ) throws -> ChatViewModel {
         ChatViewModel(
-            isPrivateChat: isPrivateChat, draftStore: try makeTemporaryChatDraftStore(),
-            fetchModelsUseCase: mockFetchModels, deviceModels: inventory,
+            isPrivateChat: isPrivateChat, manageChatDraftsUseCase: try makeDraftsUseCase(),
+            fetchModelsUseCase: mockFetchModels,
+            manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: inventory, runtime: MockDeviceModelRuntime()),
             streamMessageUseCase: mockStreamMessage, agentStreamUseCase: agent, webSearchUseCase: mockWebSearch,
             saveConversationUseCase: mockSaveConversation, getChatPreferencesUseCase: mockGetChatPreferences,
             saveSelectedModelUseCase: mockSaveSelectedModel, setWebSearchEnabledUseCase: mockSetWebSearchEnabled,
             fetchMCPToolsUseCase: mockFetchMCPTools,
-            settingsManager: settings, resolveAudioModelIdsUseCase: mockResolveAudioModelIds,
+            preferences: .make(settings: settings), resolveAudioModelIdsUseCase: mockResolveAudioModelIds,
             getUserProfileContextUseCase: mockGetUserProfileContext, getMemoryContextUseCase: mockGetMemoryContext,
             streamingBackgroundUseCase: mockStreamingBackground,
             notifyStreamingCompletedUseCase: mockNotifyStreamingCompleted, compactConversationUseCase: compaction
         )
     }
-}
-
-@MainActor
-final class DeviceInventory: DeviceChatModels {
-    var readyModels: [LLMModel] = []
-    var busy = false
-    var directoryURL: URL?
-
-    func refresh() async {}
-
-    func beginUse(_ modelID: String) -> Bool {
-        guard !busy else { return false }
-        busy = true
-        return true
-    }
-
-    func endUse(_ modelID: String) { busy = false }
-    func directory(for modelID: String) -> URL? { directoryURL }
 }

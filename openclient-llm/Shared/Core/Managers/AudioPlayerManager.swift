@@ -36,6 +36,13 @@ enum AudioPlaybackError: LocalizedError, Equatable {
 }
 
 @MainActor
+protocol AudioPlayerManagerProtocol: AnyObject {
+    func withReadingSession(_ body: @escaping @MainActor () async throws -> Void) async throws
+    func play(data: Data, messageId: UUID, onStarted: @escaping @MainActor () -> Void) async throws
+    func stop()
+}
+
+@MainActor
 protocol AudioPlaybackSessionProtocol: AnyObject {
     func observeInterruptions(_ onInterrupt: @escaping @MainActor () -> Void)
     func start(data: Data, onFinish: @escaping @MainActor (AudioPlaybackError?) -> Void) throws
@@ -49,7 +56,7 @@ private nonisolated enum ReadingContext {
 
 @Observable
 @MainActor
-final class AudioPlayerManager {
+final class AudioPlayerManager: AudioPlayerManagerProtocol {
     private struct Reading {
         let id: UUID
         let session: any AudioPlaybackSessionProtocol

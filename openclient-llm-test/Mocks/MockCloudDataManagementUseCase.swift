@@ -9,8 +9,8 @@
 import Foundation
 @testable import openclient_llm
 
-// Safety: Only used within serialized @MainActor test methods.
-final class MockCloudDataManagementUseCase: CloudDataManagementUseCaseProtocol, @unchecked Sendable {
+@MainActor
+final class MockCloudDataManagementUseCase: CloudDataManagementUseCaseProtocol {
     var inventoryResult = CloudDataInventory(categories: [:])
     var deletionResult = CloudDeletionResult(
         marker: CloudPurgeMarker(id: UUID(), deletedAt: Date()),
@@ -30,6 +30,7 @@ final class MockCloudDataManagementUseCase: CloudDataManagementUseCaseProtocol, 
     var deletedMemoryId: UUID?
     var deletedTemplateId: UUID?
     var deleteAllCallCount = 0
+    var retriedInterruptions: [InterruptedCloudDeletion] = []
     var retryCallCount = 0
 
     func inventory() async -> CloudDataInventory {
@@ -59,9 +60,15 @@ final class MockCloudDataManagementUseCase: CloudDataManagementUseCaseProtocol, 
     }
 
     func deleteAll() async throws -> CloudDeletionResult {
-        if let operationError { throw operationError }
         deleteAllCallCount += 1
+        if let operationError { throw operationError }
         return deletionResult
+    }
+
+    func retryDeleteAll(_ interruption: InterruptedCloudDeletion) async throws -> CloudDeletionResult {
+        retriedInterruptions.append(interruption)
+        if let operationError { throw operationError }
+        return retryResult ?? deletionResult
     }
 
     func retryDeletion(_ result: CloudDeletionResult) async throws -> CloudDeletionResult {

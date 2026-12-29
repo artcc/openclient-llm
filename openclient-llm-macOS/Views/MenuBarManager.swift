@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import Combine
 import SwiftUI
 
 // MARK: - Manager
@@ -17,16 +18,21 @@ final class MenuBarManager: NSObject {
 
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
-    private var serverConfigurationObserver: NSObjectProtocol?
-    private var deviceModelObserver: NSObjectProtocol?
+    private var serverConfigurationObserver: AnyCancellable?
+    private var deviceModelObserver: AnyCancellable?
     private var isAuthorizationPending = false
-    private let settingsManager: SettingsManagerProtocol
+    private let catalog: ManageModelCatalogUseCaseProtocol
+    private let manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol
     private var openMainWindow: (@MainActor () -> Void)?
 
     // MARK: - Init
 
-    init(settingsManager: SettingsManagerProtocol = SettingsManager()) {
-        self.settingsManager = settingsManager
+    init(
+        catalog: ManageModelCatalogUseCaseProtocol = ManageModelCatalogUseCase(),
+        manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol = ManageDeviceModelsUseCase()
+    ) {
+        self.catalog = catalog
+        self.manageDeviceModelsUseCase = manageDeviceModelsUseCase
         super.init()
     }
 
@@ -34,21 +40,12 @@ final class MenuBarManager: NSObject {
 
     func setUp() {
         guard serverConfigurationObserver == nil else { return }
-        serverConfigurationObserver = NotificationCenter.default.addObserver(
-            forName: .serverConfigurationDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.updateAvailability()
-            }
+        serverConfigurationObserver = catalog.serverChanges.sink { [weak self] in
+            self?.updateAvailability()
         }
-        deviceModelObserver = NotificationCenter.default.addObserver(
-            forName: .deviceModelsDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.updateAvailability(keepChat: !DeviceModelManager.shared.isResetting) }
+        deviceModelObserver = manageDeviceModelsUseCase.availabilityChanges.sink { [weak self] in
+            guard let self else { return }
+            self.updateAvailability(keepChat: !self.manageDeviceModelsUseCase.isResetting)
         }
         updateAvailability()
     }
@@ -64,7 +61,7 @@ final class MenuBarManager: NSObject {
     // MARK: - Private
 
     private func updateAvailability(keepChat: Bool = false) {
-        if !DeviceModelManager.shared.readyModels.isEmpty || settingsManager.hasValidServerConfiguration() {
+        if !manageDeviceModelsUseCase.readyModels.isEmpty || catalog.isConfigured {
             setUpStatusItem()
         } else {
             tearDownStatusItem(keepChat: keepChat)

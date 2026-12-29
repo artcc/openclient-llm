@@ -34,6 +34,14 @@ final class GetChatPreferencesUseCaseTests: XCTestCase {
 
     // MARK: - Tests — getSelectedModelId
 
+    func test_requiresModelSelection_explicitRemoval_distinguishesFirstLaunchAndReselection() {
+        XCTAssertFalse(sut.requiresModelSelection)
+        mockSettingsManager.setSelectedModelId(nil)
+        XCTAssertTrue(sut.requiresModelSelection)
+        mockSettingsManager.setSelectedModelId("replacement")
+        XCTAssertFalse(sut.requiresModelSelection)
+    }
+
     func test_getSelectedModelId_delegatesToSettingsManager() {
         mockSettingsManager.selectedModelId = "gpt-4"
         XCTAssertEqual(sut.getSelectedModelId(), "gpt-4")

@@ -67,6 +67,6 @@ conformance:
 - Follow `AGENTS.md` for authorization. Implementation requests include local verification unless the user limits it.
 - Run the smallest relevant test class or method first. Broaden validation as required by `xcode-verify` or when
   focused results justify it. Repeat affected checks after fixing confirmed regressions.
-- For each approved Manager migration in shared app code, run focused tests, the full iOS suite and the macOS build.
-  Check SwiftLint diagnostics and confirm the migrated ViewModels no longer access the Manager directly.
+- For dependency migrations in shared app code, run focused tests, the full iOS suite and the macOS build.
+  Check SwiftLint diagnostics and confirm the affected ViewModels no longer access the migrated services directly.
 - Report skipped validation and residual coverage risks explicitly.

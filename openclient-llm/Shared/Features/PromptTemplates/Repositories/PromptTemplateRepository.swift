@@ -8,6 +8,11 @@
 
 import Foundation
 
+struct PromptTemplateSyncFailure: Error {
+    let saved: PromptTemplate
+    let underlyingError: Error
+}
+
 protocol PromptTemplateRepositoryProtocol: Sendable {
     func loadAll() async throws -> [PromptTemplate]
     func save(_ template: PromptTemplate) async throws
@@ -122,7 +127,7 @@ struct PromptTemplateRepository: PromptTemplateRepositoryProtocol {
 
     private func saveSerialized(_ template: PromptTemplate, requiredCloudIntent: Bool) async throws {
         try checkOperationIntent(requiredCloudIntent)
-        LogManager.debug("save prompt template id=\(template.id) title='\(template.title)'")
+        LogManager.debug("save prompt template id=\(template.id)")
         guard !template.isBuiltIn else { return }
         try ensureDirectoryExists()
 
@@ -157,8 +162,12 @@ struct PromptTemplateRepository: PromptTemplateRepositoryProtocol {
         try saveLocal(revisedTemplate)
 
         if requiredCloudIntent {
-            guard let cloudSnapshot else { throw CloudSyncError.cloudContentChanged }
-            try await writeAndVerifyCloudTemplates([revisedTemplate], basedOn: cloudSnapshot)
+            do {
+                guard let cloudSnapshot else { throw CloudSyncError.cloudContentChanged }
+                try await writeAndVerifyCloudTemplates([revisedTemplate], basedOn: cloudSnapshot)
+            } catch {
+                throw PromptTemplateSyncFailure(saved: revisedTemplate, underlyingError: error)
+            }
         }
 
         LogManager.success("saved prompt template id=\(revisedTemplate.id)")

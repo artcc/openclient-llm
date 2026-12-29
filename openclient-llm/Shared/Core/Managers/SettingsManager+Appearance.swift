@@ -8,25 +8,45 @@
 
 import Foundation
 
+// Different windows use different managers over the same defaults. Invalidate reads without caching values.
+@Observable
+private final class AppearanceChanges {
+    var theme = 0
+    var bubbles = 0
+}
+
 extension SettingsManager {
+    private static let changes = AppearanceChanges()
     static let appThemeKey = "appTheme"
     static let messageBubbleColorKey = "messageBubbleColor"
 
     var appTheme: AppTheme {
-        get { defaults.string(forKey: Self.appThemeKey).flatMap(AppTheme.init(rawValue:)) ?? .system }
-        set { defaults.set(newValue.rawValue, forKey: Self.appThemeKey) }
+        get {
+            _ = Self.changes.theme
+            return defaults.string(forKey: Self.appThemeKey).flatMap(AppTheme.init(rawValue:)) ?? .system
+        }
+        set {
+            defaults.set(newValue.rawValue, forKey: Self.appThemeKey)
+            Self.changes.theme &+= 1
+        }
     }
 
     var messageBubbleColor: MessageBubbleColor {
         get {
-            defaults.string(forKey: Self.messageBubbleColorKey)
+            _ = Self.changes.bubbles
+            return defaults.string(forKey: Self.messageBubbleColorKey)
                 .flatMap(MessageBubbleColor.init(rawValue:)) ?? MessageBubbleColor()
         }
-        set { defaults.set(newValue.rawValue, forKey: Self.messageBubbleColorKey) }
+        set {
+            defaults.set(newValue.rawValue, forKey: Self.messageBubbleColorKey)
+            Self.changes.bubbles &+= 1
+        }
     }
 
     func resetAppearance() {
         defaults.removeObject(forKey: Self.appThemeKey)
         defaults.removeObject(forKey: Self.messageBubbleColorKey)
+        Self.changes.theme &+= 1
+        Self.changes.bubbles &+= 1
     }
 }

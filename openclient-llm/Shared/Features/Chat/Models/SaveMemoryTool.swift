@@ -11,7 +11,7 @@ import Foundation
 struct SaveMemoryTool: ChatToolProtocol {
     // MARK: - Properties
 
-    private let memoryManager: MemoryManagerProtocol
+    private let manageMemoryUseCase: ManageMemoryUseCaseProtocol
 
     var definition: ToolDefinition {
         ToolDefinition(
@@ -39,8 +39,8 @@ struct SaveMemoryTool: ChatToolProtocol {
 
     // MARK: - Init
 
-    init(memoryManager: MemoryManagerProtocol = MemoryManager()) {
-        self.memoryManager = memoryManager
+    init(manageMemoryUseCase: ManageMemoryUseCaseProtocol) {
+        self.manageMemoryUseCase = manageMemoryUseCase
     }
 
     // MARK: - Execute
@@ -54,12 +54,7 @@ struct SaveMemoryTool: ChatToolProtocol {
 
         let trimmed = content.trimmingCharacters(in: .whitespaces)
         let item = MemoryItem(content: trimmed, source: .model)
-        try await memoryManager.add(item)
-
-        NotificationCenter.default.post(
-            name: MemoryManager.memoryDidChangeExternallyNotification,
-            object: nil
-        )
+        try await manageMemoryUseCase.add(item)
 
         return ToolExecutionResult(text: String(localized: "Saved to memory: \(trimmed)"))
     }

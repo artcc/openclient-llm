@@ -19,6 +19,27 @@ final class SettingsManagerAppThemeTests: XCTestCase {
         try await super.tearDown()
     }
 
+    func test_appearance_otherWindowEditsAndResets_invalidatesObservedPreferences() async throws {
+        let writer = try makeSettings()
+        let reader = ManageAppearanceUseCase(settings: try makeSettings())
+        let theme = expectation(description: "Theme changed")
+        let bubbles = expectation(description: "Bubble changed")
+        withObservationTracking { _ = reader.theme } onChange: { theme.fulfill() }
+        withObservationTracking { _ = reader.bubbleColor } onChange: { bubbles.fulfill() }
+        writer.appTheme = .dark
+        writer.messageBubbleColor.selection = .green
+        await fulfillment(of: [theme, bubbles], timeout: 1)
+        XCTAssertEqual(reader.theme, .dark)
+        XCTAssertEqual(reader.bubbleColor.selection, .green)
+
+        let reset = expectation(description: "Appearance reset")
+        withObservationTracking { _ = reader.bubbleColor } onChange: { reset.fulfill() }
+        writer.deleteAll()
+        await fulfillment(of: [reset], timeout: 1)
+        XCTAssertEqual(reader.theme, .system)
+        XCTAssertEqual(reader.bubbleColor, MessageBubbleColor())
+    }
+
     func test_appTheme_withoutSelection_followsSystem() throws {
         let settings = try makeSettings()
 

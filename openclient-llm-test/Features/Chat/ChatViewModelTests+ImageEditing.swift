@@ -185,9 +185,9 @@ extension ChatViewModelTests {
         sut = ChatViewModel(
             isPrivateChat: true,
             state: .loaded(loadedState),
-            attachmentRepository: mockAttachmentRepository,
             generateImageUseCase: mockGenerateImage,
             saveConversationUseCase: mockSaveConversation,
+            preferences: .make(settings: chatSettings, attachments: mockAttachmentRepository),
             streamingBackgroundUseCase: mockStreamingBackground,
             notifyStreamingCompletedUseCase: mockNotifyStreamingCompleted
         )

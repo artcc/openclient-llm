@@ -41,6 +41,10 @@ applyTo: "{openclient-llm/Shared/Features/Chat/**/*.swift,openclient-llm/Shared/
   deleting a folder with confirmation. Deletion leaves its conversations unfiled; it never deletes conversations.
 - Only a new chat explicitly started within a folder inherits that destination on first save. Forks inherit their source
   folder at creation. External entries and Private Chat do not inherit the visible folder; opening a chat never moves it.
+- Fork from visible messages, excluding provisional changes that can still roll back. Identify the active agent
+  reply by ID and exclude it from forks until streaming ends, even when sync appends later messages.
+  Before the source's first save, use its explicit initial folder.
+- History reloads must preserve newer local changes and keep the selection consistent with the displayed revision.
 
 ## Conversation Layout
 

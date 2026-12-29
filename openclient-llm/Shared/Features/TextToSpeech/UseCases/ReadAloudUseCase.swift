@@ -8,33 +8,63 @@
 
 import Foundation
 
-@MainActor
-struct ReadAloudUseCase {
-    enum Phase {
-        case preparing
-        case playing
-    }
-
-    let synthesis: any SynthesizeSpeechUseCaseProtocol
-    let player: any PlayAudioUseCaseProtocol
+struct ReadAloudRequest {
+    let text: String
+    let messageID: UUID
     let model: String
     let voice: String
+}
+
+enum ReadAloudPhase {
+    case preparing
+    case playing
+}
+
+@MainActor
+protocol ReadAloudUseCaseProtocol {
+    func execute(
+        _ request: ReadAloudRequest, synthesis: any SynthesizeSpeechUseCaseProtocol,
+        isAuthorized: @escaping @MainActor @Sendable () -> Bool,
+        onPhase: @escaping @MainActor (ReadAloudPhase) -> Void
+    ) async throws
+    func stop()
+}
+
+@MainActor
+struct ReadAloudUseCase: ReadAloudUseCaseProtocol {
+    private let player: any PlayAudioUseCaseProtocol
+
+    init(player: any PlayAudioUseCaseProtocol = PlayAudioUseCase()) {
+        self.player = player
+    }
+
+    func stop() { player.stop() }
 
     func execute(
-        text: String,
-        messageID: UUID,
-        onPhase: @escaping @MainActor (Phase) -> Void
+        _ request: ReadAloudRequest, synthesis: any SynthesizeSpeechUseCaseProtocol,
+        isAuthorized: @escaping @MainActor @Sendable () -> Bool,
+        onPhase: @escaping @MainActor (ReadAloudPhase) -> Void
     ) async throws {
-        let segments = try await Self.segments(for: text)
+        let segments = try await Self.segments(for: request.text)
         guard let first = segments.first else { return }
+        // Consent can change while a clip is playing or its successor is being synthesized.
+        let synthesize = { @MainActor (text: String) in
+            try Task.checkCancellation()
+            guard isAuthorized() else { throw CancellationError() }
+            let data = try await synthesis.execute(text: text, model: request.model, voice: request.voice)
+            guard isAuthorized() else { throw CancellationError() }
+            return data
+        }
         var audio = try await synthesize(first)
         try Task.checkCancellation()
         try await player.withReadingSession {
             for next in segments.dropFirst() {
-                audio = try await play(audio, messageID: messageID, preparing: next, onPhase: onPhase)
+                audio = try await play(
+                    audio, messageID: request.messageID, preparing: { try await synthesize(next) }, onPhase: onPhase
+                )
             }
             try Task.checkCancellation()
-            try await player.play(data: audio, messageId: messageID) { onPhase(.playing) }
+            try await player.play(data: audio, messageId: request.messageID) { onPhase(.playing) }
         }
     }
 
@@ -44,23 +74,18 @@ struct ReadAloudUseCase {
         return SpeechTextSegments.split(text)
     }
 
-    private func synthesize(_ text: String) async throws -> Data {
-        try Task.checkCancellation()
-        return try await synthesis.execute(text: text, model: model, voice: voice)
-    }
-
     private func play(
         _ audio: Data,
         messageID: UUID,
-        preparing nextText: String,
-        onPhase: @escaping @MainActor (Phase) -> Void
+        preparing synthesizeNext: @escaping @MainActor () async throws -> Data,
+        onPhase: @escaping @MainActor (ReadAloudPhase) -> Void
     ) async throws -> Data {
         let next = PrefetchedClip()
         return try await withTaskCancellationHandler {
             defer { next.cancel() }
             try Task.checkCancellation()
             try await player.play(data: audio, messageId: messageID) {
-                guard next.start({ try await synthesize(nextText) }) else { return }
+                guard next.start(synthesizeNext) else { return }
                 onPhase(.playing)
             }
             try Task.checkCancellation()

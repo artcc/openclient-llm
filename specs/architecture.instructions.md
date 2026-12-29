@@ -67,10 +67,8 @@ would still couple the screen to the service.
 ### Incremental migration
 
 Apply these rules to new dependencies and changes to existing operations. Do not copy or extend legacy direct access.
-Existing dependencies may remain untouched outside the approved scope. Migrate one Manager at a time with explicit
-approval for that Manager. Preserve behavior and avoid unrelated refactoring. Check all affected ViewModels, extensions
-and views for remaining access, follow [testing guidance](testing.instructions.md#validation), and update the
-[migration tracker](../IMPROVEMENTS.md#manager-migration) after verification. Stop before the next Manager.
+Migrate only explicitly approved dependencies. Preserve behavior and avoid unrelated refactoring. Check all affected
+ViewModels, extensions and views for remaining direct access and follow [testing guidance](testing.instructions.md#validation).
 
 ## Feature Structure
 

@@ -27,9 +27,7 @@ struct ToolsView: View {
             }
         }
         .task { viewModel.send(.viewAppeared) }
-        .onReceive(NotificationCenter.default.publisher(for: .builtInToolSettingsDidChange)) { _ in
-            viewModel.send(.viewAppeared)
-        }
+        .onDisappear { viewModel.send(.viewDisappeared) }
     }
 }
 

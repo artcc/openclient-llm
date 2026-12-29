@@ -228,14 +228,14 @@ struct ToolRegistry: Sendable {
         webSearchEnabled: Bool = true,
         includesMemoryTools: Bool = true,
         webSearchUseCase: WebSearchUseCaseProtocol = WebSearchUseCase(),
-        memoryManager: MemoryManagerProtocol? = nil,
+        manageMemoryUseCase: ManageMemoryUseCaseProtocol? = nil,
         skills: SkillRun? = nil
     ) -> ToolRegistry {
         var tools: [any ChatToolProtocol] = [GetCurrentDatetimeTool()]
         if includesMemoryTools {
-            let resolvedMemoryManager = memoryManager ?? MemoryManager()
-            tools.append(SaveMemoryTool(memoryManager: resolvedMemoryManager))
-            tools.append(DeleteMemoryTool(memoryManager: resolvedMemoryManager))
+            let memory = manageMemoryUseCase ?? ManageMemoryUseCase()
+            tools.append(SaveMemoryTool(manageMemoryUseCase: memory))
+            tools.append(DeleteMemoryTool(manageMemoryUseCase: memory))
         }
         if webSearchEnabled {
             tools.append(WebSearchTool(webSearchUseCase: webSearchUseCase))

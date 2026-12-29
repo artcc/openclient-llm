@@ -6,6 +6,7 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
 import Foundation
 
 @Observable
@@ -46,10 +47,8 @@ final class SettingsViewModel {
         case notificationStatusRefresh
         case privacyScreenToggled(Bool)
         case fetchMCPToolsTapped
-        case mcpToolToggled(toolId: String, enabled: Bool)
-        case mcpToolsToggled(toolIds: [String], enabled: Bool)
-        case mcpToolPermissionChanged(toolId: String, permission: MCPToolPermission)
-        case mcpToolsPermissionChanged(toolIds: [String], permission: MCPToolPermission)
+        case mcpToolsToggled(toolIds: [String], enabled: Bool, catalog: MCPToolEditCatalog)
+        case mcpToolsPermissionChanged(toolIds: [String], permission: MCPToolPermission, catalog: MCPToolEditCatalog)
         case appThemeSelected(AppTheme)
         case messageBubbleColorSelected(MessageBubbleColor.Selection)
         case messageTextColorSelected(MessageBubbleColor.TextColor)
@@ -117,15 +116,19 @@ final class SettingsViewModel {
     }
 
     var state: State
+    var canShowMemoryTip = false
+    var storedTheme: AppTheme { preferences.appearance.theme }
+    var storedBubbleColor: MessageBubbleColor { preferences.appearance.bubbleColor }
+    var storedModelConfiguration: ChatModelConfiguration { preferences.model.configuration }
     let supporter: SupporterViewModel
     private let logUseCase: LogUseCaseProtocol
 
     var cloudSyncStatus: CloudSyncStatus {
-        cloudSyncRuntimeStore.status
+        manageCloudSyncRuntimeUseCase.status
     }
 
     var lastSuccessfulCloudSyncAt: Date? {
-        settingsManager.getLastSuccessfulCloudSyncDate()
+        preferences.cloud.lastSuccessfulSync
     }
 
     let saveServerConfigurationUseCase: SaveServerConfigurationUseCaseProtocol
@@ -133,24 +136,27 @@ final class SettingsViewModel {
     let checkLiteLLMHealthUseCase: CheckLiteLLMHealthUseCaseProtocol
     private let fetchSearchToolsUseCase: FetchSearchToolsUseCaseProtocol
     let fetchMCPToolsUseCase: FetchMCPToolsUseCaseProtocol
-    let settingsManager: SettingsManagerProtocol
+    let preferences: SettingsPreferenceUseCases
     let skills: SkillCatalog
     let synchronizeAppDataUseCase: SynchronizeAppDataUseCaseProtocol
-    let cloudSyncCoordinator: CloudSyncRuntimeCoordinating
-    let userProfileManager: UserProfileManagerProtocol
-    let cloudSyncRuntimeStore: CloudSyncRuntimeStoreProtocol
-    let cloudAccountAssociation: CloudAccountAssociationProtocol
+    let manageCloudSyncRuntimeUseCase: ManageCloudSyncRuntimeUseCaseProtocol
+    let manageUserProfileUseCase: ManageUserProfileUseCaseProtocol
     private let resetAppUseCase: ResetAppDataUseCaseProtocol
+    private let resetEvents: PublishAppDataResetUseCaseProtocol
+    private let resetSource = UUID()
+    @ObservationIgnored private var resetObservation: AnyCancellable?
+    @ObservationIgnored private var cloudIntentObservation: AnyCancellable?
     private let checkNotificationPermissionUseCase: NotificationStatusCheckProtocol
     let notificationPermissionUseCase: NotificationPermissionUseCaseProtocol
     let manageAppIconUseCase: ManageAppIconUseCaseProtocol
-    private let remoteConfigManager: RemoteConfigManagerProtocol
+    private let loadRemoteConfigUseCase: LoadRemoteConfigUseCaseProtocol
     private let isTipJarAvailable: Bool
     var synchronizationTask: Task<Void, Never>?
     var cloudEnableTask: Task<Void, Never>?
     var cloudSyncGeneration = 0
     var mcpSettingsObservationTask: Task<Void, Never>?
     var mcpDiscoveryTask: Task<Void, Never>?
+    private(set) var searchToolsTask: Task<Void, Never>?
     var mcpDiscoveryGeneration = 0
     var observedMCPAuthorizationScope: String
     var serverConnectionTask: Task<Void, Never>?
@@ -168,47 +174,53 @@ final class SettingsViewModel {
         checkLiteLLMHealthUseCase: CheckLiteLLMHealthUseCaseProtocol = CheckLiteLLMHealthUseCase(),
         fetchSearchToolsUseCase: FetchSearchToolsUseCaseProtocol = FetchSearchToolsUseCase(),
         fetchMCPToolsUseCase: FetchMCPToolsUseCaseProtocol = FetchMCPToolsUseCase(),
-        settingsManager: SettingsManagerProtocol = SettingsManager(),
+        preferences: SettingsPreferenceUseCases = .make(),
         synchronizeAppDataUseCase: SynchronizeAppDataUseCaseProtocol = SynchronizeAppDataUseCase(),
-        cloudSyncCoordinator: CloudSyncRuntimeCoordinating = ConversationCloudObserver.shared,
-        userProfileManager: UserProfileManagerProtocol = UserProfileManager(),
-        cloudSyncRuntimeStore: CloudSyncRuntimeStoreProtocol = CloudSyncRuntimeStore.shared,
-        cloudAccountAssociation: CloudAccountAssociationProtocol = CloudAccountAssociation.shared,
+        manageCloudSyncRuntimeUseCase: ManageCloudSyncRuntimeUseCaseProtocol = ManageCloudSyncRuntimeUseCase(),
+        manageUserProfileUseCase: ManageUserProfileUseCaseProtocol = ManageUserProfileUseCase(),
         resetAppUseCase: ResetAppDataUseCaseProtocol = ResetAppDataUseCase(),
+        resetEvents: PublishAppDataResetUseCaseProtocol = AppDataResetEventsUseCase(),
         checkNotificationPermissionUseCase: NotificationStatusCheckProtocol = CheckNotificationPermissionUseCase(),
         notificationPermissionUseCase: NotificationPermissionUseCaseProtocol = NotificationPermissionUseCase(),
         manageAppIconUseCase: ManageAppIconUseCaseProtocol = ManageAppIconUseCase(),
-        remoteConfigManager: RemoteConfigManagerProtocol = RemoteConfigManager.shared,
-        isTipJarAvailable: Bool = RevenueCatManager.isConfigured
+        loadRemoteConfigUseCase: LoadRemoteConfigUseCaseProtocol = LoadRemoteConfigUseCase(),
+        manageSupporterUseCase: ManageSupporterUseCaseProtocol = ManageSupporterUseCase()
     ) {
         self.state = state
         self.logUseCase = logUseCase
-        self.supporter = SupporterViewModel(logUseCase: logUseCase)
+        self.supporter = SupporterViewModel(logUseCase: logUseCase, manageSupporterUseCase: manageSupporterUseCase)
         self.saveServerConfigurationUseCase = saveServerConfigurationUseCase
         self.testServerConnectionUseCase = testServerConnectionUseCase
         self.checkLiteLLMHealthUseCase = checkLiteLLMHealthUseCase
         self.fetchSearchToolsUseCase = fetchSearchToolsUseCase
         self.fetchMCPToolsUseCase = fetchMCPToolsUseCase
-        self.settingsManager = settingsManager
+        self.preferences = preferences
         self.skills = skills
-        self.observedMCPAuthorizationScope = settingsManager.getMCPAuthorizationScope()
+        self.observedMCPAuthorizationScope = preferences.discovery.scope
         self.synchronizeAppDataUseCase = synchronizeAppDataUseCase
-        self.cloudSyncCoordinator = cloudSyncCoordinator
-        self.userProfileManager = userProfileManager
-        self.cloudSyncRuntimeStore = cloudSyncRuntimeStore
-        self.cloudAccountAssociation = cloudAccountAssociation
+        self.manageCloudSyncRuntimeUseCase = manageCloudSyncRuntimeUseCase
+        self.manageUserProfileUseCase = manageUserProfileUseCase
         self.resetAppUseCase = resetAppUseCase
+        self.resetEvents = resetEvents
         self.checkNotificationPermissionUseCase = checkNotificationPermissionUseCase
         self.notificationPermissionUseCase = notificationPermissionUseCase
         self.manageAppIconUseCase = manageAppIconUseCase
-        self.remoteConfigManager = remoteConfigManager
-        self.isTipJarAvailable = isTipJarAvailable
+        self.loadRemoteConfigUseCase = loadRemoteConfigUseCase
+        self.isTipJarAvailable = manageSupporterUseCase.isTipJarAvailable
+        resetObservation = resetEvents.resetSources.sink { [weak self] source in
+            guard let self, source != resetSource, case .loaded = self.state else { return }
+            reloadAfterReset(fromAnotherWindow: true)
+        }
+        cloudIntentObservation = preferences.cloud.observeIntentChanges { [weak self] in
+            self?.refreshCloudIntent()
+        }
         observeMCPToolSettingsChanges()
     }
 
     isolated deinit {
         mcpSettingsObservationTask?.cancel()
         mcpDiscoveryTask?.cancel()
+        searchToolsTask?.cancel()
         serverConnectionTask?.cancel()
         serverHealthTask?.cancel()
     }
@@ -217,54 +229,39 @@ final class SettingsViewModel {
 // MARK: - Internal
 
 extension SettingsViewModel {
-    private var initialServerURL: String {
-        let savedServerURL = settingsManager.getServerBaseURL()
-#if DEBUG
-        if savedServerURL.isEmpty { return Constants.URLs.serverUrl }
-#endif
-        return savedServerURL
-    }
-
-    func loadSettings() {
-        cancelServerChecks()
-        let iconSettings = manageAppIconUseCase.load(showIconPacks: remoteConfigManager.currentConfig?.showIconPacks)
-        let loadedState = LoadedState(
-            serverURL: initialServerURL,
-            apiKey: settingsManager.getAPIKey(),
-            customHeaders: settingsManager.getCustomHeaders(),
-            chatIDHeaderName: settingsManager.getChatIDHeaderName(),
-            isCloudSyncEnabled: settingsManager.getIsCloudSyncEnabled(),
-            showTokenUsage: settingsManager.getShowTokenUsage(),
-            modelConfiguration: settingsManager.getGlobalChatModelConfiguration(),
-            webSearchToolName: settingsManager.getWebSearchToolName(),
-            webSearchMaxResults: settingsManager.getWebSearchMaxResults(),
-            availableSearchTools: settingsManager.getAvailableSearchTools(),
-            isPrivacyScreenEnabled: settingsManager.getIsPrivacyScreenEnabled(),
-            isTipJarEnabled: isTipJarAvailable && (remoteConfigManager.currentConfig?.isTipJarEnabled ?? true),
-            isFeedbackOptionVisible: remoteConfigManager.currentConfig?.isFeedbackOptionVisible ?? true,
-            enabledMCPToolIds: Set(settingsManager.getEnabledMCPToolIds()),
-            appTheme: settingsManager.appTheme,
-            messageBubbleColor: settingsManager.messageBubbleColor,
+    private func readSettings() -> LoadedState {
+        let remoteSettings = loadRemoteConfigUseCase.currentSettings(isTipJarAvailable: isTipJarAvailable)
+        let iconSettings = manageAppIconUseCase.load(showIconPacks: remoteSettings.showIconPacks)
+        let server = preferences.server.load()
+        return LoadedState(
+            serverURL: server.serverURL,
+            apiKey: server.apiKey,
+            customHeaders: server.customHeaders,
+            chatIDHeaderName: server.chatIDHeaderName,
+            isCloudSyncEnabled: preferences.cloud.isEnabled,
+            showTokenUsage: preferences.display.showTokenUsage,
+            modelConfiguration: storedModelConfiguration,
+            webSearchToolName: preferences.search.name,
+            webSearchMaxResults: preferences.search.maxResults,
+            availableSearchTools: preferences.search.tools,
+            isPrivacyScreenEnabled: preferences.display.isPrivacyScreenEnabled,
+            isTipJarEnabled: remoteSettings.isTipJarEnabled,
+            isFeedbackOptionVisible: remoteSettings.isFeedbackOptionVisible,
+            enabledMCPToolIds: preferences.discovery.savedIDs,
+            appTheme: storedTheme,
+            messageBubbleColor: storedBubbleColor,
             selectedAppIcon: iconSettings.selectedIcon,
             canChangeAppIcon: iconSettings.canChangeIcon,
             visibleAppIconCategories: iconSettings.visibleCategories
         )
+    }
+
+    func loadSettings() {
+        cancelServerChecks()
+        cancelSearchDiscovery()
+        let loadedState = readSettings()
         state = .loaded(loadedState)
-        if loadedState.isCloudSyncEnabled {
-            switch cloudAccountAssociation.state() {
-            case .unassociated, .changed:
-                cloudSyncRuntimeStore.publish(.failed(.init(
-                    reason: .accountChanged,
-                    affectedCategories: Set(CloudSyncStatus.DataCategory.allCases)
-                )))
-            case .unavailable, .matched:
-                if cloudSyncRuntimeStore.status == .disabled {
-                    cloudSyncRuntimeStore.publish(.checkingAvailability)
-                }
-            }
-        } else if !loadedState.isCloudSyncEnabled {
-            cloudSyncRuntimeStore.publish(.disabled)
-        }
+        manageCloudSyncRuntimeUseCase.reconcileStatus(isEnabled: loadedState.isCloudSyncEnabled)
         let serverURL = loadedState.serverURL
         if !serverURL.isEmpty {
             refreshLiteLLMHint(serverURL: serverURL, customHeaders: loadedState.customHeaders)
@@ -275,7 +272,7 @@ extension SettingsViewModel {
 
     func toggleShowTokenUsage(_ show: Bool) {
         guard case .loaded(var loadedState) = state else { return }
-        settingsManager.setShowTokenUsage(show)
+        preferences.display.setShowTokenUsage(show)
         loadedState.showTokenUsage = show
         state = .loaded(loadedState)
     }
@@ -298,22 +295,23 @@ extension SettingsViewModel {
 #if os(iOS)
     func togglePrivacyScreen(_ enabled: Bool) {
         guard case .loaded(var loadedState) = state else { return }
-        settingsManager.setIsPrivacyScreenEnabled(enabled)
+        preferences.display.setPrivacyScreenEnabled(enabled)
         loadedState.isPrivacyScreenEnabled = enabled
         state = .loaded(loadedState)
     }
 #endif
 
     func updateWebSearchToolName(_ name: String) {
-        guard case .loaded(var loadedState) = state else { return }
-        settingsManager.setWebSearchToolName(name)
+        guard case .loaded(var loadedState) = state,
+              preferences.search.tools.contains(where: { $0.searchToolName == name }) else { return }
+        preferences.search.select(name)
         loadedState.webSearchToolName = name
         state = .loaded(loadedState)
     }
 
     func updateWebSearchMaxResults(_ count: Int) {
         guard case .loaded(var loadedState) = state else { return }
-        settingsManager.setWebSearchMaxResults(count)
+        preferences.search.setMaxResults(count)
         loadedState.webSearchMaxResults = count
         state = .loaded(loadedState)
     }
@@ -333,44 +331,94 @@ extension SettingsViewModel {
 
     func fetchSearchTools() {
         guard case .loaded(var loadedState) = state else { return }
+        cancelSearchDiscovery()
+        let scope = preferences.discovery.scope
+        guard !scope.isEmpty else {
+            loadedState.isLoadingSearchTools = false
+            loadedState.searchToolsError = String(localized: "Loading search tools requires access to secure storage.")
+            state = .loaded(loadedState)
+            return
+        }
         loadedState.isLoadingSearchTools = true
         loadedState.searchToolsError = nil
         state = .loaded(loadedState)
 
-        Task {
+        searchToolsTask = Task { [weak self, fetchSearchToolsUseCase] in
+            guard !Task.isCancelled else { return }
+            let result: Result<[SearchToolItem], Error>
             do {
-                let tools = try await fetchSearchToolsUseCase.execute()
-                guard case .loaded(var currentState) = state else { return }
-                settingsManager.setAvailableSearchTools(tools)
-                currentState.availableSearchTools = tools
-                currentState.isLoadingSearchTools = false
-                // Auto-select the first tool if the current name doesn't match any returned tool
-                if !tools.isEmpty,
-                   !tools.contains(where: { $0.searchToolName == currentState.webSearchToolName }) {
-                    let firstName = tools[0].searchToolName
-                    settingsManager.setWebSearchToolName(firstName)
-                    currentState.webSearchToolName = firstName
-                }
-                state = .loaded(currentState)
+                guard self?.preferences.discovery.scope == scope else { throw CancellationError() }
+                result = .success(try await fetchSearchToolsUseCase.execute())
             } catch {
-                guard case .loaded(var currentState) = state else { return }
-                currentState.isLoadingSearchTools = false
-                currentState.searchToolsError = error.localizedDescription
-                state = .loaded(currentState)
-                logUseCase.execute(.init(.error, "FetchSearchTools failed type=\(type(of: error))"))
+                result = .failure(error)
             }
+            guard !Task.isCancelled else { return }
+            self?.finishSearchDiscovery(result, scope: scope)
         }
+    }
+
+    private func finishSearchDiscovery(_ result: Result<[SearchToolItem], Error>, scope: String) {
+        searchToolsTask = nil
+        guard case .loaded(var current) = state else { return }
+        current.isLoadingSearchTools = false
+        defer { state = .loaded(current) }
+        guard preferences.discovery.scope == scope else { return }
+        switch result {
+        case .success(let tools):
+            current.webSearchToolName = preferences.search.save(tools, current: preferences.search.name)
+            current.availableSearchTools = tools
+        case .failure(let error):
+            guard !(error is CancellationError) else { return }
+            current.searchToolsError = error.localizedDescription
+            logUseCase.execute(.init(.error, "FetchSearchTools failed type=\(type(of: error))"))
+        }
+    }
+
+    func cancelSearchDiscovery() {
+        searchToolsTask?.cancel()
+        searchToolsTask = nil
+    }
+
+    func reloadSearchCatalog(in current: inout LoadedState) {
+        cancelSearchDiscovery()
+        current.availableSearchTools = preferences.search.tools
+        current.webSearchToolName = preferences.search.name
+        current.isLoadingSearchTools = false
+        current.searchToolsError = nil
+    }
+
+    private func reloadAfterReset(fromAnotherWindow: Bool) {
+        invalidateCloudOperations()
+        canShowMemoryTip = false
+        guard fromAnotherWindow else {
+            loadSettings()
+            return
+        }
+        cancelServerChecks()
+        cancelSearchDiscovery()
+        mcpDiscoveryTask?.cancel()
+        mcpDiscoveryTask = nil
+        mcpDiscoveryGeneration += 1
+        observedMCPAuthorizationScope = preferences.discovery.scope
+        // The publishing window already refreshed shared state. Don't restart discovery in every window.
+        var settings = readSettings()
+        if case .loaded(let previous) = state {
+            settings.notificationPermissionStatus = previous.notificationPermissionStatus
+        }
+        state = .loaded(settings)
     }
 
     func resetApp() {
         guard case .loaded(var loadedState) = state else { return }
+        cancelSearchDiscovery()
+        loadedState.isLoadingSearchTools = false
         loadedState.resetErrorMessage = nil
         state = .loaded(loadedState)
         Task {
             do {
                 try await resetAppUseCase.execute()
-                loadSettings()
-                NotificationCenter.default.post(name: .appDataDidReset, object: nil)
+                reloadAfterReset(fromAnotherWindow: false)
+                resetEvents.publish(from: resetSource)
             } catch {
                 logUseCase.execute(.init(.error, "App data reset failed"))
                 guard case .loaded(var currentState) = state else { return }

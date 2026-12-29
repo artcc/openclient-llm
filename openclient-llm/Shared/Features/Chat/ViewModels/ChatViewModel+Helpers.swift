@@ -67,7 +67,7 @@ extension ChatViewModel {
         guard isActiveStream(assistantMessageId) else { return }
         stopBackgroundPersistenceCheckpoints()
         resetStreamingTextUpdates()
-        deviceTurn = nil
+        provisionalTurn = nil
         activeSkillRun = nil
         activeAssistantMessageId = nil
         streamTask = nil
@@ -113,7 +113,7 @@ extension ChatViewModel {
     func refreshContextUsage(in loadedState: inout LoadedState, calibratedPromptTokens: Int? = nil) {
         loadedState.deviceImageInputAllowed = canUseDeviceImages(in: loadedState)
         let tools = contextTools(for: loadedState)
-        loadedState.isBuiltInWebSearchEnabled = settingsManager.getIsBuiltInToolEnabled(.webSearch)
+        loadedState.isBuiltInWebSearchEnabled = preferences.builtIns.isEnabled(.webSearch)
         let profileContext = isPrivateChat ? "" : getUserProfileContextUseCase?.execute() ?? ""
         let memoryContext = isPrivateChat ? "" : getMemoryContextUseCase?.execute() ?? ""
         let requestPrompt = requestSystemPrompt(
@@ -211,22 +211,23 @@ extension ChatViewModel {
     }
 
     @discardableResult
-    func persistConversation(onSaved: ((Conversation) -> Void)? = nil) async -> Bool {
-        guard let snapshot = conversationForPersistence(onSaved: onSaved) else { return false }
+    func persistConversation() async -> Bool {
+        guard let snapshot = conversationForPersistence() else { return false }
         return await enqueuePersistence(of: snapshot).value.didPersist
     }
 
     @discardableResult
-    func scheduleConversationPersistence(onSaved: ((Conversation) -> Void)? = nil) -> Task<PersistenceResult, Never>? {
+    func scheduleConversationPersistence() -> Task<PersistenceResult, Never>? {
         // A favourite or settings change must not persist a provisional edit or truncated transcript.
-        guard deviceTurn == nil else { return nil }
-        guard let snapshot = conversationForPersistence(onSaved: onSaved) else { return nil }
+        guard provisionalTurn == nil else { return nil }
+        guard let snapshot = conversationForPersistence() else { return nil }
         return enqueuePersistence(of: snapshot)
     }
 
     struct PersistenceResult {
         let didPersist: Bool
-        let durableConversation: Conversation?
+        // A failed revision must not become the baseline for later queued changes.
+        let lastSave: (local: Conversation, durable: Conversation)?
     }
 
     private struct PersistenceSnapshot {
@@ -234,16 +235,13 @@ extension ChatViewModel {
         let submittedDraft: SubmittedDraft?
         let expectedBase: Conversation?
         let initialFolderID: UUID?
-        let onSaved: ((Conversation) -> Void)?
     }
 
-    private func conversationForPersistence(onSaved: ((Conversation) -> Void)?) -> PersistenceSnapshot? {
+    private func conversationForPersistence() -> PersistenceSnapshot? {
         guard !isPrivateChat else { return nil }
         guard case .loaded(var loadedState) = state,
               var conversation = loadedState.conversation else { return nil }
-        let expectedBase = queuedPersistenceConversation?.id == conversation.id
-            ? queuedPersistenceConversation
-            : persistenceBase
+        let expectedBase = persistenceBase?.id == conversation.id ? persistenceBase : nil
 
         conversation.messages = loadedState.messages
         conversation.systemPrompt = loadedState.systemPrompt
@@ -255,14 +253,14 @@ extension ChatViewModel {
         } else if let model = loadedState.selectedModel {
             conversation.modelId = model.id
         }
+        loadedState.exportedData = nil
         loadedState.conversation = conversation
         state = .loaded(loadedState)
         return PersistenceSnapshot(
             conversation: conversation,
             submittedDraft: loadedState.submittedDraft,
             expectedBase: expectedBase,
-            initialFolderID: initialFolderID,
-            onSaved: onSaved
+            initialFolderID: initialFolderID
         )
     }
 
@@ -283,7 +281,7 @@ extension ChatViewModel {
             }
             guard !Task.isCancelled, let self,
                   resetGeneration == persistenceResetGeneration else {
-                return PersistenceResult(didPersist: false, durableConversation: nil)
+                return PersistenceResult(didPersist: false, lastSave: nil)
             }
             return await persistSnapshot(
                 snapshot,
@@ -302,14 +300,14 @@ extension ChatViewModel {
         generation: Int,
         resetGeneration: Int
     ) async -> PersistenceResult {
+        let lastSave = previousResult?.lastSave?.durable.id == snapshot.conversation.id
+            ? previousResult?.lastSave : nil
         do {
-            let durableBase = previousResult?.durableConversation?.id == snapshot.conversation.id
-                ? previousResult?.durableConversation
-                : persistenceBase?.id == snapshot.conversation.id
-                    ? persistenceBase
-                    : snapshot.expectedBase
+            let currentBase = persistenceBase?.id == snapshot.conversation.id ? persistenceBase : nil
+            let durableBase = lastSave?.durable ?? currentBase ?? snapshot.expectedBase
             let submittedConversation: Conversation
-            if let localBase = snapshot.expectedBase, let durableBase, localBase != durableBase {
+            if let durableBase, durableBase != snapshot.expectedBase,
+               let localBase = lastSave?.local ?? snapshot.expectedBase, localBase != durableBase {
                 submittedConversation = try rebasePersistenceConversation(
                     snapshot.conversation,
                     base: localBase,
@@ -321,23 +319,23 @@ extension ChatViewModel {
             let persisted = try await saveConversationUseCase.execute(
                 submittedConversation,
                 expectedBase: durableBase,
-                creationPlacement: previousResult?.durableConversation?.id == submittedConversation.id
-                    ? nil : snapshot.initialFolderID.map(ConversationCreationPlacement.folder)
+                creationPlacement: lastSave == nil
+                    ? snapshot.initialFolderID.map(ConversationCreationPlacement.folder) : nil
             )
             guard !Task.isCancelled, resetGeneration == persistenceResetGeneration else {
-                return PersistenceResult(didPersist: false, durableConversation: nil)
+                return PersistenceResult(didPersist: false, lastSave: nil)
             }
-            snapshot.onSaved?(persisted)
+            recordSavedReplies(in: persisted, submitted: snapshot.conversation, generation: generation)
             applyPersistedConversation(persisted, submittedConversation: submittedConversation)
             clearSubmittedDraft(snapshot.submittedDraft, afterSaving: persisted)
-            NotificationCenter.default.post(name: .conversationDidUpdate, object: nil)
+            conversationEventsUseCase.publishUpdate()
             onConversationUpdated?()
             finishPersistenceIfCurrent(generation)
-            return PersistenceResult(didPersist: true, durableConversation: persisted)
+            return PersistenceResult(didPersist: true, lastSave: (snapshot.conversation, persisted))
         } catch {
             log(.init(.error, "persistConversation failed type=\(type(of: error))"))
             finishPersistenceIfCurrent(generation)
-            return PersistenceResult(didPersist: false, durableConversation: nil)
+            return PersistenceResult(didPersist: false, lastSave: lastSave)
         }
     }
 
@@ -387,6 +385,7 @@ extension ChatViewModel {
             && mergedConversation.contextSummaryCursorMessageId
                 == loadedState.conversation?.contextSummaryCursorMessageId
         let contextUsage = loadedState.contextUsage
+        loadedState.exportedData = nil
         loadedState.conversation = mergedConversation
         loadedState.messages = mergedConversation.messages
         cancelSpeechIfSourceChanged(in: &loadedState)
@@ -467,7 +466,7 @@ extension ChatViewModel {
             loadedState: loadedState, skills: activeSkillRun
         ).definitions
         if activeSkillRun == nil, loadedState.selectedModel?.mode != .imageGeneration,
-           allowsServerTools(in: loadedState), !skills.permissions.isEmpty, skills.isCurrent {
+           allowsServerTools(in: loadedState), skills.hasPermissions, skills.isCurrent {
             definitions.append(SkillTool.Operation.search.definition)
         }
         return definitions

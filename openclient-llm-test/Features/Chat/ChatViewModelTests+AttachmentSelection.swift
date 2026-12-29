@@ -14,11 +14,11 @@ extension ChatViewModelTests {
     func test_applySharedInput_deviceChat_retainsImageUntilAuthorizedAndRechecksOnSend() async throws {
         let local = LLMModel.appleDeviceModel(contextSize: 4_096)
         let vision = LLMModel(id: "vision", capabilities: [.vision], mode: .chat)
-        sut.settingsManager.setServerBaseURL("https://example.test")
-        sut.settingsManager.setSelectedVisionModelId(vision.id)
+        chatSettings.setServerBaseURL("https://example.test")
+        chatSettings.setSelectedVisionModelId(vision.id)
         sut.state = .loaded(.init(
             inputText: "Describe", selectedModel: local, availableModels: [local, vision],
-            modelCatalogScope: sut.settingsManager.getMCPAuthorizationScope()
+            modelCatalogScope: chatSettings.getMCPAuthorizationScope()
         ))
         let bytes = Data([1, 2, 3])
         let image = SharedChatInput.Attachment(data: bytes, fileName: "photo.jpg", type: .image)

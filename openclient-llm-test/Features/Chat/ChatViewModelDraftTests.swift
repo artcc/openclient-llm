@@ -176,6 +176,25 @@ final class ChatViewModelDraftTests: XCTestCase {
         XCTAssertTrue(try store.snapshot().isEmpty)
     }
 
+    func test_changes_anotherWindowSavesDraft_identifiesChangedChat() async throws {
+        let conversation = existingChat()
+        let sut = await openChat(conversation)
+        let changes = sut.manageChatDraftsUseCase.changes()
+        let received = expectation(description: "Draft change")
+        let observer = Task {
+            for await id in changes {
+                XCTAssertEqual(id, conversation.id)
+                received.fulfill()
+                return
+            }
+        }
+        defer { observer.cancel() }
+
+        try store.save(text: "Other window", for: conversation.id)
+
+        await fulfillment(of: [received], timeout: 2)
+    }
+
     func test_refreshDraft_afterDownload_updatesComposerUnlessLocalEditIsPending() async throws {
         let conversation = existingChat()
         let sut = await openChat(conversation)
@@ -217,18 +236,17 @@ final class ChatViewModelDraftTests: XCTestCase {
         let sut = ChatViewModel(
             conversation: conversation,
             isPrivateChat: isPrivate,
-            draftStore: store,
+            manageChatDraftsUseCase: ManageChatDraftsUseCase(store: store),
             fetchModelsUseCase: fetchModels,
-            attachmentRepository: MockAttachmentRepository(),
             streamMessageUseCase: MockStreamMessageUseCase(),
             saveConversationUseCase: MockSaveConversationUseCase(),
             getChatPreferencesUseCase: MockGetChatPreferencesUseCase(),
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
-            settingsManager: MockSettingsManager(),
+            preferences: .make(settings: MockSettingsManager(), attachments: MockAttachmentRepository()),
             resolveAudioModelIdsUseCase: MockResolveAudioModelIdsUseCase(),
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
             getMemoryContextUseCase: MockGetMemoryContextUseCase(),
-            memoryManager: MockMemoryManager(),
+            manageMemoryUseCase: ManageMemoryUseCase(manager: MockMemoryManager()),
             getConversationStartersUseCase: MockGetConversationStartersUseCase(),
             recordAudioUseCase: MockRecordAudioUseCase(),
             triggerHapticFeedbackUseCase: MockTriggerHapticFeedbackUseCase(),
@@ -248,6 +266,11 @@ final class ChatViewModelDraftTests: XCTestCase {
 }
 
 extension XCTestCase {
+    @MainActor
+    func makeDraftsUseCase() throws -> ManageChatDraftsUseCase {
+        ManageChatDraftsUseCase(store: try makeTemporaryChatDraftStore())
+    }
+
     func makeTemporaryChatDraftStore() throws -> ChatDraftStore {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

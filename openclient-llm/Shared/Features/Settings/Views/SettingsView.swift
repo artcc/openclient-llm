@@ -16,7 +16,6 @@ struct SettingsView: View {
     @Binding var requestedPresentation: SettingsPresentation?
 
     @State var viewModel: SettingsViewModel
-    @AppStorage(SettingsManager.messageBubbleColorKey) private var storedBubbleColor = MessageBubbleColor()
     @State var serverURL: String = ""
     @State var apiKey: String = ""
     @State var isAPIKeyVisible = false
@@ -33,12 +32,10 @@ struct SettingsView: View {
     @State private var showResetAlert = false
     @State var mcpServerSheet: MCPServerInfo?
     @State var presentedWebURL: WebDestination?
-    @State private var canShowMemoryTip = false
     @FocusState var focusedField: Field?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.tabListLayout) private var listLayout
     let liteLLMHintText = String(localized: "Optimised for LiteLLM. Any OpenAI-compatible server also works.")
-    private let settingsManager: SettingsManagerProtocol = SettingsManager()
 
     enum Field {
         case serverURL
@@ -86,7 +83,7 @@ private extension SettingsView {
             }
         }
         .sheet(isPresented: $isShowingVotice) {
-            Votice.feedbackView(theme: VoticeManager.feedbackTheme)
+            Votice.feedbackView(theme: .openClient)
         }
         .sheet(isPresented: $isShowingUserProfile) {
             UserProfileView()
@@ -104,9 +101,9 @@ private extension SettingsView {
             ToolsView()
         }
         .sheet(isPresented: $isShowingModelParameters) {
-            if let loadedState = currentLoadedState {
+            if currentLoadedState != nil {
                 ChatModelParametersView(
-                    configuration: loadedState.modelConfiguration,
+                    configuration: viewModel.storedModelConfiguration,
                     isGlobal: true,
                     onSave: { viewModel.send(.modelConfigurationChanged($0)) }
                 )
@@ -194,7 +191,6 @@ private extension SettingsView {
             isPresented: $showResetAlert
         ) {
             Button(String(localized: "Reset"), role: .destructive) {
-                canShowMemoryTip = false
                 viewModel.send(.resetConfirmed)
             }
             Button(String(localized: "Cancel"), role: .cancel) {}
@@ -209,7 +205,6 @@ private extension SettingsView {
                 serverURL = initialState.serverURL
                 apiKey = initialState.apiKey
             }
-            canShowMemoryTip = settingsManager.getHasEnoughConversationsForMemoryTip()
         }
         .task(id: isTipJarEnabled) {
             guard isTipJarEnabled else { return }
@@ -229,7 +224,7 @@ private extension SettingsView {
                 viewModel.send(.cloudAvailabilityRefresh)
             }
         }
-        .onChange(of: storedBubbleColor) {
+        .onChange(of: viewModel.storedBubbleColor) {
             viewModel.send(.messageBubbleColorRefreshed)
         }
         .onChange(of: viewModel.state) { _, newState in
@@ -291,6 +286,7 @@ private extension SettingsView {
             .formStyle(.grouped)
 #endif
         }
+        .onChange(of: loadedState.mcpDiscoveryScope) { mcpServerSheet = nil }
         .sheet(item: $mcpServerSheet) { server in
             mcpToolSheet(server: server, loadedState: loadedState)
         }
@@ -395,7 +391,7 @@ private extension SettingsView {
                 settingsDestinationLabel("Memory", systemImage: "brain.head.profile")
             }
             .buttonStyle(.plain)
-            .popoverTip(canShowMemoryTip ? AppTips.memory : nil)
+            .popoverTip(viewModel.canShowMemoryTip ? AppTips.memory : nil)
         } header: {
             Text(String(localized: "Personalization"))
         } footer: {
@@ -463,6 +459,33 @@ private extension SettingsView {
         guard case .loaded(let loadedState) = viewModel.state else { return nil }
         return loadedState
     }
+}
+
+private extension VoticeTheme {
+    @MainActor static let openClient = VoticeTheme(
+        colors: Votice.createAdvancedTheme(
+            primaryColor: .appAccent,
+            secondaryColor: .secondary,
+            accentColor: .appAccent,
+            destructiveColor: .red,
+            successColor: .green,
+            warningColor: .orange,
+            inProgressColor: .indigo
+        ).colors,
+        typography: VoticeTypography(
+            largeTitle: .largeTitle,
+            title: .title,
+            title2: .title2,
+            title3: .poppins(.semiBold, size: 20, relativeTo: .title3),
+            headline: .headline,
+            subheadline: .subheadline,
+            body: .body,
+            callout: .callout,
+            footnote: .footnote,
+            caption: .caption,
+            caption2: .caption2
+        )
+    )
 }
 
 #Preview { SettingsView(viewModel: SettingsViewModel()) }

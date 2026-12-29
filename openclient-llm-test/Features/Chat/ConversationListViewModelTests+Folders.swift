@@ -10,6 +10,31 @@ import XCTest
 @testable import openclient_llm
 
 extension ConversationListViewModelTests {
+    func test_changeFolders_resetDuringCreation_doesNotMoveDeletedConversations() async throws {
+        // Given
+        let chat = Conversation(modelId: "old")
+        sut = makeViewModel(state: .loaded(.init(conversations: [chat])))
+        let gate = TestAsyncGate()
+        let created = expectation(description: "Folder created before reset")
+        mockFolders.afterCreation = {
+            created.fulfill()
+            await gate.wait()
+        }
+        let change = try XCTUnwrap(sut.changeFolders(.create("Archive", moving: [chat.id])))
+        await fulfillment(of: [created], timeout: 2)
+
+        // When
+        mockFolders.snapshot = .init(folders: [], memberships: [])
+        await resetAndWaitForHistory()
+        await gate.open()
+        await change.value
+
+        // Then
+        XCTAssertTrue(mockFolders.snapshot.memberships.isEmpty)
+        XCTAssertFalse(sut.isSavingFolderChange)
+        XCTAssertNil(sut.folderIssue)
+    }
+
     func test_send_folderScope_filtersTagsAndPreservesHistoryOrderAndPinnedSection() async throws {
         let folder = ConversationFolder(id: UUID(), name: "Work", updatedAt: .now)
         let older = Conversation(modelId: "", tags: [.init(name: "work", color: .blue)], updatedAt: .distantPast)
@@ -156,6 +181,7 @@ extension ConversationListViewModelTests {
 @MainActor
 final class ListFolderStoreDouble: ConversationFolderRepositoryProtocol {
     var snapshot = ConversationFolderSnapshot(folders: [], memberships: [])
+    var afterCreation: (() async -> Void)?
     var failLoad = false
     var failMove = false
 
@@ -175,6 +201,7 @@ final class ListFolderStoreDouble: ConversationFolderRepositoryProtocol {
     func create(name: String) async throws -> ConversationFolder {
         let folder = ConversationFolder(id: UUID(), name: name, updatedAt: .now)
         snapshot = .init(folders: snapshot.folders + [folder], memberships: snapshot.memberships)
+        await afterCreation?()
         return folder
     }
     func rename(_ id: UUID, name: String) async throws { throw CocoaError(.featureUnsupported) }

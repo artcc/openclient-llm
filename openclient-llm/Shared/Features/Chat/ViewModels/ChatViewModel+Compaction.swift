@@ -95,11 +95,10 @@ private extension ChatViewModel {
         guard partition.messages.contains(where: { $0.attachments.contains { $0.type == .pdf } }) else {
             return context.messages
         }
-        let prepared = try await DeviceDocumentContext.prepare(
+        let prepared = try await preferences.media.documents(
             messages: context.messages,
             compactedCount: partition.compactedCount,
-            model: context.selectedModel,
-            repository: attachmentRepository
+            model: context.selectedModel
         )
         try Task.checkCancellation()
         guard isActiveStream(context.assistantId), case .loaded(var current) = state,
@@ -142,7 +141,9 @@ private extension ChatViewModel {
         summary: (text: String?, cursorMessageId: UUID?)
     ) async throws -> CompactedConversation {
         try Task.checkCancellation()
-        guard isActiveStream(sendContext.assistantId) else { throw CancellationError() }
+        guard isActiveStream(sendContext.assistantId), isTurnServerCurrent(sendContext) else {
+            throw CancellationError()
+        }
         let configuration = makeCompactionConfiguration(
             summary: summary,
             model: sendContext.selectedModel,
@@ -150,7 +151,10 @@ private extension ChatViewModel {
             systemPrompt: systemPrompt,
             tools: tools
         )
-        guard let compacted = try await makeCompactionUseCase(for: sendContext).execute(
+        let compaction = try compactConversationUseCase ?? preferences.turns.compact(
+            sendContext.route, devices: manageDeviceModelsUseCase
+        )
+        guard let compacted = try await compaction.execute(
             messages: ImageAttachmentContext.messagesForModel(messages, model: sendContext.selectedModel),
             configuration: configuration
         ), compactionCursorAdvanced(
@@ -161,6 +165,7 @@ private extension ChatViewModel {
             throw ChatContextError.automaticCompactionFailed
         }
         try Task.checkCancellation()
+        guard isTurnServerCurrent(sendContext) else { throw CancellationError() }
         try await persistPreflightCompaction(
             compacted,
             expectedSummary: summary.text,
@@ -247,8 +252,8 @@ private extension ChatViewModel {
         currentState.conversation?.contextSummaryCursorMessageId = compacted.cursorMessageId
         refreshContextUsage(in: &currentState)
         state = .loaded(currentState)
-        // The local checkpoint rolls back both the summary and the turn if the engine rejects the prompt.
-        guard deviceTurn == nil else { return }
+        // Saving a provisional replacement could delete attachments needed to restore the prior transcript.
+        guard provisionalTurn == nil else { return }
         try await savePendingSummary(pending)
         guard case .loaded(let persistedState) = state,
               isActiveStream(sendContext.assistantId),

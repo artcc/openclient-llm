@@ -349,7 +349,8 @@ extension TipJarViewModelTests {
     }
 
     func test_send_unverifiedSubscription_blocksSubscriptionPurchaseButAllowsRestoration() async {
-        let supporter = SupporterViewModel { _ in throw URLError(.notConnectedToInternet) }
+        let useCase = MockManageSupporterUseCase { _ in throw URLError(.notConnectedToInternet) }
+        let supporter = SupporterViewModel(manageSupporterUseCase: useCase)
         sut = TipJarViewModel(supporter: supporter, purchaseTipUseCase: mockUseCase)
         mockUseCase.productsResult = .success(makeSubscriptionProducts())
         sut.send(.viewAppeared)

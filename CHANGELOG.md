@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.8.15-build-170] - Unreleased
+## [1.8.15-build-171] - Unreleased
 
 ### Added
 
@@ -16,11 +16,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Appearance shows Theme first and sorts the remaining settings and color options alphabetically in the app’s language, with Custom last in the bubble color menu.
+- Message Bubble Color now uses an outlined speech bubble icon in Settings → Appearance.
 - Automatic App Store review requests now appear only on return to chat history after 10 successful replies across at least 3 days, at most once per version and at least 120 days apart.
+- Refactored ViewModels to access 13 Managers through injected UseCases.
+- UseCases now accept protocol-backed services for notification permissions, haptic feedback, audio playback and on-device model resets.
+- Chat now loads image and PDF previews off the main thread through `LoadAttachmentUseCase`.
+- Chat and history ViewModels now use injected UseCases to manage folders, save drafts and share conversation updates across windows.
+- Chat delegates Read Aloud, background transitions and MLX runtime resets to injected UseCases.
+- Settings, Launch, Home and Prompt Library now use injected UseCases for iCloud sync, shared announcements and external template changes.
+- Help disables the feature tips reset button until `ResetFeatureTipsUseCase` finishes.
+- Opened GitHub Issues to everyone for bug reports and feature requests while keeping pull requests restricted to maintainers.
 
 ### Fixed
 
 - Automatic text color improves the contrast of text and links against the message bubble, including the default blue.
+- Settings now ignores late web search tool lists that could restore cleared preferences after a reset or overwrite the selection after a server change.
+- Chat preserves unsent drafts and attachments when the composer reopens and refreshes remote model choices after a server change.
+- Fixed repeated MCP discovery requests between windows when one discovery succeeded and another failed.
+- Fixed lost chat changes after a failed save and premature review counts for incomplete saves.
+- Cancelled edits and regenerations now preserve the previous conversation, attachments and image tool reservations until dispatch.
+- Fixed branching from a visible message before the first save of a response.
+- Forks exclude provisional agent replies even when sync adds later messages.
+- Fixed history reloads overwriting recent edits or missing a selection change after deletion.
+- Backup imports now show the restored counts even if iCloud sync or a subsequent history refresh fails.
+- Fixed shared attachments disappearing when another window consumed a newer delivery.
+- PDF previews now open attachments held only in memory and show an error if the file cannot be loaded.
+- Fixed stale settings and history results reappearing after a reset in another window.
+- Fixed duplicate iCloud sync starts and stale sync controls across windows.
+- Fixed iCloud deletion retries so they preserve newer data and finish pending local cleanup.
+- Memory keeps the draft after a failed local save and offers a sync retry when the change was already saved locally.
+- Prompt Library keeps drafts after failed saves and distinguishes local saves from iCloud failures.
+- Fixed subscription status remaining stuck while checking a repeated offline estimate.
+
+### Security
+
+- Chat and Settings now reject MCP tool enablement and permission changes from an outdated catalog after the server or credentials change.
+- MCP edits now reject replaced tool definitions and preserve changes made in other windows.
+- Remote agents and image tools reject missing authorization and recheck access before dispatch.
+- Chat discards stale summaries and stops server speech requests when credentials change.
+- Chat no longer offers the previous conversation’s export after switching chats.
+- Fixed a risk of sharing the wrong conversation when two chats had the same title.
+- Reset and iCloud deletions now request removal of deleted conversations from Spotlight.
+- Onboarding no longer carries custom headers over to a different server.
+- Removed undecodable chat response content and prompt template titles from diagnostic logs.
 
 ## [1.8.10-build-169] - 2026-12-21
 

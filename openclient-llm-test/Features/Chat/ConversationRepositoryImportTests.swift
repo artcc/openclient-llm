@@ -11,6 +11,91 @@ import XCTest
 
 @MainActor
 final class ConversationRepositoryImportTests: XCTestCase {
+    func test_importBatch_localResetInProgress_rejectsBatchBeforeWriting() async throws {
+        // Given
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let gate = CloudCategoryOperationGate()
+        let repository = ConversationRepository(
+            settingsManager: MockSettingsManager(), cloudSyncManager: MockCloudSyncManager(),
+            baseDirectory: directory, categoryOperationGate: gate
+        )
+        let entered = expectation(description: "Reset owns the storage fence")
+        let finish = TestAsyncGate()
+        let reset = Task {
+            try await gate.fence {
+                entered.fulfill()
+                await finish.wait()
+            }
+        }
+        await fulfillment(of: [entered], timeout: 2)
+
+        // When
+        do {
+            _ = try await repository.importBatch([Conversation(modelId: "old")], organization: .init(
+                folders: [], memberships: []
+            ))
+            XCTFail("Import admitted during reset")
+        } catch {
+            XCTAssertEqual(error as? CloudSyncError, .operationFenced)
+        }
+        await finish.open()
+        try await reset.value
+
+        // Then
+        let local = try await repository.loadLocal()
+        XCTAssertTrue(local.isEmpty)
+    }
+
+    func test_importBatch_cancelledBeforeLocalWrite_keepsResetHistoryEmpty() async throws {
+        // Given
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storage = ConversationStorage(cloudSyncManager: MockCloudSyncManager(), baseDirectory: directory)
+        let gate = TestAsyncGate()
+        let importTask = Task {
+            await gate.wait()
+            return try await storage.importBatch([Conversation(modelId: "removed")])
+        }
+
+        // When
+        importTask.cancel()
+        await gate.open()
+        do {
+            _ = try await importTask.value
+            XCTFail("Cancelled import succeeded")
+        } catch is CancellationError {
+            // Then
+            let local = try await storage.loadLocal()
+            XCTAssertTrue(local.isEmpty)
+        }
+    }
+
+    func test_importBatch_downloadPendingAfterCommit_reportsSavedBatchAndKeepsLocalChat() async throws {
+        // Given
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let settings = MockSettingsManager()
+        settings.isCloudSyncEnabled = true
+        let cloud = MockCloudSyncManager()
+        cloud.loadConversationsHandler = { [weak cloud] in
+            if cloud?.loadConversationsCallCount == 2 { cloud?.pendingConversationDownloads = true }
+        }
+        let repository = ConversationRepository(
+            settingsManager: settings, cloudSyncManager: cloud, baseDirectory: directory
+        )
+        let chat = Conversation(modelId: "restored")
+
+        // When
+        let batch = try await repository.importBatch([chat], organization: .init(folders: [], memberships: []))
+
+        // Then
+        XCTAssertEqual(batch.synchronization, .pendingDownload)
+        XCTAssertEqual(batch.conversations.map(\.id), [chat.id])
+        let local = try await repository.loadLocal()
+        XCTAssertEqual(local.map(\.id), [chat.id])
+    }
+
     func test_importBatch_afterRemoteFuturePurge_keepsChatMembershipAndEmptyFolderOnBothDevices() async throws {
         // Given
         let harness = try TwoDeviceCloudHarness()

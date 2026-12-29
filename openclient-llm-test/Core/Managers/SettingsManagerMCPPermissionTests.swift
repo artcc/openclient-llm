@@ -38,6 +38,44 @@ final class SettingsManagerMCPPermissionTests: XCTestCase {
 
     // MARK: - Tests
 
+    func test_discovery_twoWindows_adoptSuccessAndFailureWithoutRepeatingRequests() async {
+        let first = MockFetchMCPToolsUseCase()
+        let second = MockFetchMCPToolsUseCase()
+        let tool = MCPToolInfo(name: "tool", description: "", serverId: "s", serverName: "S", inputSchema: nil)
+        first.result = MCPDiscoveryResult(
+            servers: [MCPServerInfo(serverId: "s", serverName: "S", description: nil, allowedTools: nil)],
+            tools: [tool]
+        )
+        second.result = MCPDiscoveryResult(servers: [], tools: [], errorMessage: "Offline")
+        let settings = SettingsViewModel(
+            state: .loaded(.init()), fetchMCPToolsUseCase: first, preferences: .make(settings: sut)
+        )
+        let other = SettingsViewModel(
+            state: .loaded(.init()), fetchMCPToolsUseCase: second, preferences: .make(settings: sut)
+        )
+        settings.fetchMCPTools()
+        await settings.mcpDiscoveryTask?.value
+        for _ in 0..<100 {
+            if case .loaded(let state) = other.state, state.availableMCPTools == [tool] { break }
+            if second.executeCallCount > 0 { break }
+            await Task.yield()
+        }
+        guard case .loaded(let state) = other.state else { return XCTFail("Missing settings") }
+        XCTAssertEqual(state.availableMCPTools, [tool])
+        XCTAssertEqual(second.executeCallCount, 0)
+        other.fetchMCPTools()
+        await other.mcpDiscoveryTask?.value
+        for _ in 0..<100 {
+            if case .loaded(let state) = settings.state, state.failedMCPServerIds == ["s"] { break }
+            await Task.yield()
+        }
+        guard case .loaded(let updated) = settings.state else { return XCTFail("Missing settings") }
+        XCTAssertEqual(updated.failedMCPServerIds, ["s"])
+        XCTAssertEqual(first.executeCallCount, 1)
+        XCTAssertEqual(second.executeCallCount, 1)
+        XCTAssertEqual(sut.getPublishedMCPToolDiscoveryRevision(), 2)
+    }
+
     func test_getMCPToolPermission_withoutStoredValue_returnsAsk() {
         // Given
         let permissionKey = "tool-key"
@@ -297,6 +335,9 @@ final class SettingsManagerMCPPermissionTests: XCTestCase {
         XCTAssertEqual(sut.getCustomHeaders(), previous)
     }
 
+}
+
+extension SettingsManagerMCPPermissionTests {
     func test_publishMCPToolDiscovery_olderCompletionDoesNotReplaceNewerCompletion() {
         // Given
         let toolId = MCPToolInfo.identifier(serverId: "server", name: "tool")

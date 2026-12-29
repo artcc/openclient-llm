@@ -32,7 +32,22 @@ enum ShareExtensionStore {
     static func save(_ item: ShareExtensionItem) throws {
         guard let container = containerURL else { return }
         let data = try JSONEncoder().encode(item)
-        try data.write(to: container.appendingPathComponent(pendingItemFileName), options: .atomic)
+        // Coordinate with the containing app's conditional removal of this same inbox file.
+        var coordinationError: NSError?
+        var writeError: Error?
+        NSFileCoordinator().coordinate(
+            writingItemAt: container.appendingPathComponent(pendingItemFileName),
+            options: .forReplacing,
+            error: &coordinationError
+        ) { url in
+            do {
+                try data.write(to: url, options: .atomic)
+            } catch {
+                writeError = error
+            }
+        }
+        if let coordinationError { throw coordinationError }
+        if let writeError { throw writeError }
     }
 
     /// Copies raw attachment bytes to the `SharePending/` folder inside the App Group container.

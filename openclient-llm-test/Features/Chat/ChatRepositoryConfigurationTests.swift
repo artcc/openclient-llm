@@ -36,6 +36,17 @@ final class ChatRepositoryConfigurationTests: XCTestCase {
         }
     }
 
+    func test_streamMessage_malformedChunk_preservesFollowingTokens() async throws {
+        let api = MockAPIClient()
+        api.streamChunks = [Data("malformed".utf8), try AgentStreamingFixture.chunk(content: "Hello", finish: "stop")]
+        let sut = ChatRepository(apiClient: api, attachmentRepository: MockAttachmentRepository())
+        var tokens: [String] = []
+        for try await chunk in sut.streamMessage(messages: [], model: "chat", parameters: .default) {
+            if case .token(let token) = chunk { tokens.append(token) }
+        }
+        XCTAssertEqual(tokens, ["Hello"])
+    }
+
     func test_streamMessage_defaultConfiguration_omitsModalities() async throws {
         // Given
         let apiClient = MockAPIClient()

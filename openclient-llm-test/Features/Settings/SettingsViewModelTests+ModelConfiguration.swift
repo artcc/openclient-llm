@@ -10,6 +10,15 @@ import XCTest
 @testable import openclient_llm
 
 extension SettingsViewModelTests {
+    func test_preferencesChangedInAnotherWindow_pickerAndEditorReadLatestValues() {
+        sut.send(.viewAppeared)
+        let configuration = ChatModelConfiguration(parameters: ModelParameters(maxTokens: 1024))
+        mockSettingsManager.globalChatModelConfiguration = configuration
+        mockSettingsManager.appTheme = .dark
+        XCTAssertEqual(sut.storedModelConfiguration, configuration)
+        XCTAssertEqual(sut.storedTheme, .dark)
+    }
+
     func test_viewAppeared_loadsGlobalModelConfiguration() {
         let configuration = ChatModelConfiguration(parameters: ModelParameters(maxTokens: 4096))
         mockSettingsManager.globalChatModelConfiguration = configuration

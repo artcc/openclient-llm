@@ -39,7 +39,13 @@ struct SaveServerConfigurationUseCase: SaveServerConfigurationUseCaseProtocol {
 
     @discardableResult
     func execute(serverURL: String, apiKey: String, customHeaders: [ServerHTTPHeader]?) -> Bool {
-        execute(
+        // Another window may have configured headers since onboarding started.
+        let storedURL = settingsManager.getServerBaseURL()
+        if customHeaders == nil,
+           MCPToolInfo.normalizedServerURL(storedURL) != MCPToolInfo.normalizedServerURL(serverURL) {
+            return execute(serverURL: serverURL, apiKey: apiKey, customHeaders: [], chatIDHeaderName: nil)
+        }
+        return execute(
             serverURL: serverURL, apiKey: apiKey,
             customHeaders: customHeaders, chatIDHeaderName: settingsManager.getChatIDHeaderName()
         )

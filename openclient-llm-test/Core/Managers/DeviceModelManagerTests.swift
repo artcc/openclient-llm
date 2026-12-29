@@ -239,31 +239,45 @@ final class DeviceModelManagerTests: XCTestCase {
         XCTAssertEqual(manager.entries.last?.phase, .available)
         XCTAssertEqual(manager.readyModels.map(\.id), [LLMModel.appleDeviceID])
     }
+}
 
-    func test_send_pauseAndResume_keepsOriginalPlanAndMakesOnlyCompletedModelReady() async throws {
+extension DeviceModelManagerTests {
+    func test_send_pauseAndResumeAcrossWindows_keepsOriginalPlanAndMakesOnlyCompletedModelReady() async throws {
         let started = expectation(description: "Transfer started")
         let partial = try installation(offer).plan
         let store = Store(partials: [partial], waitForCancellation: started)
         let manager = makeManager(store)
         offers = [offer]
         await manager.refresh()
-        let entry = try XCTUnwrap(manager.entries.first { $0.offer == offer })
-        let installing = try XCTUnwrap(manager.send(.install, for: entry))
+        func window() -> ModelsViewModel {
+            ModelsViewModel(
+                fetchModelsUseCase: MockFetchModelsUseCase(), preferences: .make(settings: MockSettingsManager()),
+                manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: manager)
+            )
+        }
+        let second = window()
+        let entry = try XCTUnwrap(second.deviceEntries.first { $0.offer == offer })
+        window().send(.deviceModelAction(.install, entry))
+        let installing = try XCTUnwrap(manager.transfers[offer.repoID]?.task)
         let updated = expectation(description: "Storage reflects resumed download")
-        withObservationTracking { XCTAssertEqual(manager.totalBytes, 1) } onChange: { updated.fulfill() }
+        withObservationTracking { XCTAssertEqual(second.deviceStorageBytes, 1) } onChange: { updated.fulfill() }
         await fulfillment(of: [started, updated], timeout: 1)
-        XCTAssertEqual(manager.totalBytes, 25)
+        XCTAssertEqual(second.deviceStorageBytes, 25)
 
-        let active = try XCTUnwrap(manager.entries.first { $0.offer == offer })
-        manager.send(.pause, for: active)
+        let active = try XCTUnwrap(second.deviceEntries.first { $0.offer == offer })
+        XCTAssertEqual(active.phase, .downloading(25))
+        second.send(.deviceModelAction(.pause, active))
         await store.releaseTransfer()
         await installing.value
 
-        let paused = try XCTUnwrap(manager.entries.first { $0.offer == offer })
+        let paused = try XCTUnwrap(second.deviceEntries.first { $0.offer == offer })
         XCTAssertEqual(paused.phase, .paused)
         XCTAssertEqual(paused.plan, partial)
         XCTAssertNil(manager.directory(for: entry.id))
-        await manager.send(.install, for: paused)?.value
+        second.send(.deviceModelAction(.install, paused))
+        let resumed = try XCTUnwrap(manager.transfers[offer.repoID]?.task)
+        await resumed.value
+        XCTAssertEqual(second.deviceEntries.first { $0.offer == offer }?.phase, .installed)
         XCTAssertNotNil(manager.directory(for: entry.id))
     }
 
@@ -334,7 +348,10 @@ final class DeviceModelManagerTests: XCTestCase {
         let settings = MockSettingsManager()
         let fetch = MockFetchModelsUseCase()
         fetch.result = .failure(APIError.serverUnreachable)
-        let viewModel = ModelsViewModel(fetchModelsUseCase: fetch, settingsManager: settings, deviceModels: manager)
+        let viewModel = ModelsViewModel(
+            fetchModelsUseCase: fetch, preferences: .make(settings: settings),
+            manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: manager)
+        )
 
         viewModel.send(.modelTapped(apple))
         await viewModel.refreshAsync()

@@ -35,6 +35,7 @@ final class HomeViewModel {
     private(set) var isPrivateChatRequested: Bool = false
 
     var pendingReviewRequestID: UUID? { manageAppReviewUseCase.pendingRequestID }
+    var hasExternalEntry: Bool { manageLaunchAnnouncementsUseCase.hasExternalEntry }
 
     var pendingShortcutAction: ShortcutAction? {
         manageShortcutsUseCase.pendingAction
@@ -51,6 +52,7 @@ final class HomeViewModel {
     private let getSelectedModelUseCase: GetSelectedModelUseCaseProtocol
     private let loadConversationsUseCase: LoadConversationsUseCaseProtocol
     private let manageAppReviewUseCase: ManageAppReviewUseCaseProtocol
+    private let manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCaseProtocol
     private let manageShortcutsUseCase: ManageShortcutsUseCaseProtocol
     private let receiveShareUseCase: ReceiveShareUseCaseProtocol
     private let resolveURLSchemeUseCase: ResolveURLSchemeUseCaseProtocol
@@ -63,6 +65,7 @@ final class HomeViewModel {
         getSelectedModelUseCase: GetSelectedModelUseCaseProtocol = GetSelectedModelUseCase(),
         loadConversationsUseCase: LoadConversationsUseCaseProtocol = LoadConversationsUseCase(),
         manageAppReviewUseCase: ManageAppReviewUseCaseProtocol = ManageAppReviewUseCase(),
+        manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCaseProtocol = ManageLaunchAnnouncementsUseCase(),
         manageShortcutsUseCase: ManageShortcutsUseCaseProtocol = ManageShortcutsUseCase(),
         receiveShareUseCase: ReceiveShareUseCaseProtocol = ReceiveShareUseCase(),
         resolveURLSchemeUseCase: ResolveURLSchemeUseCaseProtocol = ResolveURLSchemeUseCase(),
@@ -72,6 +75,7 @@ final class HomeViewModel {
         self.getSelectedModelUseCase = getSelectedModelUseCase
         self.loadConversationsUseCase = loadConversationsUseCase
         self.manageAppReviewUseCase = manageAppReviewUseCase
+        self.manageLaunchAnnouncementsUseCase = manageLaunchAnnouncementsUseCase
         self.manageShortcutsUseCase = manageShortcutsUseCase
         self.receiveShareUseCase = receiveShareUseCase
         self.resolveURLSchemeUseCase = resolveURLSchemeUseCase

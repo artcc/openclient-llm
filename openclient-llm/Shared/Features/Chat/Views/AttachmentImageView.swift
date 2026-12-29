@@ -24,53 +24,33 @@ struct AttachmentImageView: View {
     var thumbnailSize: CGFloat = 175
     var onReattach: (() -> Void)?
 
-    private let repository: AttachmentRepositoryProtocol
-
-    @State private var loadedData: Data?
-    @State private var isLoaded: Bool = false
+    @State private var viewModel = AttachmentPreviewViewModel()
     @State private var showPreview: Bool = false
 #if os(macOS)
     @State private var imageToExport: Data?
 #endif
 
-    // MARK: - Init
-
-    init(
-        attachment: ChatMessage.Attachment,
-        thumbnailSize: CGFloat = 175,
-        onReattach: (() -> Void)? = nil,
-        repository: AttachmentRepositoryProtocol = AttachmentRepository()
-    ) {
-        self.attachment = attachment
-        self.thumbnailSize = thumbnailSize
-        self.onReattach = onReattach
-        self.repository = repository
-    }
-
     // MARK: - View
 
     var body: some View {
         Group {
-            if let data = loadedData {
+            switch viewModel.state {
+            case .loaded(let data):
                 thumbnail(data: data)
-            } else if isLoaded {
+            case .failed:
                 fallbackCard
-            } else {
+            case .loading:
                 loadingPlaceholder
             }
         }
-        .task(id: attachment.id) {
-            guard loadedData == nil else { return }
-            loadedData = attachment.transientData ?? (try? repository.load(attachment: attachment))
-            isLoaded = true
-        }
+        .task(id: attachment.id) { await viewModel.load(attachment) }
         .sheet(isPresented: $showPreview) {
-            if let data = loadedData {
+            if case .loaded(let data) = viewModel.state {
                 ImagePreviewView(data: data)
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            if let onReattach, loadedData != nil {
+            if let onReattach, case .loaded = viewModel.state {
                 Button(action: onReattach) {
                     Image(systemName: "plus.circle.fill")
                         .font(.title3)

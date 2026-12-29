@@ -49,9 +49,9 @@ struct LaunchView: View {
         }
         .task(id: scenePhase) {
             if scenePhase == .active {
-                await DeviceModelManager.shared.refresh()
+                await viewModel.sceneBecameActive()
             } else if scenePhase == .background {
-                await MLXChatRepository.releaseIdleModel()
+                await viewModel.sceneEnteredBackground()
             }
         }
         .onDisappear { viewModel.send(.viewDisappeared) }

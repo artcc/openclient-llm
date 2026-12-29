@@ -146,7 +146,7 @@ final class ChatViewModelImageContextTests: XCTestCase {
                 selectedModel: model,
                 availableModels: [model]
             )),
-            settingsManager: MockSettingsManager(),
+            preferences: .make(settings: MockSettingsManager()),
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
             getMemoryContextUseCase: MockGetMemoryContextUseCase()
         )

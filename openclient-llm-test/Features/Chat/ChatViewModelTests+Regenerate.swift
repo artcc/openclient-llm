@@ -15,6 +15,56 @@ import XCTest
 extension ChatViewModelTests {
     // MARK: - regenerateLastResponse
 
+    func test_send_credentialsChangedBeforeNotification_reloadsInsteadOfSendingToNewServer() async {
+        let model = LLMModel(id: "first")
+        sut.state = .loaded(.init(
+            inputText: "Unsent", selectedModel: model, availableModels: [model],
+            modelCatalogScope: chatSettings.mcpAuthorizationScope
+        ))
+        mockFetchModels.result = .success([LLMModel(id: "second")])
+        chatSettings.setAPIKey("replacement")
+        sut.send(.sendTapped)
+        await sut.loadTask?.value
+        await sut.streamTask?.value
+
+        guard case .loaded(let current) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertEqual(current.inputText, "Unsent")
+        XCTAssertEqual(current.selectedModel?.id, "second")
+        XCTAssertTrue(current.messages.isEmpty)
+        XCTAssertTrue(mockStreamMessage.receivedMessages.isEmpty)
+    }
+
+    func test_replacement_credentialsChangeBeforeDispatch_restoresOriginalTranscript() async {
+        let model = LLMModel(id: "chat", capabilities: [.imageGeneration])
+        var question = ChatMessage(role: .user, content: "Question")
+        question.imageGenerationAttempted = true
+        question.imageOperationAttempted = .generation
+        let answer = ChatMessage(role: .assistant, content: "Answer")
+        let original = Conversation(modelId: model.id, messages: [question, answer])
+        for edit in [false, true] {
+            sut.state = .loaded(.init(
+                conversation: original, messages: original.messages, selectedModel: model, availableModels: [model],
+                modelCatalogScope: chatSettings.mcpAuthorizationScope
+            ))
+            if edit {
+                sut.editAndResend(id: question.id, newContent: "Edited")
+            } else {
+                sut.regenerateLastResponse()
+            }
+            chatSettings.mcpAuthorizationScope = UUID().uuidString
+            await sut.streamTask?.value
+            _ = await sut.persistenceTask?.value
+
+            guard case .loaded(let current) = sut.state else { return XCTFail("Missing chat") }
+            XCTAssertFalse(current.isStreaming)
+            XCTAssertEqual(current.messages, original.messages)
+            XCTAssertEqual(current.messages.first?.imageGenerationAttempted, true)
+            XCTAssertEqual(current.messages.first?.imageOperationAttempted, .generation)
+            XCTAssertEqual(mockSaveConversation.savedConversations.last?.messages, original.messages)
+            XCTAssertTrue(mockStreamMessage.receivedMessages.isEmpty)
+        }
+    }
+
     func test_send_regenerateLastResponse_removesLastAssistantAndRestreams() async throws {
         // Given
         mockFetchModels.result = .success([LLMModel(id: "gpt-4")])

@@ -72,11 +72,14 @@ extension ConversationStorage {
         try validateRecoveryConversations()
     }
 
-    func purgeLocalData(through marker: CloudPurgeMarker) throws {
+    func purgeLocalData(through marker: CloudPurgeMarker, onCommit: @Sendable ([UUID]) -> Void = { _ in }) throws {
         try Task.checkCancellation()
         try ensureDirectoryExists()
         let plan = try makeLocalPurgePlan(through: marker)
         try applyLocalPurge(plan, through: marker)
+        // A retry after a recovery failure can no longer discover the committed IDs.
+        onCommit(plan.staleConversationIds)
+        try finishDraftRemoval()
         try manageFolderRecovery(purgeThrough: marker.deletedAt)
         let deleted = Set(plan.staleConversationIds)
         try manageDraftRecovery { $0.updatedAt <= marker.deletedAt || deleted.contains($0.conversationId) }
@@ -139,7 +142,6 @@ private extension ConversationStorage {
             try transaction.rollback()
             throw error
         }
-        try finishDraftRemoval()
     }
 
     func removeStaleLocalData(_ plan: LocalPurgePlan) throws {

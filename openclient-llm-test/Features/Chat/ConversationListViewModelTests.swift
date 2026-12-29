@@ -25,6 +25,8 @@ final class ConversationListViewModelTests: XCTestCase {
     var mockExportBackup: MockExportBackupUseCase!
     var mockImportConversations: MockImportConversationsUseCase!
     var mockFolders: ListFolderStoreDouble!
+    let historyEvents = NotificationCenter()
+    var resetEvents: AppDataResetEventsUseCase { AppDataResetEventsUseCase(center: historyEvents) }
 
     // MARK: - Setup
 
@@ -45,21 +47,32 @@ final class ConversationListViewModelTests: XCTestCase {
         sut = makeViewModel()
     }
 
-    func makeViewModel(state: ConversationListViewModel.State = .loading) -> ConversationListViewModel {
+    func makeViewModel(
+        state: ConversationListViewModel.State = .loading,
+        load: LoadConversationsUseCaseProtocol? = nil,
+        delete: DeleteConversationUseCaseProtocol? = nil,
+        fetch: FetchModelsUseCaseProtocol? = nil,
+        export: ExportBackupUseCaseProtocol? = nil,
+        retryDelays: [Duration] = [.zero]
+    ) -> ConversationListViewModel {
         ConversationListViewModel(
             state: state,
-            loadConversationsUseCase: mockLoadConversations,
-            deleteConversationUseCase: mockDeleteConversation,
+            loadConversationsUseCase: load ?? mockLoadConversations,
+            deleteConversationUseCase: delete ?? mockDeleteConversation,
             pinConversationUseCase: mockPinConversation,
             updateConversationTagsUseCase: mockUpdateTags,
             renameConversationUseCase: mockRenameConversation,
-            fetchModelsUseCase: mockFetchModels,
+            fetchModelsUseCase: fetch ?? mockFetchModels,
             syncConversationsUseCase: mockSyncConversations,
-            exportBackupUseCase: mockExportBackup,
+            exportBackupUseCase: export ?? mockExportBackup,
             importConversationsUseCase: mockImportConversations,
-            settingsManager: mockSettingsManager,
-            folderRepository: mockFolders,
-            cloudRetryDelays: [.zero]
+            getChatPreferencesUseCase: GetChatPreferencesUseCase(settingsManager: mockSettingsManager),
+            cloudSettings: ManageCloudSyncSettingsUseCase(settings: mockSettingsManager, center: historyEvents),
+            resetEvents: resetEvents,
+            manageMemoryTipUseCase: ManageMemoryTipUseCase(settings: mockSettingsManager),
+            manageFoldersUseCase: ManageConversationFoldersUseCase(repository: mockFolders),
+            conversationEventsUseCase: ConversationEventsUseCase(center: historyEvents),
+            cloudRetryDelays: retryDelays
         )
     }
 

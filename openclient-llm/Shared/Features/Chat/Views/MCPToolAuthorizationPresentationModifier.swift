@@ -25,14 +25,14 @@ struct MCPToolAuthorizationPresentationModifier: ViewModifier {
                 }
             }
             .sheet(isPresented: sheetBinding) {
-                if let batch = viewModel.mcpAuthorizationCoordinator.pendingBatch {
+                if let batch = viewModel.pendingMCPBatch {
                     sheetAuthorization(batch)
                 }
             }
             .onChange(of: scenePhase) { _, newPhase in
 #if os(iOS)
                 if newPhase == .background,
-                   viewModel.mcpAuthorizationCoordinator.pendingBatch != nil {
+                   viewModel.pendingMCPBatch != nil {
                     viewModel.send(.stopStreamingTapped)
                 }
 #endif
@@ -56,7 +56,7 @@ extension View {
 
 private extension MCPToolAuthorizationPresentationModifier {
     var pendingBatch: MCPToolAuthorizationBatch? {
-        viewModel.mcpAuthorizationCoordinator.pendingBatch
+        viewModel.pendingMCPBatch
     }
 
     var sheetBinding: Binding<Bool> {
@@ -83,8 +83,8 @@ private extension MCPToolAuthorizationPresentationModifier {
         MCPToolAuthorizationView(
             batch: batch,
             compact: compact,
-            submissionError: viewModel.mcpAuthorizationCoordinator.submissionError,
-            conflictedPermissionKeys: viewModel.mcpAuthorizationCoordinator.conflictedPermissionKeys,
+            submissionError: viewModel.mcpSubmissionError,
+            conflictedPermissionKeys: viewModel.conflictedMCPKeys,
             onDecision: { requestId, decision in
                 viewModel.send(.mcpAuthorizationDecision(
                     batchId: batch.id,

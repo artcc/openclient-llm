@@ -358,3 +358,62 @@ final class CloudDataManagementViewModelTests: XCTestCase {
         XCTFail("Condition was not satisfied", file: file, line: line)
     }
 }
+
+// MARK: - Purge retries
+
+extension CloudDataManagementViewModelTests {
+    func test_retryDeletionTapped_interruptedPurge_preservesRetryAfterAnotherReadFailure() async {
+        // Given
+        let previous = CloudPurgeMarker(id: UUID(), deletedAt: Date(timeIntervalSince1970: 100))
+        useCase.operationError = InterruptedCloudDeletion(
+            previousMarker: previous,
+            underlyingError: CocoaError(.fileWriteUnknown)
+        )
+        useCase.inventoryResult = emptyInventory()
+        sut.send(.deleteAllRequested)
+        sut.send(.deletionConfirmed)
+        await waitUntil { self.sut.operationState == .failed }
+        useCase.operationError = CocoaError(.fileReadUnknown)
+        sut.send(.retryDeletionTapped)
+        await waitUntil { self.sut.operationState == .failed }
+        useCase.operationError = nil
+
+        // When
+        sut.send(.retryDeletionTapped)
+        await waitUntil { self.sut.state == .empty }
+
+        // Then
+        XCTAssertEqual(sut.operationState, .succeeded)
+        XCTAssertEqual(useCase.retriedInterruptions.map(\.previousMarker), [previous, previous])
+        XCTAssertEqual(useCase.deleteAllCallCount, 1)
+    }
+
+    func test_retryDeletionTapped_stillPartial_refreshesInventoryAndKeepsRemainingFailureVisible() async {
+        // Given
+        let marker = useCase.deletionResult.marker
+        var outcomes = useCase.deletionResult.outcomes
+        outcomes[.profile] = .failed(.fileAccess)
+        outcomes[.memory] = .failed(.pendingDownload)
+        useCase.deletionResult = CloudDeletionResult(marker: marker, outcomes: outcomes)
+        var categories = emptyInventory().categories
+        categories[.profile] = .available(.profileCount(1))
+        useCase.inventoryResult = CloudDataInventory(categories: categories)
+        sut.send(.deleteAllRequested)
+        sut.send(.deletionConfirmed)
+        await waitUntil { self.sut.operationState == .partiallyFailed([.personalContext, .memory]) }
+        guard case .loaded(let initial) = sut.state else { return XCTFail("Expected refreshed inventory") }
+        XCTAssertEqual(initial.sections.first { $0.category == .personalContext }?.items.count, 1)
+        outcomes[.profile] = .deleted
+        useCase.retryResult = CloudDeletionResult(marker: marker, outcomes: outcomes)
+        useCase.inventoryResult = emptyInventory()
+
+        // When
+        sut.send(.retryDeletionTapped)
+        await waitUntil { self.sut.operationState == .partiallyFailed([.memory]) }
+
+        // Then
+        guard case .loaded(let state) = sut.state else { return XCTFail("Expected visible retry") }
+        XCTAssertTrue(state.sections.allSatisfy(\.items.isEmpty))
+        XCTAssertEqual(useCase.inventoryCallCount, 2)
+    }
+}

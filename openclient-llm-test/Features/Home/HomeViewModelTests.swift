@@ -43,6 +43,26 @@ final class HomeViewModelTests: XCTestCase {
         try await super.tearDown()
     }
 
+    func test_hasExternalEntry_anotherWindowReceivesLink_reflectsSharedSession() async {
+        let session = LaunchAnnouncementSession()
+        let settings = MockSettingsManager()
+        let otherWindow = ManageLaunchAnnouncementsUseCase(settings: settings, session: session)
+        sut = HomeViewModel(
+            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(settings: settings, session: session)
+        )
+        let changed = expectation(description: "External entry invalidated news visibility")
+        withObservationTracking {
+            XCTAssertFalse(sut.hasExternalEntry)
+        } onChange: {
+            changed.fulfill()
+        }
+
+        otherWindow.recordExternalEntry()
+
+        await fulfillment(of: [changed], timeout: 1)
+        XCTAssertTrue(sut.hasExternalEntry)
+    }
+
     // MARK: - App reviews
 
     func test_makeChatViewModel_sharesWindowVisitAndHonorsHistoryInteraction() throws {
@@ -456,8 +476,10 @@ private final class TestShares: ShareManagerProtocol {
 
     func loadAttachmentData(_ attachment: ShareExtensionItem.Attachment) -> Data? { data[attachment.relativePath] }
 
+    func release(_ item: ShareExtensionItem) {}
+
     func clear(_ item: ShareExtensionItem) {
-        if self.item?.createdAt == item.createdAt { self.item = nil }
+        if self.item == item { self.item = nil }
         for attachment in item.attachments { data.removeValue(forKey: attachment.relativePath) }
     }
 }

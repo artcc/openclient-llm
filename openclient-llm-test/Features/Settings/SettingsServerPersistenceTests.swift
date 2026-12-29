@@ -20,12 +20,13 @@ final class SettingsServerPersistenceTests: XCTestCase {
             saveServerConfigurationUseCase: saveConfiguration,
             fetchSearchToolsUseCase: MockFetchSearchToolsUseCase(),
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
-            settingsManager: MockSettingsManager(),
+            preferences: .make(settings: MockSettingsManager()),
             synchronizeAppDataUseCase: MockSynchronizeAppDataUseCase(),
-            cloudSyncCoordinator: MockEnableCloudSyncUseCase(),
-            userProfileManager: MockUserProfileManager(),
-            cloudSyncRuntimeStore: CloudSyncRuntimeStore(),
-            cloudAccountAssociation: MockCloudAccountAssociation()
+            manageCloudSyncRuntimeUseCase: ManageCloudSyncRuntimeUseCase(
+                coordinator: MockEnableCloudSyncUseCase(), store: CloudSyncRuntimeStore(),
+                account: MockCloudAccountAssociation()
+            ),
+            manageUserProfileUseCase: ManageUserProfileUseCase(manager: MockUserProfileManager())
         )
 
         // When

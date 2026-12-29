@@ -5,8 +5,10 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please write the issue title and description in English.
-        Search existing issues first and add other relevant labels whenever you have permission.
+        [Search existing issues](https://github.com/artcc/openclient-llm/issues?q=is%3Aissue) before reporting a bug.
+        Please write the title and description in English.
+
+        **This report will be public.** Remove credentials, private URLs, chat content, and personal data from your report and attachments.
   - type: textarea
     id: description
     attributes:

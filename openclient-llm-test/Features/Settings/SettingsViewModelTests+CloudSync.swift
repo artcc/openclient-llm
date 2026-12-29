@@ -11,7 +11,60 @@ import XCTest
 
 @MainActor
 extension SettingsViewModelTests {
+    func test_lastSuccessfulCloudSyncAt_externalSync_readsUpdatedDateWithoutReloading() {
+        sut.send(.viewAppeared)
+        XCTAssertNil(sut.lastSuccessfulCloudSyncAt)
+        let date = Date(timeIntervalSince1970: 1234)
+        mockSettingsManager.setLastSuccessfulCloudSyncDate(date)
+        XCTAssertEqual(sut.lastSuccessfulCloudSyncAt, date)
+    }
+
     // MARK: - Toggle
+
+    func test_toggle_withLiveIntentNotifications_coordinatesOnceAndInvalidatesOtherWindow() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsManager(defaults: defaults, keychainManager: MockKeychainManager())
+        let cloud = MockCloudSyncManager()
+        cloud.cloudAvailable = false
+        let coordinator = ConversationCloudObserver(
+            settingsManager: settings, cloudSyncManager: cloud,
+            synchronizeAppDataUseCase: mockSynchronizeAppData, enableCloudSyncUseCase: mockEnableCloudSync,
+            metadataReadiness: CloudMetadataReadiness(), runtimeStore: cloudSyncRuntimeStore,
+            accountAssociation: mockCloudAccountAssociation
+        )
+        func window() -> SettingsViewModel {
+            SettingsViewModel(
+                state: .loaded(.init()), preferences: .make(settings: settings),
+                manageCloudSyncRuntimeUseCase: ManageCloudSyncRuntimeUseCase(
+                    coordinator: coordinator, store: cloudSyncRuntimeStore, account: mockCloudAccountAssociation
+                )
+            )
+        }
+        let first = window()
+        let second = window()
+        let initialGeneration = coordinator.startGeneration
+        first.send(.cloudSyncToggled(true))
+        guard case .loaded(let enabled) = second.state else { return XCTFail("Missing settings") }
+        XCTAssertTrue(enabled.isCloudSyncEnabled)
+        XCTAssertEqual(coordinator.startGeneration, initialGeneration + 1)
+
+        second.send(.cloudSyncToggled(false))
+        guard case .loaded(let disabled) = first.state else { return XCTFail("Missing settings") }
+        XCTAssertFalse(disabled.isCloudSyncEnabled)
+        XCTAssertEqual(coordinator.startGeneration, initialGeneration + 2)
+    }
+
+    func test_send_cloudSyncReenabled_startsOncePerEnablement() {
+        sut.send(.viewAppeared)
+        sut.send(.cloudSyncToggled(true))
+        sut.send(.cloudSyncToggled(false))
+        sut.send(.cloudSyncToggled(true))
+        XCTAssertEqual(mockEnableCloudSync.startCallCount, 2)
+        XCTAssertEqual(mockEnableCloudSync.stopCallCount, 1)
+        XCTAssertTrue(mockSettingsManager.isCloudSyncEnabled)
+    }
 
     func test_send_cloudSyncToggled_enablesSync() async {
         // Given
@@ -213,6 +266,22 @@ extension SettingsViewModelTests {
 
         // Then
         XCTAssertEqual(mockEnableCloudSync.startCallCount, 0)
+    }
+
+    func test_send_cloudSyncConflictResolved_unsupportedSchema_reportsProfileFailureWithoutRestart() async {
+        mockSettingsManager.isCloudSyncEnabled = true
+        mockUserProfileManager.cloudError = CloudSyncManifest.ValidationError.unsupportedSchemaVersion(2)
+        sut.send(.viewAppeared)
+
+        sut.send(.cloudSyncConflictResolved(keepLocal: false))
+        await sut.cloudEnableTask?.value
+
+        XCTAssertEqual(mockUserProfileManager.resolveCloudSyncConflictCallCount, 1)
+        XCTAssertNil(mockUserProfileManager.resolvedKeepLocal)
+        XCTAssertEqual(mockEnableCloudSync.startCallCount, 0)
+        XCTAssertEqual(cloudSyncRuntimeStore.status, .failed(.init(
+            reason: .unsupportedSchema, affectedCategories: [.profile]
+        )))
     }
 
     func test_send_cloudSyncConflictResolved_disableBeforeApply_cancelsWithoutRestartingCoordinator() async {

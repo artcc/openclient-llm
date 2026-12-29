@@ -121,6 +121,126 @@ extension ChatViewModelTests {
         XCTAssertNotNil(reviews.pendingRequestID)
     }
 
+    func test_send_bothSavesFail_laterFavouriteCountsReplyOnceAndAllowsReview() async throws {
+        // Given
+        let manager = try makeReviewManager()
+        let reviews = ManageAppReviewUseCase(manager: manager, version: "1.0")
+        let id = try prepareChat(reviews)
+        mockStreamMessage.chunks = [.token("Answer")]
+        mockSaveConversation.error = APIError.invalidResponse
+        sut.send(.sendTapped)
+        await sut.streamTask?.value
+        _ = await sut.persistenceTask?.value
+        XCTAssertEqual(mockSaveConversation.executeCallCount, 2)
+        XCTAssertEqual(manager.responseCount, 9)
+        guard case .loaded(let current) = sut.state else { return XCTFail("Expected loaded chat") }
+        let reply = try XCTUnwrap(current.messages.last)
+
+        // When
+        mockSaveConversation.error = nil
+        sut.send(.toggleFavourite(reply.id))
+        _ = await sut.persistenceTask?.value
+        XCTAssertEqual(mockSaveConversation.savedConversations.last?.messages.last?.isFavourite, true)
+        XCTAssertEqual(manager.responseCount, 10)
+        sut.send(.toggleFavourite(reply.id))
+        _ = await sut.persistenceTask?.value
+
+        // Then
+        XCTAssertEqual(mockSaveConversation.savedConversations.count, 2)
+        XCTAssertEqual(manager.responseCount, 10)
+        XCTAssertNil(reviews.pendingRequestID)
+        reviews.selectionChanged(from: id, to: nil, showingHistory: true)
+        XCTAssertNotNil(reviews.pendingRequestID)
+    }
+
+    func test_send_favouriteOnReloadedCheckpoint_doesNotCountUnsavedFinalReply() async throws {
+        // Given
+        let manager = try makeReviewManager()
+        let reviews = ManageAppReviewUseCase(manager: manager, version: "1.0")
+        let id = try prepareChat(reviews)
+        mockSaveConversation.asyncExecuteHandler = { submitted, _, call in
+            if call == 2 || call == 3 { throw APIError.invalidResponse }
+            return submitted
+        }
+        mockStreamMessage.chunks = [.token("cial completo")]
+        sut.send(.sendTapped)
+        let replyID = try XCTUnwrap(sut.activeAssistantMessageId)
+        // Queue the checkpoint before yielding to the stream that completes the reply.
+        sut.enqueueStreamingTextUpdate(.token("Par"), assistantMessageId: replyID)
+        sut.scheduleConversationPersistence()
+        await sut.streamTask?.value
+        _ = await sut.persistenceTask?.value
+        XCTAssertEqual(mockSaveConversation.executeCallCount, 3)
+        let checkpoint = try XCTUnwrap(mockSaveConversation.savedConversations.first)
+        XCTAssertEqual(checkpoint.messages.last?.content, "Par")
+        guard case .loaded(let final) = sut.state else { return XCTFail("Expected completed chat") }
+        XCTAssertEqual(final.messages.last?.content, "Parcial completo")
+
+        // When
+        sut.send(.conversationLoaded(checkpoint))
+        sut.send(.toggleFavourite(replyID))
+        _ = await sut.persistenceTask?.value
+        reviews.selectionChanged(from: id, to: nil, showingHistory: true)
+
+        // Then
+        let saved = try XCTUnwrap(mockSaveConversation.savedConversations.last?.messages.last)
+        XCTAssertTrue(saved.isFavourite)
+        XCTAssertEqual(saved.content, "Par")
+        XCTAssertEqual(manager.responseCount, 9)
+        XCTAssertNil(reviews.pendingRequestID)
+    }
+
+    func test_send_savedReplyWithDifferentImage_doesNotCountGeneratedImage() async throws {
+        let manager = try makeReviewManager()
+        let reviews = ManageAppReviewUseCase(manager: manager, version: "1.0")
+        let id = try prepareChat(reviews, model: LLMModel(id: "image", mode: .imageGeneration))
+        mockGenerateImage.result = .success(GeneratedImage(data: Data([1]), mimeType: "image/png", revisedPrompt: nil))
+        let otherImage = ChatMessage.Attachment(
+            type: .image, fileName: "other.png", mimeType: "image/png", fileRelativePath: "other.png"
+        )
+        mockSaveConversation.executeHandler = { submitted, _ in
+            var saved = submitted
+            guard let index = saved.messages.lastIndex(where: { $0.role == .assistant }) else { return saved }
+            saved.messages[index].attachments = [otherImage]
+            return saved
+        }
+
+        sut.send(.sendTapped)
+        await sut.streamTask?.value
+        reviews.selectionChanged(from: id, to: nil, showingHistory: true)
+
+        let generated = try XCTUnwrap(mockSaveConversation.savedConversations.last?.messages.last?.attachments.first)
+        XCTAssertNotEqual(generated.id, otherImage.id)
+        XCTAssertEqual(manager.responseCount, 9)
+        XCTAssertNil(reviews.pendingRequestID)
+    }
+
+    func test_send_failedFollowUpSavesEarlierReply_countsWithoutRestoringEligibility() async throws {
+        // Given
+        let manager = try makeReviewManager()
+        let reviews = ManageAppReviewUseCase(manager: manager, version: "1.0")
+        let id = try prepareChat(reviews)
+        mockStreamMessage.chunks = [.token("Answer")]
+        mockSaveConversation.error = APIError.invalidResponse
+        sut.send(.sendTapped)
+        await sut.streamTask?.value
+        _ = await sut.persistenceTask?.value
+        XCTAssertEqual(manager.responseCount, 9)
+
+        // When
+        mockSaveConversation.error = nil
+        mockStreamMessage.chunks = [.token("Partial")]
+        mockStreamMessage.error = APIError.serverUnreachable
+        sut.send(.inputChanged("Next"))
+        sut.send(.sendTapped)
+        await sut.streamTask?.value
+        reviews.selectionChanged(from: id, to: nil, showingHistory: true)
+
+        // Then
+        XCTAssertEqual(manager.responseCount, 10)
+        XCTAssertNil(reviews.pendingRequestID)
+    }
+
     func test_send_mergedHistoryWithLaterRemoteTurn_countsOnlyLocalReply() async throws {
         let manager = try makeReviewManager()
         let reviews = ManageAppReviewUseCase(manager: manager, version: "1.0")
@@ -213,11 +333,12 @@ extension ChatViewModelTests {
     ) throws -> UUID {
         let loaded = ChatViewModel.LoadedState(inputText: "Question", selectedModel: model, availableModels: [model])
         sut = ChatViewModel(
-            isPrivateChat: isPrivate, manageAppReviewUseCase: reviews, draftStore: try makeTemporaryChatDraftStore(),
-            state: .loaded(loaded), fetchModelsUseCase: mockFetchModels, attachmentRepository: mockAttachmentRepository,
+            isPrivateChat: isPrivate, manageAppReviewUseCase: reviews, manageChatDraftsUseCase: try makeDraftsUseCase(),
+            state: .loaded(loaded), fetchModelsUseCase: mockFetchModels,
             streamMessageUseCase: mockStreamMessage, generateImageUseCase: mockGenerateImage, agentStreamUseCase: agent,
             saveConversationUseCase: mockSaveConversation, getChatPreferencesUseCase: mockGetChatPreferences,
-            fetchMCPToolsUseCase: mockFetchMCPTools, settingsManager: MockSettingsManager(),
+            fetchMCPToolsUseCase: mockFetchMCPTools,
+            preferences: .make(settings: MockSettingsManager(), attachments: mockAttachmentRepository),
             getUserProfileContextUseCase: mockGetUserProfileContext, getMemoryContextUseCase: mockGetMemoryContext,
             streamingBackgroundUseCase: mockStreamingBackground,
             notifyStreamingCompletedUseCase: mockNotifyStreamingCompleted
