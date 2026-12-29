@@ -1,6 +1,6 @@
 ---
 description: "Use when implementing on-device model discovery, installation, inference, chat selection, or server tool access from an on-device chat."
-applyTo: "{openclient-llm/Shared/Features/{Models,Chat,Home,Launch}/**/*.swift,openclient-llm/Shared/Core/Managers/**/*.swift,openclient-llm/Shared/Core/Models/RemoteConfig*.swift,openclient-llm-macOS/Views/MenuBar*.swift,config.json,config-dev.json}"
+applyTo: "{openclient-llm/Shared/Features/{Models,Chat,Home,Launch}/**/*.swift,openclient-llm/Shared/Core/Managers/**/*.swift,openclient-llm/Shared/Core/UseCases/ManageDeviceModelsUseCase.swift,openclient-llm/Shared/Core/Models/RemoteConfig*.swift,openclient-llm-macOS/Views/MenuBar*.swift,config.json,config-dev.json}"
 ---
 
 # On-Device Models
@@ -32,6 +32,10 @@ for MLX download offers. Resolve Apple availability and installed models locally
 These are initial candidates, not a hardcoded inventory. Only offer downloads that pass the provenance and runtime
 checks below. Never substitute a different model, precision, or source.
 
+- Use `ManageDeviceModelsUseCase` for inventory, transfer actions, model reservations and scene changes. Keep a
+  single observable inventory in `DeviceModelManager` across windows. Pass the original `DeviceModelEntry` with
+  each confirmed action so a stale sheet cannot target a replacement revision. Interrupt local turns synchronously
+  before reset and wait for MLX generation to stop before releasing its reservation, even on cancellation.
 - Keep on-device availability independent of `FetchModelsUseCase` server discovery. Publish local results without
   awaiting `/models`, enrichment, Keychain access, or MCP. Skip server discovery without a configured server.
   A slow, empty, failed, or stale server refresh must not hide local models or replace a local selection.

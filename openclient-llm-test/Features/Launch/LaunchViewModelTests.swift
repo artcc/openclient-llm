@@ -55,6 +55,25 @@ final class LaunchViewModelTests: XCTestCase {
 
     // MARK: - Tests
 
+    func test_sceneLifecycle_foregroundRefreshesInventoryAndBackgroundReleasesIdleModel() async {
+        let manager = DeviceInventory()
+        let runtime = MockDeviceModelRuntime()
+        let viewModel = LaunchViewModel(
+            manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: manager, runtime: runtime),
+            settingsManager: MockSettingsManager(), announcementSession: LaunchAnnouncementSession()
+        )
+
+        await viewModel.sceneBecameActive()
+        XCTAssertEqual(manager.refreshCount, 1)
+        let foregroundReleases = await runtime.releaseCount
+        XCTAssertEqual(foregroundReleases, 0)
+
+        await viewModel.sceneEnteredBackground()
+        XCTAssertEqual(manager.refreshCount, 1)
+        let backgroundReleases = await runtime.releaseCount
+        XCTAssertEqual(backgroundReleases, 1)
+    }
+
     func test_init_defaultState_isLoading() {
         // Then
         XCTAssertEqual(sut.state, .loading)

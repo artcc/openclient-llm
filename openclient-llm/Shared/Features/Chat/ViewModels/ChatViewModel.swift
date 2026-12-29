@@ -6,6 +6,7 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
 import Foundation
 
 @Observable
@@ -71,9 +72,8 @@ final class ChatViewModel {
     @ObservationIgnored var draftSaveTask: Task<Void, Never>?
 
     let fetchModelsUseCase: FetchModelsUseCaseProtocol
-    let deviceModels: any DeviceChatModels
-    @ObservationIgnored var deviceObservationTask: Task<Void, Never>?
-    @ObservationIgnored var deviceResetObserver: NSObjectProtocol?
+    let manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol
+    @ObservationIgnored var deviceModelObservers = Set<AnyCancellable>()
     let prepareImageAttachmentUseCase: PrepareImageAttachmentUseCaseProtocol
     let attachmentRepository: AttachmentRepositoryProtocol
     let streamMessageUseCase: StreamMessageUseCaseProtocol?
@@ -162,7 +162,7 @@ final class ChatViewModel {
         draftStore: ChatDraftStore = .shared,
         state: State = .loading,
         fetchModelsUseCase: FetchModelsUseCaseProtocol = FetchModelsUseCase(),
-        deviceModels: any DeviceChatModels = DeviceModelManager.shared,
+        manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol = ManageDeviceModelsUseCase(),
         prepareImageAttachmentUseCase: PrepareImageAttachmentUseCaseProtocol = PrepareImageAttachmentUseCase(),
         attachmentRepository: AttachmentRepositoryProtocol = AttachmentRepository(),
         streamMessageUseCase: StreamMessageUseCaseProtocol? = nil,
@@ -208,7 +208,7 @@ final class ChatViewModel {
         self.skills = skills
         self.draftStore = draftStore
         self.fetchModelsUseCase = fetchModelsUseCase
-        self.deviceModels = deviceModels
+        self.manageDeviceModelsUseCase = manageDeviceModelsUseCase
         self.prepareImageAttachmentUseCase = prepareImageAttachmentUseCase
         self.attachmentRepository = attachmentRepository
         self.streamMessageUseCase = streamMessageUseCase
@@ -274,10 +274,6 @@ final class ChatViewModel {
         mcpSettingsObservationTask?.cancel()
         builtInToolSettingsObservationTask?.cancel()
         modelConfigurationObservationTask?.cancel()
-        deviceObservationTask?.cancel()
-        if let deviceResetObserver {
-            NotificationCenter.default.removeObserver(deviceResetObserver)
-        }
         loadTask?.cancel()
         mcpDiscoveryTask?.cancel()
     }
@@ -397,7 +393,7 @@ private extension ChatViewModel {
 
     func fetchAndBuildInitialState() async {
         guard !Task.isCancelled else { return }
-        Task { [deviceModels] in await deviceModels.refresh() }
+        Task { [manageDeviceModelsUseCase] in await manageDeviceModelsUseCase.refresh() }
         publishLocalCatalogIfReady()
         await Task.yield()
         guard !Task.isCancelled else { return }
@@ -411,7 +407,7 @@ extension ChatViewModel {
         guard case .loading = state, loadTask != nil else { return }
         let saved = pendingConversation?.modelId ?? ""
         let preferred = saved.isEmpty ? getChatPreferencesUseCase.getSelectedModelId() ?? "" : saved
-        let local = deviceModels.readyModels
+        let local = manageDeviceModelsUseCase.readyModels
         let awaitingSelection = saved.isEmpty && settingsManager.requiresModelSelection
         if !local.isEmpty || LLMModel.isDeviceID(preferred) || awaitingSelection {
             publishInitialState(models: local, localOnly: true)
@@ -420,7 +416,9 @@ extension ChatViewModel {
 
     func fetchAndBuildServerCatalog() async {
         guard fetchModelsUseCase.isConfigured else {
-            if case .loading = state { publishInitialState(models: deviceModels.readyModels, localOnly: true) }
+            if case .loading = state {
+                publishInitialState(models: manageDeviceModelsUseCase.readyModels, localOnly: true)
+            }
             loadTask = nil
             return
         }
@@ -448,7 +446,7 @@ extension ChatViewModel {
             mergeServerCatalog(models, scope: scope, error: error, into: &current)
             state = .loaded(current)
         } else {
-            publishInitialState(models: models + deviceModels.readyModels, error: error)
+            publishInitialState(models: models + manageDeviceModelsUseCase.readyModels, error: error)
         }
         loadTask = nil
         refreshMCPTools()

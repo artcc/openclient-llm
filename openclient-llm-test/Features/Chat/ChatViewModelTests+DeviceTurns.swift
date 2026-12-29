@@ -6,10 +6,54 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Observation
 import XCTest
 @testable import openclient_llm
 
 extension ChatViewModelTests {
+    func test_availabilityChanges_localModelRemoved_keepsDraftWithoutServerFallback() async throws {
+        let inventory = DeviceInventory()
+        let model = textOnlyModel(contextSize: 4_096)
+        let server = LLMModel(id: "server")
+        inventory.readyModels = [model]
+        let sut = try makeDeviceChat(inventory)
+        sut.state = .loaded(.init(inputText: "draft", selectedModel: model, availableModels: [server, model]))
+        let updated = expectation(description: "Chat applied inventory change")
+        withObservationTracking { _ = sut.state } onChange: { updated.fulfill() }
+
+        inventory.readyModels = []
+        inventory.notifications.post(name: .deviceModelsDidChange, object: nil)
+        await fulfillment(of: [updated], timeout: 2)
+
+        guard case .loaded(let state) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertEqual(state.inputText, "draft")
+        XCTAssertNil(state.selectedModel)
+        XCTAssertEqual(state.unavailableDeviceID, model.id)
+        XCTAssertEqual(state.availableModels, [server])
+    }
+
+    func test_willReset_activeLocalTurn_stopsAndRevokesConsentSynchronously() throws {
+        let inventory = DeviceInventory()
+        let settings = MockSettingsManager()
+        settings.serverBaseURL = "https://example.test/v1"
+        let sut = try makeDeviceChat(inventory, settings: settings, isPrivateChat: false)
+        let model = LLMModel.appleDeviceModel(contextSize: 4_096)
+        let chat = Conversation(modelId: model.id, messages: [ChatMessage(role: .user, content: "Question")])
+        var current = ChatViewModel.LoadedState(
+            conversation: chat, messages: chat.messages, isStreaming: true, selectedModel: model,
+            modelCatalogScope: settings.getMCPAuthorizationScope()
+        )
+        current.deviceToolConsent = try XCTUnwrap(sut.serverToolOffer(for: current))
+        sut.state = .loaded(current)
+
+        inventory.notifications.post(name: .deviceModelsWillReset, object: inventory)
+
+        guard case .loaded(let state) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertFalse(state.isStreaming)
+        XCTAssertNil(state.deviceToolConsent)
+        XCTAssertNil(sut.persistenceTask)
+    }
+
     func test_viewAppeared_deviceDraftAfterTemporaryUnavailability_keepsTextAttachmentsAndRoute() async throws {
         let model = textOnlyModel(contextSize: 4_096)
         let inventory = DeviceInventory()

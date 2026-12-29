@@ -200,8 +200,10 @@ tests that access app-isolated types declare `@MainActor` explicitly.
 
 - **Server models** — `FetchModelsUseCase` loads and enriches the configured server's catalog. Both **Local**
   (such as Ollama) and **Cloud** entries use the server transport.
-- **On Device** — `DeviceModelManager` publishes Apple Intelligence availability and verified MLX installations
-  independently of server discovery. It coordinates downloads and model use across windows.
+- **On Device** — Models, Chat, Launch and the macOS menu bar read availability through `ManageDeviceModelsUseCase`.
+  The shared `DeviceModelManager` owns the observable inventory, downloads and model reservations across windows,
+  independently of server discovery. Launch refreshes availability on activation and releases idle MLX resources
+  in the background.
 - **Download offers** — `RemoteConfigManager` caches `on_device_models` separately for development and production.
   Each offer supplies a display name, repository ID, pinned revision and capabilities. Removing an offer does not
   uninstall a model. `DeviceModelManager` applies capability changes to matching installations across open windows.
@@ -232,7 +234,8 @@ ChatViewModel → StreamMessageUseCase / AgentStreamUseCase / CompactConversatio
 ```
 
 The same engine handles the response and any context summaries. `MLXChatRuntime` keeps one resident model and runs
-one generation at a time across windows. Cancellation waits for the generation worker before releasing the reservation.
+one generation at a time across windows. `ManageDeviceModelsUseCase` waits for the MLX worker to stop before
+releasing the model reservation, including on cancellation.
 During local preparation, the chat keeps a checkpoint so a rejected prompt can restore the draft or prior response.
 
 Models with `.functionCalling` use `AgentStreamUseCase` and `ToolRegistry`; dedicated image models use the separate

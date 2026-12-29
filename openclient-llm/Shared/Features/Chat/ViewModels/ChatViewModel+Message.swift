@@ -31,10 +31,7 @@ extension ChatViewModel {
     func streamWithWebSearch(_ context: SendMessageContext) async {
         await runTurn(context)
         guard context.selectedModel.isOnDevice else { return }
-        if context.modelId != LLMModel.appleDeviceID {
-            await MLXChatRuntime.shared.waitForGeneration()
-        }
-        deviceModels.endUse(context.modelId)
+        await manageDeviceModelsUseCase.finishUse(context.modelId)
         updateDeviceModels()
     }
 

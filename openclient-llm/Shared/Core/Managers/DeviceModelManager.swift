@@ -28,8 +28,25 @@ nonisolated protocol DeviceModelStoring: Actor {
 extension DeviceModelStore: DeviceModelStoring {}
 
 @MainActor
+protocol DeviceModelManagerProtocol: AnyObject {
+    var entries: [DeviceModelEntry] { get }
+    var readyModels: [LLMModel] { get }
+    var inventoryError: String? { get }
+    var totalBytes: Int64? { get }
+    var isResetting: Bool { get }
+    var notifications: NotificationCenter { get }
+    var modelRemovals: PassthroughSubject<String, Never> { get }
+    func refresh() async
+    func send(_ action: DeviceModelEntry.Action, for entry: DeviceModelEntry) -> Task<Void, Never>?
+    func isInUse(_ modelID: String) -> Bool
+    func beginUse(_ modelID: String) -> Bool
+    func endUse(_ modelID: String)
+    func directory(for modelID: String) -> URL?
+}
+
+@MainActor
 @Observable
-final class DeviceModelManager {
+final class DeviceModelManager: DeviceModelManagerProtocol {
     // MARK: - Properties
 
     static let shared: DeviceModelManager = {
@@ -43,36 +60,8 @@ final class DeviceModelManager {
         }
     }()
 
-    enum Phase: Equatable {
-        case available
-        case preparing
-        case awaitingConfirmation
-        case downloading(Int64)
-        case verifying
-        case pausing
-        case paused
-        case discarding
-        case installed
-        case removing
-        case failed(String)
-    }
-
-    struct Entry: Identifiable {
-        let model: LLMModel
-        let offer: DeviceModelOffer?
-        let plan: DeviceModelPlan?
-        let installation: DeviceModelInstallation?
-        let phase: Phase
-        let unavailableReason: String?
-
-        var id: String { model.id }
-        var declaredContext: DeviceModelContext? { installation == nil ? plan?.context : installation?.context }
-        var isReady: Bool {
-            guard unavailableReason == nil else { return false }
-            if case .failed = phase { return installation != nil }
-            return phase == .installed
-        }
-    }
+    typealias Entry = DeviceModelEntry
+    typealias Phase = DeviceModelEntry.Phase
 
     private(set) var readyModels: [LLMModel] = []
     private(set) var inventoryError: String?
@@ -83,7 +72,7 @@ final class DeviceModelManager {
     private var unavailableReasons: [String: String] = [:]
     private var users: [String: Int] = [:]
     private let catalog: @MainActor () -> [DeviceModelOffer]
-    private let notifications: NotificationCenter
+    let notifications: NotificationCenter
     private let settingsManager: SettingsManagerProtocol?
 
     let modelRemovals = PassthroughSubject<String, Never>()

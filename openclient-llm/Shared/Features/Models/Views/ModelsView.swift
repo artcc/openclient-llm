@@ -65,7 +65,7 @@ private extension ModelsView {
             ttsCustomVoiceTexts.removeAll()
             ttsCustomModeActive.removeAll()
         }
-        .onChange(of: viewModel.deviceModels.isResetting) { _, resetting in
+        .onChange(of: viewModel.isResettingDeviceModels) { _, resetting in
             if resetting, case .device? = modelForDetail { modelForDetail = nil }
         }
         .sheet(item: $modelForDetail) { selection in
@@ -127,7 +127,7 @@ private extension ModelsView {
     @ViewBuilder
     func selectedChatModelSection(_ state: ModelsViewModel.State) -> some View {
         if let modelID = viewModel.selectedModelID, LLMModel.isDeviceID(modelID),
-           let entry = viewModel.deviceModels.entries.first(where: { $0.id == modelID }),
+           let entry = viewModel.deviceEntries.first(where: { $0.id == modelID }),
            entry.offer == nil || entry.installation != nil {
             Section {
                 SelectedChatModelCard(model: entry.model, isUnavailable: !entry.isReady) {

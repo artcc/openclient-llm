@@ -17,6 +17,7 @@ final class ModelsViewModel {
     enum Event {
         case viewAppeared
         case refreshTapped
+        case deviceModelAction(DeviceModelEntry.Action, DeviceModelEntry)
         case modelTapped(LLMModel)
         case ttsModelTapped(LLMModel)
         case sttModelTapped(LLMModel)
@@ -77,7 +78,13 @@ final class ModelsViewModel {
     }
 
     private(set) var state: State
-    let deviceModels: DeviceModelManager
+
+    var deviceEntries: [DeviceModelEntry] { manageDeviceModelsUseCase.entries }
+    var deviceInventoryError: String? { manageDeviceModelsUseCase.inventoryError }
+    var deviceStorageBytes: Int64? { manageDeviceModelsUseCase.totalBytes }
+    var isResettingDeviceModels: Bool { manageDeviceModelsUseCase.isResetting }
+
+    func isDeviceModelInUse(_ modelID: String) -> Bool { manageDeviceModelsUseCase.isInUse(modelID) }
 
     var isLoadingModels: Bool {
         guard case .loaded(let loaded) = state else { return true }
@@ -90,6 +97,7 @@ final class ModelsViewModel {
     }
 
     private let fetchModelsUseCase: FetchModelsUseCaseProtocol
+    private let manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol
     private let settingsManager: SettingsManagerProtocol
     private var loadingSelection: String?
     @ObservationIgnored private var serverTask: Task<Void, Never>?
@@ -105,16 +113,16 @@ final class ModelsViewModel {
         state: State = .loading,
         fetchModelsUseCase: FetchModelsUseCaseProtocol = FetchModelsUseCase(),
         settingsManager: SettingsManagerProtocol = SettingsManager(),
-        deviceModels: DeviceModelManager = .shared
+        manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol = ManageDeviceModelsUseCase()
     ) {
         self.state = state
         self.fetchModelsUseCase = fetchModelsUseCase
         self.settingsManager = settingsManager
-        self.deviceModels = deviceModels
+        self.manageDeviceModelsUseCase = manageDeviceModelsUseCase
         selectionChanges = NotificationCenter.default.publisher(for: .selectedModelDidChange)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.reloadSelection() }
-        modelRemovals = deviceModels.modelRemovals.sink { [weak self] id in
+        modelRemovals = manageDeviceModelsUseCase.modelRemovals.sink { [weak self] id in
             guard let self, self.selectedModelID == id else { return }
             self.reloadSelection()
         }
@@ -139,6 +147,8 @@ final class ModelsViewModel {
         switch event {
         case .viewAppeared, .refreshTapped:
             refreshModels(for: event)
+        case .deviceModelAction(let action, let entry):
+            manageDeviceModelsUseCase.perform(action, for: entry)
         case .modelTapped(let model):
             selectModel(model)
         case .ttsModelTapped(let model):
@@ -192,9 +202,9 @@ private extension ModelsViewModel {
 
     func refreshDeviceModels() {
         deviceTask?.cancel()
-        deviceTask = Task { [weak self, deviceModels] in
+        deviceTask = Task { [weak self, manageDeviceModelsUseCase] in
             guard !Task.isCancelled else { return }
-            await deviceModels.refresh()
+            await manageDeviceModelsUseCase.refresh()
             guard !Task.isCancelled else { return }
             self?.deviceTask = nil
         }
@@ -224,7 +234,7 @@ private extension ModelsViewModel {
 
     func selectModel(_ model: LLMModel) {
         if LLMModel.isDeviceID(model.id) {
-            guard model.isOnDevice, deviceModels.readyModels.contains(model) else { return }
+            guard model.isOnDevice, manageDeviceModelsUseCase.readyModels.contains(model) else { return }
         }
         switch state {
         case .loading:

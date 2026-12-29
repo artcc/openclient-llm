@@ -14,8 +14,7 @@ struct DeviceModelsSection: View {
     let onShowDetail: (String) -> Void
 
     var body: some View {
-        let manager = viewModel.deviceModels
-        let entries = manager.entries
+        let entries = viewModel.deviceEntries
         Section {
             ExpandableModelRows(models: entries) { entry in
                 let installed = entry.offer == nil || entry.installation != nil
@@ -29,7 +28,7 @@ struct DeviceModelsSection: View {
                     onShowDetail(entry.id)
                 }
             }
-            if let error = manager.inventoryError {
+            if let error = viewModel.deviceInventoryError {
                 Label(error, systemImage: "exclamationmark.triangle")
                 Button("Retry") { viewModel.send(.refreshTapped) }
             }
@@ -50,9 +49,9 @@ struct DeviceModelsSection: View {
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Choose a ready model as the default for new chats. Text generation runs on this device.")
-                if let bytes = manager.totalBytes {
+                if let bytes = viewModel.deviceStorageBytes {
                     Text("Model storage including partial downloads: \(deviceModelBytes(bytes))")
-                } else if manager.inventoryError == nil {
+                } else if viewModel.deviceInventoryError == nil {
                     Text("Checking on-device models...")
                 }
                 if showsServerProgress {
@@ -68,7 +67,7 @@ struct DeviceModelsSection: View {
 }
 
 private struct DeviceModelRow: View {
-    let entry: DeviceModelManager.Entry
+    let entry: DeviceModelEntry
     let isSelected: Bool
     let select: () -> Void
     let showDetail: () -> Void
@@ -116,7 +115,7 @@ private struct DeviceModelRow: View {
 }
 
 struct DeviceModelStatusView: View {
-    let entry: DeviceModelManager.Entry
+    let entry: DeviceModelEntry
 
     var body: some View {
         Group {

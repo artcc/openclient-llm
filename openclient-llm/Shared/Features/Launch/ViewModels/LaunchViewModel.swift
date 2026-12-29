@@ -51,6 +51,7 @@ final class LaunchViewModel {
     private let configureVoticeUseCase: ConfigureVoticeUseCaseProtocol
     private let attachmentMigrationUseCase: AttachmentMigrationUseCaseProtocol
     private let loadRemoteConfigUseCase: LoadRemoteConfigUseCaseProtocol
+    private let manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol
     private let isMacOSDMG: Bool
     private let isTipJarAvailable: Bool
     private let settingsManager: SettingsManagerProtocol
@@ -68,6 +69,7 @@ final class LaunchViewModel {
         configureVoticeUseCase: ConfigureVoticeUseCaseProtocol = ConfigureVoticeUseCase(),
         attachmentMigrationUseCase: AttachmentMigrationUseCaseProtocol = AttachmentMigrationUseCase(),
         loadRemoteConfigUseCase: LoadRemoteConfigUseCaseProtocol = LoadRemoteConfigUseCase(),
+        manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol = ManageDeviceModelsUseCase(),
         isMacOSDMG: Bool = Constants.App.isMacOSDMG,
         manageSupporterUseCase: ManageSupporterUseCaseProtocol = ManageSupporterUseCase(),
         settingsManager: SettingsManagerProtocol = SettingsManager(),
@@ -83,6 +85,7 @@ final class LaunchViewModel {
         self.configureVoticeUseCase = configureVoticeUseCase
         self.attachmentMigrationUseCase = attachmentMigrationUseCase
         self.loadRemoteConfigUseCase = loadRemoteConfigUseCase
+        self.manageDeviceModelsUseCase = manageDeviceModelsUseCase
         self.isMacOSDMG = isMacOSDMG
         self.isTipJarAvailable = manageSupporterUseCase.isTipJarAvailable
         self.settingsManager = settingsManager
@@ -93,6 +96,14 @@ final class LaunchViewModel {
     }
 
     // MARK: - Input functions
+
+    func sceneBecameActive() async {
+        await manageDeviceModelsUseCase.refresh()
+    }
+
+    func sceneEnteredBackground() async {
+        await manageDeviceModelsUseCase.releaseIdleModel()
+    }
 
     func log(_ entry: LogEntry) {
         logUseCase.execute(entry)

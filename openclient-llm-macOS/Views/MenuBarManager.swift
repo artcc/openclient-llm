@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import Combine
 import SwiftUI
 
 // MARK: - Manager
@@ -18,15 +19,20 @@ final class MenuBarManager: NSObject {
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
     private var serverConfigurationObserver: NSObjectProtocol?
-    private var deviceModelObserver: NSObjectProtocol?
+    private var deviceModelObserver: AnyCancellable?
     private var isAuthorizationPending = false
     private let settingsManager: SettingsManagerProtocol
+    private let manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol
     private var openMainWindow: (@MainActor () -> Void)?
 
     // MARK: - Init
 
-    init(settingsManager: SettingsManagerProtocol = SettingsManager()) {
+    init(
+        settingsManager: SettingsManagerProtocol = SettingsManager(),
+        manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol = ManageDeviceModelsUseCase()
+    ) {
         self.settingsManager = settingsManager
+        self.manageDeviceModelsUseCase = manageDeviceModelsUseCase
         super.init()
     }
 
@@ -43,12 +49,9 @@ final class MenuBarManager: NSObject {
                 self?.updateAvailability()
             }
         }
-        deviceModelObserver = NotificationCenter.default.addObserver(
-            forName: .deviceModelsDidChange,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.updateAvailability(keepChat: !DeviceModelManager.shared.isResetting) }
+        deviceModelObserver = manageDeviceModelsUseCase.availabilityChanges.sink { [weak self] in
+            guard let self else { return }
+            self.updateAvailability(keepChat: !self.manageDeviceModelsUseCase.isResetting)
         }
         updateAvailability()
     }
@@ -64,7 +67,7 @@ final class MenuBarManager: NSObject {
     // MARK: - Private
 
     private func updateAvailability(keepChat: Bool = false) {
-        if !DeviceModelManager.shared.readyModels.isEmpty || settingsManager.hasValidServerConfiguration() {
+        if !manageDeviceModelsUseCase.readyModels.isEmpty || settingsManager.hasValidServerConfiguration() {
             setUpStatusItem()
         } else {
             tearDownStatusItem(keepChat: keepChat)

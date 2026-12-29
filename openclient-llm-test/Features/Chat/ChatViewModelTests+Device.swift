@@ -467,7 +467,8 @@ extension ChatViewModelTests {
     ) throws -> ChatViewModel {
         ChatViewModel(
             isPrivateChat: isPrivateChat, draftStore: try makeTemporaryChatDraftStore(),
-            fetchModelsUseCase: mockFetchModels, deviceModels: inventory,
+            fetchModelsUseCase: mockFetchModels,
+            manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: inventory, runtime: MockDeviceModelRuntime()),
             streamMessageUseCase: mockStreamMessage, agentStreamUseCase: agent, webSearchUseCase: mockWebSearch,
             saveConversationUseCase: mockSaveConversation, getChatPreferencesUseCase: mockGetChatPreferences,
             saveSelectedModelUseCase: mockSaveSelectedModel, setWebSearchEnabledUseCase: mockSetWebSearchEnabled,
@@ -478,22 +479,4 @@ extension ChatViewModelTests {
             notifyStreamingCompletedUseCase: mockNotifyStreamingCompleted, compactConversationUseCase: compaction
         )
     }
-}
-
-@MainActor
-final class DeviceInventory: DeviceChatModels {
-    var readyModels: [LLMModel] = []
-    var busy = false
-    var directoryURL: URL?
-
-    func refresh() async {}
-
-    func beginUse(_ modelID: String) -> Bool {
-        guard !busy else { return false }
-        busy = true
-        return true
-    }
-
-    func endUse(_ modelID: String) { busy = false }
-    func directory(for modelID: String) -> URL? { directoryURL }
 }

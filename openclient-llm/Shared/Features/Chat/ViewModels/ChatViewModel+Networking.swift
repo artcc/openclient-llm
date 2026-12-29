@@ -56,7 +56,7 @@ extension ChatViewModel {
         if model.id == LLMModel.appleDeviceID {
             return AppleChatRepository(contextWindow: window)
         }
-        guard let directory = deviceModels.directory(for: model.id) else {
+        guard let directory = manageDeviceModelsUseCase.directory(for: model.id) else {
             throw DeviceChatError.unavailable
         }
         return MLXChatRepository(directory: directory, contextWindow: window)

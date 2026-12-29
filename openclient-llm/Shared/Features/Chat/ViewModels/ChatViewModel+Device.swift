@@ -6,18 +6,8 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
 import Foundation
-
-@MainActor
-protocol DeviceChatModels: AnyObject {
-    var readyModels: [LLMModel] { get }
-    func refresh() async
-    func beginUse(_ modelID: String) -> Bool
-    func endUse(_ modelID: String)
-    func directory(for modelID: String) -> URL?
-}
-
-extension DeviceModelManager: DeviceChatModels {}
 
 extension LLMModel {
     var isChatChoice: Bool {
@@ -78,22 +68,16 @@ extension ChatViewModel {
     }
 
     func observeDeviceModels() {
-        deviceResetObserver = NotificationCenter.default.addObserver(
-            forName: .deviceModelsWillReset, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, case .loaded(let current) = self.state, current.isDeviceChat else { return }
-                self.cancelActiveStreaming(shouldPersist: false)
-                self.setServerTools(nil)
-            }
-        }
-        let changes = NotificationCenter.default.notifications(named: .deviceModelsDidChange)
-        deviceObservationTask = Task { [weak self] in
-            for await _ in changes {
-                guard let self else { return }
-                updateDeviceModels()
-            }
-        }
+        // Reset must interrupt the turn synchronously. Catalog updates can arrive during reservation.
+        manageDeviceModelsUseCase.willReset.sink { [weak self] in
+            guard let self, case .loaded(let current) = self.state, current.isDeviceChat else { return }
+            self.cancelActiveStreaming(shouldPersist: false)
+            self.setServerTools(nil)
+        }.store(in: &deviceModelObservers)
+        manageDeviceModelsUseCase.availabilityChanges
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.updateDeviceModels() }
+            .store(in: &deviceModelObservers)
     }
 
     func publishInitialState(models: [LLMModel], localOnly: Bool = false, error: String? = nil) {
@@ -113,7 +97,7 @@ extension ChatViewModel {
         guard case .loaded(let current) = state, current.isDeviceChat, current.messages.isEmpty,
               !composerText.isEmpty || !current.pendingAttachments.isEmpty else { return false }
         // A new chat has no durable draft yet. Refresh availability without replacing its composer or route.
-        Task { [deviceModels] in await deviceModels.refresh() }
+        Task { [manageDeviceModelsUseCase] in await manageDeviceModelsUseCase.refresh() }
         updateDeviceModels()
         reloadServerCatalogForDeviceChat()
         return true
@@ -143,7 +127,7 @@ extension ChatViewModel {
     }
 
     func mergeServerCatalog(_ models: [LLMModel], scope: String, error: String?, into current: inout LoadedState) {
-        current.availableModels = models.filter(\.isChatChoice) + deviceModels.readyModels
+        current.availableModels = models.filter(\.isChatChoice) + manageDeviceModelsUseCase.readyModels
         current.modelCatalogScope = scope
         if current.selectedModel == nil && !current.isDeviceChat {
             resolveInitialSelection(in: &current)
@@ -163,7 +147,7 @@ extension ChatViewModel {
             publishLocalCatalogIfReady()
             return
         }
-        let local = deviceModels.readyModels
+        let local = manageDeviceModelsUseCase.readyModels
         current.availableModels = current.availableModels.filter { !$0.isOnDevice } + local
         if !current.isStreaming, current.isDeviceChat,
            let id = current.unavailableDeviceID ?? current.selectedModel?.id {
@@ -258,8 +242,7 @@ extension ChatViewModel {
     // Reserve the engine synchronously, before mutating drafts or replacing a previous response.
     func reserveModel(_ model: LLMModel, in current: LoadedState, sendingDraft: Bool = false) -> Bool {
         guard model.isOnDevice else { return !LLMModel.isDeviceID(model.id) }
-        guard !current.isStreaming, activeAssistantMessageId == nil, deviceModels.readyModels.contains(model),
-              deviceModels.beginUse(model.id) else {
+        guard !current.isStreaming, activeAssistantMessageId == nil, manageDeviceModelsUseCase.reserve(model) else {
             log(.init(.warning, "On-device model reservation rejected engine=\(model.providerName)"))
             var update = current
             update.errorMessage = String(

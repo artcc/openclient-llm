@@ -189,18 +189,20 @@ extension DeviceModelStoreTests {
         _ = try await store.install(plan) { _ in }
         let manager = recoveryManager(store, settings: settings)
         let models = ModelsViewModel(
-            fetchModelsUseCase: MockFetchModelsUseCase(), settingsManager: settings, deviceModels: manager
+            fetchModelsUseCase: MockFetchModelsUseCase(), settingsManager: settings,
+            manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: manager)
         )
         await models.refreshAsync()
-        let entry = try XCTUnwrap(manager.entries.first { $0.offer == offer })
+        let entry = try XCTUnwrap(models.deviceEntries.first { $0.offer == offer })
         models.send(.modelTapped(entry.model))
         XCTAssertEqual(models.selectedModelID, entry.id)
 
-        let removal = try XCTUnwrap(manager.send(.remove, for: entry))
+        models.send(.deviceModelAction(.remove, entry))
+        let removal = try XCTUnwrap(manager.transfers[offer.repoID]?.task)
         await removal.value
 
         XCTAssertNil(models.selectedModelID)
-        XCTAssertEqual(manager.entries.first { $0.offer == offer }?.phase, .available)
+        XCTAssertEqual(models.deviceEntries.first { $0.offer == offer }?.phase, .available)
         let restored = SettingsManager(defaults: defaults, keychainManager: MockKeychainManager())
         XCTAssertNil(restored.getSelectedModelId())
         XCTAssertTrue(restored.requiresModelSelection)
