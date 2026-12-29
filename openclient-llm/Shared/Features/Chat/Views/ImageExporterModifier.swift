@@ -11,6 +11,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ImageExporterModifier: ViewModifier {
+    @Environment(ChatViewModel.self) private var viewModel: ChatViewModel?
     @Binding var data: Data?
     let onSuccess: () -> Void
 
@@ -29,14 +30,14 @@ struct ImageExporterModifier: ViewModifier {
             ) { result in
                 switch result {
                 case .success:
-                    LogManager.success("Image exported")
+                    viewModel?.log(.init(.success, "Image exported"))
                     onSuccess()
                 case .failure(let error):
                     let cocoaError = error as NSError
                     guard cocoaError.domain != NSCocoaErrorDomain || cocoaError.code != NSUserCancelledError else {
                         return
                     }
-                    LogManager.error("Image export failed (code: \(cocoaError.code))")
+                    viewModel?.log(.init(.error, "Image export failed (code: \(cocoaError.code))"))
                     showError = true
                 }
             }
@@ -48,7 +49,7 @@ struct ImageExporterModifier: ViewModifier {
                     defaultFilename = "image-\(Int(Date().timeIntervalSince1970))"
                     isPresented = true
                 } catch {
-                    LogManager.error("Image export preparation failed")
+                    viewModel?.log(.init(.error, "Image export preparation failed"))
                     showError = true
                     data = nil
                 }

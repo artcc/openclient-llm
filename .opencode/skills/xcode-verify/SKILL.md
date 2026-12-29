@@ -5,9 +5,9 @@ description: Use when building, running, testing, linting, or verifying the open
 
 # Xcode Verification
 
-Use this skill for Xcode operations in `openclient-llm`. After implementation work, ask the user before compiling,
-checking SwiftLint, or running tests, as required by `AGENTS.md`. A direct request to build, run, lint, or test is approval
-for that requested operation.
+Use this skill for Xcode operations in `openclient-llm`. Follow `AGENTS.md` for authorization. Implementation work
+includes relevant local builds, SwiftLint and tests unless the user limits verification. A direct request to build,
+run, lint, or test is approval for that requested operation.
 
 ## Setup
 

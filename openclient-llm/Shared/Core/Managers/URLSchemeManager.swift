@@ -10,10 +10,16 @@ import Foundation
 
 // MARK: - URLSchemeManager
 
-/// Holds the pending deep-link action until `HomeViewModel` can process it.
+@MainActor
+protocol URLSchemeManagerProtocol: AnyObject {
+    var pendingAction: URLSchemeAction? { get set }
+    var pendingResolvedConversation: Conversation? { get set }
+}
+
+/// Holds the pending deep link and optional menu bar handoff until Home consumes them.
 @Observable
 @MainActor
-final class URLSchemeManager {
+final class URLSchemeManager: URLSchemeManagerProtocol {
     // MARK: - Singleton
 
     static let shared = URLSchemeManager()

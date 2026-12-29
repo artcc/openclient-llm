@@ -10,11 +10,19 @@ import Foundation
 
 // MARK: - ShareManager
 
+@MainActor
+protocol ShareManagerProtocol: AnyObject {
+    var hasPendingShare: Bool { get set }
+    func load() throws -> ShareExtensionItem?
+    func loadAttachmentData(_ attachment: ShareExtensionItem.Attachment) -> Data?
+    func clear(_ item: ShareExtensionItem)
+}
+
 /// Observable singleton that signals the app when the Share Extension has placed
 /// a pending item in the shared App Group container.
 @Observable
 @MainActor
-final class ShareManager {
+final class ShareManager: ShareManagerProtocol {
     // MARK: - Properties
 
     static let shared = ShareManager()
@@ -24,4 +32,16 @@ final class ShareManager {
     // MARK: - Init
 
     private init() {}
+
+    func load() throws -> ShareExtensionItem? {
+        try ShareExtensionStore.load()
+    }
+
+    func loadAttachmentData(_ attachment: ShareExtensionItem.Attachment) -> Data? {
+        ShareExtensionStore.loadAttachmentData(attachment)
+    }
+
+    func clear(_ item: ShareExtensionItem) {
+        ShareExtensionStore.clear(item)
+    }
 }

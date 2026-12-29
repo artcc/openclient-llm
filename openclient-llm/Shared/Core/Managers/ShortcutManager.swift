@@ -18,9 +18,14 @@ enum ShortcutAction: String, Sendable {
 
 // MARK: - ShortcutManager
 
+@MainActor
+protocol ShortcutManagerProtocol: AnyObject {
+    var pendingAction: ShortcutAction? { get set }
+}
+
 @Observable
 @MainActor
-final class ShortcutManager {
+final class ShortcutManager: ShortcutManagerProtocol {
     // MARK: - Properties
 
     static let shared = ShortcutManager()

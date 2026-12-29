@@ -14,6 +14,7 @@ struct ChatView: View {
     // MARK: - Properties
 
     @State var viewModel: ChatViewModel
+    @AppStorage(SettingsManager.messageBubbleColorKey) var messageBubbleColor = MessageBubbleColor()
     @Environment(\.scenePhase) private var scenePhase
     @State var scrollState = ChatScrollState()
     @State var renderedMessageRevision = 0
@@ -36,50 +37,33 @@ struct ChatView: View {
 
     private let conversationInput: ChatConversationInput?
     var isPrivateChat: Bool
-    var shareItem: ShareExtensionItem?
-    var urlSchemeText: String?
     var onConversationUpdated: (() -> Void)?
     var onForkCreated: ((Conversation) -> Void)?
-    var onShareItemProcessed: (() -> Void)?
-    var onURLSchemeTextProcessed: (() -> Void)?
     var isMenuBarPresentation: Bool
     var presentsMCPAuthorization: Bool
-    private let appReviewManager: AppReviewManagerProtocol
 
     // MARK: - Init
 
     init(
         conversation: Conversation? = nil,
-        initialFolderID: UUID? = nil,
         isPrivateChat: Bool = false,
-        shareItem: ShareExtensionItem? = nil,
-        urlSchemeText: String? = nil,
-        appReviewManager: AppReviewManagerProtocol = AppReviewManager(),
         isMenuBarPresentation: Bool = false,
         presentsMCPAuthorization: Bool = true,
         viewModel: ChatViewModel? = nil,
         onConversationUpdated: (() -> Void)? = nil,
-        onForkCreated: ((Conversation) -> Void)? = nil,
-        onShareItemProcessed: (() -> Void)? = nil,
-        onURLSchemeTextProcessed: (() -> Void)? = nil
+        onForkCreated: ((Conversation) -> Void)? = nil
     ) {
-        _viewModel = State(initialValue: viewModel ?? ChatViewModel(
-            conversation: conversation,
-            initialFolderID: shareItem == nil && urlSchemeText == nil && !isMenuBarPresentation ? initialFolderID : nil,
-            isPrivateChat: isPrivateChat,
-            skills: .shared
+        _viewModel = State(initialValue: viewModel ?? (
+            isPrivateChat
+                ? ChatViewModel(conversation: conversation, isPrivateChat: true, skills: .shared)
+                : .standalone(conversation: conversation, skills: .shared)
         ))
         conversationInput = conversation.map(ChatConversationInput.init)
         self.isPrivateChat = isPrivateChat
-        self.shareItem = shareItem
-        self.urlSchemeText = urlSchemeText
-        self.appReviewManager = appReviewManager
         self.isMenuBarPresentation = isMenuBarPresentation
         self.presentsMCPAuthorization = presentsMCPAuthorization
         self.onConversationUpdated = onConversationUpdated
         self.onForkCreated = onForkCreated
-        self.onShareItemProcessed = onShareItemProcessed
-        self.onURLSchemeTextProcessed = onURLSchemeTextProcessed
     }
 
     // MARK: - View
@@ -91,6 +75,7 @@ struct ChatView: View {
             compact: isMenuBarPresentation,
             isEnabled: presentsMCPAuthorization
         )
+        .environment(viewModel)
 #else
         iOSBody.mcpToolAuthorizationPresentation(
             viewModel: viewModel,
@@ -187,23 +172,13 @@ private extension ChatView {
             viewModel.onConversationUpdated = onConversationUpdated
             viewModel.onForkCreated = onForkCreated
             viewModel.send(.viewAppeared)
-            await processShareItemIfNeeded(
-                viewModel: viewModel,
-                shareItem: shareItem,
-                onShareItemProcessed: onShareItemProcessed
-            )
-            await processURLSchemeTextIfNeeded(
-                viewModel: viewModel,
-                urlSchemeText: urlSchemeText,
-                onURLSchemeTextProcessed: onURLSchemeTextProcessed
-            )
         }
         .onChange(of: conversationInput?.revision) {
             if let conversation = conversationInput?.conversation {
                 viewModel.send(.conversationLoaded(conversation))
             }
         }
-        .onDisappear(perform: handleViewDisappeared)
+        .onDisappear { viewModel.send(.viewDisappeared) }
     }
 #endif
 
@@ -280,23 +255,13 @@ private extension ChatView {
             viewModel.onConversationUpdated = onConversationUpdated
             viewModel.onForkCreated = onForkCreated
             viewModel.send(.viewAppeared)
-            await processShareItemIfNeeded(
-                viewModel: viewModel,
-                shareItem: shareItem,
-                onShareItemProcessed: onShareItemProcessed
-            )
-            await processURLSchemeTextIfNeeded(
-                viewModel: viewModel,
-                urlSchemeText: urlSchemeText,
-                onURLSchemeTextProcessed: onURLSchemeTextProcessed
-            )
         }
         .onChange(of: conversationInput?.revision) {
             if let conversation = conversationInput?.conversation {
                 viewModel.send(.conversationLoaded(conversation))
             }
         }
-        .onDisappear(perform: handleViewDisappeared)
+        .onDisappear { viewModel.send(.viewDisappeared) }
         .imagePicker(isPresented: $showImagePicker) { images in
             viewModel.send(.imagesSelected(images))
         }
@@ -417,11 +382,6 @@ private extension ChatView {
         let skills = viewModel.skills
         guard !current.isStreaming, !skills.isLoading, skills.errorMessage == nil else { return [] }
         return skills.enabled
-    }
-
-    func handleViewDisappeared() {
-        viewModel.send(.viewDisappeared)
-        appReviewManager.requestReview()
     }
 
     // MARK: - Menu Content

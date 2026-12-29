@@ -67,13 +67,14 @@ extension ChatViewModel {
                       await processAgentStreamEvent(event, assistantMessageId: context.assistantId) else { return }
             }
 
-            await handleAgentStreamSuccess(context.assistantId, modelId: context.modelId,
+            await handleAgentStreamSuccess(
+                context.assistantId,
                 reportedPromptTokens: needsFreshContextEstimate ? nil : reportedPromptTokens
             )
         } catch is CancellationError {
             if isActiveStream(context.assistantId) { cancelActiveStreaming() }
         } catch {
-            await handleAgentStreamFailure(error, assistantMessageId: context.assistantId, modelId: context.modelId)
+            await handleAgentStreamFailure(error, assistantMessageId: context.assistantId)
         }
     }
 
@@ -162,11 +163,11 @@ extension ChatViewModel {
 // MARK: - Private
 
 private extension ChatViewModel {
-    func handleAgentStreamFailure(_ error: Error, assistantMessageId: UUID, modelId: String) async {
+    func handleAgentStreamFailure(_ error: Error, assistantMessageId: UUID) async {
         guard !Task.isCancelled, isActiveStream(assistantMessageId) else { return }
         flushStreamingTextUpdates(for: assistantMessageId)
         guard case .loaded(var currentState) = state else { return }
-        LogManager.error("performAgentStreaming failed type=\(type(of: error))")
+        log(.init(.error, "performAgentStreaming failed type=\(type(of: error))"))
         restoreRejectedDeviceTurn(in: &currentState)
         activeSkillRun = nil
         if let index = currentState.messages.firstIndex(where: { $0.id == assistantMessageId }),
@@ -449,7 +450,6 @@ private extension ChatViewModel {
 
     func handleAgentStreamSuccess(
         _ assistantId: UUID,
-        modelId: String,
         reportedPromptTokens: Int?
     ) async {
         flushStreamingTextUpdates(for: assistantId)
@@ -477,19 +477,7 @@ private extension ChatViewModel {
             )
         )
         state = .loaded(finalState)
-        LogManager.success("performAgentStreaming completed model=\(modelId)")
-        streamingBackgroundUseCase.update(.saving)
-        let didPersist = await persistConversation()
-        guard !Task.isCancelled, isActiveStream(assistantId) else { return }
-        let didComplete = isPrivateChat || didPersist
-        if didComplete {
-            if streamingBackgroundUseCase.shouldSendCompletionNotification {
-                notifyStreamingCompletedUseCase.execute()
-            }
-        } else {
-            scheduleConversationPersistence()
-        }
-        streamingBackgroundUseCase.end(success: didComplete)
-        completeActiveStream(assistantId)
+        log(.init(.success, "performAgentStreaming completed"))
+        await finishSuccessfulResponse(assistantId)
     }
 }

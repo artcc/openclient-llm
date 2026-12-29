@@ -1,0 +1,2 @@
+# Preserve the official minified bundle byte for byte, including whitespace in JS template literals.
+openclient-llm/Shared/Resources/Mermaid/mermaid.min.js binary linguist-vendored

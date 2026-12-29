@@ -1,9 +1,8 @@
 Hi there! We've got some great new features for you in this update.
 
-• You can now use skills from LiteLLM Skills Hub in your chats. Go to Settings → Skills to preview their instructions and enable the ones you want.
-• Type / in the chat and choose a skill for your next message. You can also pick one from the chat actions menu.
-• Models that support tools can automatically choose from your enabled skills and read their text files as needed. If you use an on-device model, you decide whether to allow server access for that chat.
-• On iPad, the OpenClient logo and name now appear above the search field in the sidebar. On Mac, look for the monochrome OpenClient logo in the menu bar to open quick chat.
+• Customize your message bubbles in Settings → Appearance. Choose from five colors or pick your own and see a live preview.
+• Choose white or black text, or leave it on Automatic for better contrast. The preview warns you if the text may be hard to read.
+• View Mermaid diagrams directly in chat. Zoom in, share them as images, or switch to the original code to view and copy it.
 • We’ve also fixed bugs and refined a few details to make the app more reliable in everyday use.
 
 Thanks for your continued support and for helping us build the best possible LLM client together.

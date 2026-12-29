@@ -61,6 +61,7 @@ extension ChatViewModel {
         let text = loadedState.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty || !loadedState.pendingAttachments.isEmpty,
               let model = loadedState.selectedModel else { return }
+        manageAppReviewUseCase?.invalidateLastResponse()
         guard validateImageGenerationInput(
             text: text,
             attachments: loadedState.pendingAttachments,
@@ -127,7 +128,7 @@ extension ChatViewModel {
         text: String, model: LLMModel, loadedState: inout LoadedState,
         capturedConfiguration: ChatModelConfiguration? = nil
     ) {
-        LogManager.info("sendMessage model=\(model.id) attachments=\(loadedState.pendingAttachments.count)")
+        log(.init(.info, "sendMessage attachments=\(loadedState.pendingAttachments.count)"))
 
         let configuration = capturedConfiguration ?? effectiveModelConfiguration(for: loadedState)
         activeModelConfiguration = configuration

@@ -24,6 +24,7 @@ final class SupporterViewModel {
     private var lastServerStatus: SupporterStatus?
     private var lastOfflineRequestDate: Date?
     private(set) var state: State = .checking
+    private let logUseCase: LogUseCaseProtocol
     private let fetch: @MainActor (Bool) async throws -> SupporterStatus
 
     var expirationDate: Date? { status?.expirationDate }
@@ -35,8 +36,10 @@ final class SupporterViewModel {
     // MARK: - Init
 
     init(
+        logUseCase: LogUseCaseProtocol = LogUseCase(),
         fetch: @escaping @MainActor (Bool) async throws -> SupporterStatus = RevenueCatManager.fetchSupporterStatus
     ) {
+        self.logUseCase = logUseCase
         self.fetch = fetch
     }
 
@@ -68,7 +71,7 @@ final class SupporterViewModel {
         } catch {
             guard !Task.isCancelled else { return }
             if state == .checking { state = .unavailable }
-            LogManager.warning("Could not refresh support subscription")
+            logUseCase.execute(.init(.warning, "Could not refresh support subscription"))
         }
     }
 

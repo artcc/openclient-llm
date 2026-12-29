@@ -13,8 +13,6 @@ import Foundation
 final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     // MARK: - Properties
 
-    static let appThemeKey = "appTheme"
-
     private enum Keys {
         static let isOnboardingCompleted = "isOnboardingCompleted"
         static let isCloudSyncEnabled = "isCloudSyncEnabled"
@@ -112,11 +110,6 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         }
         guard isLowercaseSHA256 else { return }
         defaults.set(value, forKey: Keys.acceptedCloudAccountFingerprint)
-    }
-
-    var appTheme: AppTheme {
-        get { defaults.string(forKey: Self.appThemeKey).flatMap(AppTheme.init(rawValue:)) ?? .system }
-        set { defaults.set(newValue.rawValue, forKey: Self.appThemeKey) }
     }
 
     func getShowTokenUsage() -> Bool {
@@ -269,7 +262,7 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         defaults.removeObject(forKey: Keys.isCloudSyncEnabled)
         defaults.removeObject(forKey: Keys.lastSuccessfulCloudSyncDate)
         defaults.removeObject(forKey: Keys.acceptedCloudAccountFingerprint)
-        defaults.removeObject(forKey: Self.appThemeKey)
+        resetAppearance()
         defaults.removeObject(forKey: Keys.showTokenUsage)
         defaults.removeObject(forKey: Keys.isWebSearchEnabled)
         defaults.removeObject(forKey: Keys.selectedTTSModelId)
@@ -300,9 +293,7 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         defaults.removeObject(forKey: Keys.publishedMCPDiscoverySequence)
         defaults.removeObject(forKey: Keys.failedMCPServerIds)
         defaults.removeObject(forKey: Keys.mcpDiscoveryFailed)
-        defaults.removeObject(forKey: Keys.dismissedRemoteBannerKey)
-        defaults.removeObject(forKey: Keys.seenWhatsNewIDs)
-        defaults.removeObject(forKey: Keys.freshInstallVersion)
+        resetAnnouncementsAndReviews()
         defaults.removeObject(forKey: LegacyKeys.serverBaseURL)
         defaults.removeObject(forKey: LegacyKeys.apiKey)
         keychainManager.deleteAll()
@@ -313,6 +304,13 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         if wasCloudSyncEnabled {
             NotificationCenter.default.post(name: .cloudSyncIntentDidChange, object: nil)
         }
+    }
+
+    private func resetAnnouncementsAndReviews() {
+        defaults.removeObject(forKey: Keys.dismissedRemoteBannerKey)
+        defaults.removeObject(forKey: Keys.seenWhatsNewIDs)
+        defaults.removeObject(forKey: Keys.freshInstallVersion)
+        AppReviewManager.reset(in: defaults)
     }
 
     func getIsBuiltInToolEnabled(_ tool: BuiltInTool) -> Bool {

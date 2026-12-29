@@ -14,6 +14,12 @@ protocol LoadConversationsUseCaseProtocol: Sendable {
     func executeForBackup() async throws -> ConversationBackupSnapshot
 }
 
+extension LoadConversationsUseCaseProtocol {
+    func conversation(id: UUID) async throws -> Conversation? {
+        try await execute().first { $0.id == id }
+    }
+}
+
 struct LoadConversationsUseCase: LoadConversationsUseCaseProtocol {
     // MARK: - Properties
 

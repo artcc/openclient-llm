@@ -47,7 +47,11 @@ applyTo: "{openclient-llm/Shared/Features/Chat/**/*.swift,openclient-llm/Shared/
 - Keep messages in an adaptable readable column: use available compact width without allowing lines to become excessively
   long in wide windows.
 - Distinguish roles through stable composition rather than duplicated decoration.
-- Present user messages on the trailing side in accent-tinted glass with legible foreground content.
+- Present user messages on the trailing side with a tinted glass rim and the selected opaque bubble fill beneath text.
+  Resolve the fill in the effective appearance. Automatic selects black or white by the higher WCAG contrast
+  ratio (at least 4.5:1 for normal text). Honor explicit White or Black even when Settings warns of low contrast.
+  Apply the foreground to Markdown on the bubble, including underlined links. Leave attachments, metadata and
+  actions outside the bubble style.
 - Present assistant messages on the leading side without a message bubble; rendered content sits directly in the
   conversation column.
 - Keep message metadata visually secondary but available on touch, keyboard, and pointer platforms. Do not make timestamps,
@@ -63,6 +67,10 @@ applyTo: "{openclient-llm/Shared/Features/Chat/**/*.swift,openclient-llm/Shared/
 - During streaming, favor immediate stable text over repeatedly reparsing final Markdown. Switch to final Markdown when the
   response completes.
 - Keep code and other horizontally constrained content readable and selectable without widening the conversation column.
+- After streaming, render visible, closed `mermaid` fences locally in the current appearance. Show a native image,
+  a Diagram/Code switch, zoom in a separate preview, and explicit image sharing. Copy always copies the source.
+  Leave unclosed fences as code. On invalid, unsupported or oversized input, show the code with a short notice.
+  Release offscreen images without collapsing their space. Never send or persist a rendered diagram with the message.
 - Present attachments as part of their message or pending composer state. Preserve aspect ratio, recognizable previews,
   loading/failure feedback, and accessible descriptions.
 - Do not invent attachment types, previews, or controls that the current capabilities do not support.

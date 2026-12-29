@@ -51,6 +51,10 @@ final class SettingsViewModel {
         case mcpToolPermissionChanged(toolId: String, permission: MCPToolPermission)
         case mcpToolsPermissionChanged(toolIds: [String], permission: MCPToolPermission)
         case appThemeSelected(AppTheme)
+        case messageBubbleColorSelected(MessageBubbleColor.Selection)
+        case messageTextColorSelected(MessageBubbleColor.TextColor)
+        case customBubbleColorChanged(MessageBubbleColor)
+        case messageBubbleColorRefreshed
         case appIconSelected(AppIcon)
     }
 
@@ -97,6 +101,7 @@ final class SettingsViewModel {
         var isLoadingMCPTools: Bool = false
         var mcpToolsError: String?
         var appTheme: AppTheme = .system
+        var messageBubbleColor = MessageBubbleColor()
         var selectedAppIcon: AppIcon = .defaultIcon
         var canChangeAppIcon: Bool = false
         var isChangingAppIcon: Bool = false
@@ -112,7 +117,8 @@ final class SettingsViewModel {
     }
 
     var state: State
-    let supporter = SupporterViewModel()
+    let supporter: SupporterViewModel
+    private let logUseCase: LogUseCaseProtocol
 
     var cloudSyncStatus: CloudSyncStatus {
         cloudSyncRuntimeStore.status
@@ -129,7 +135,6 @@ final class SettingsViewModel {
     let fetchMCPToolsUseCase: FetchMCPToolsUseCaseProtocol
     let settingsManager: SettingsManagerProtocol
     let skills: SkillCatalog
-    let cloudSyncManager: CloudSyncManagerProtocol
     let synchronizeAppDataUseCase: SynchronizeAppDataUseCaseProtocol
     let cloudSyncCoordinator: CloudSyncRuntimeCoordinating
     let userProfileManager: UserProfileManagerProtocol
@@ -138,7 +143,7 @@ final class SettingsViewModel {
     private let resetAppUseCase: ResetAppDataUseCaseProtocol
     private let checkNotificationPermissionUseCase: NotificationStatusCheckProtocol
     let notificationPermissionUseCase: NotificationPermissionUseCaseProtocol
-    let appIconManager: AppIconManagerProtocol
+    let manageAppIconUseCase: ManageAppIconUseCaseProtocol
     private let remoteConfigManager: RemoteConfigManagerProtocol
     private let isTipJarAvailable: Bool
     var synchronizationTask: Task<Void, Never>?
@@ -157,13 +162,13 @@ final class SettingsViewModel {
     init(
         skills: SkillCatalog = SkillCatalog(),
         state: State = .loading,
+        logUseCase: LogUseCaseProtocol = LogUseCase(),
         saveServerConfigurationUseCase: SaveServerConfigurationUseCaseProtocol = SaveServerConfigurationUseCase(),
         testServerConnectionUseCase: TestServerConnectionUseCaseProtocol = TestServerConnectionUseCase(),
         checkLiteLLMHealthUseCase: CheckLiteLLMHealthUseCaseProtocol = CheckLiteLLMHealthUseCase(),
         fetchSearchToolsUseCase: FetchSearchToolsUseCaseProtocol = FetchSearchToolsUseCase(),
         fetchMCPToolsUseCase: FetchMCPToolsUseCaseProtocol = FetchMCPToolsUseCase(),
         settingsManager: SettingsManagerProtocol = SettingsManager(),
-        cloudSyncManager: CloudSyncManagerProtocol = CloudSyncManager(),
         synchronizeAppDataUseCase: SynchronizeAppDataUseCaseProtocol = SynchronizeAppDataUseCase(),
         cloudSyncCoordinator: CloudSyncRuntimeCoordinating = ConversationCloudObserver.shared,
         userProfileManager: UserProfileManagerProtocol = UserProfileManager(),
@@ -172,11 +177,13 @@ final class SettingsViewModel {
         resetAppUseCase: ResetAppDataUseCaseProtocol = ResetAppDataUseCase(),
         checkNotificationPermissionUseCase: NotificationStatusCheckProtocol = CheckNotificationPermissionUseCase(),
         notificationPermissionUseCase: NotificationPermissionUseCaseProtocol = NotificationPermissionUseCase(),
-        appIconManager: AppIconManagerProtocol = AppIconManager(),
+        manageAppIconUseCase: ManageAppIconUseCaseProtocol = ManageAppIconUseCase(),
         remoteConfigManager: RemoteConfigManagerProtocol = RemoteConfigManager.shared,
         isTipJarAvailable: Bool = RevenueCatManager.isConfigured
     ) {
         self.state = state
+        self.logUseCase = logUseCase
+        self.supporter = SupporterViewModel(logUseCase: logUseCase)
         self.saveServerConfigurationUseCase = saveServerConfigurationUseCase
         self.testServerConnectionUseCase = testServerConnectionUseCase
         self.checkLiteLLMHealthUseCase = checkLiteLLMHealthUseCase
@@ -185,7 +192,6 @@ final class SettingsViewModel {
         self.settingsManager = settingsManager
         self.skills = skills
         self.observedMCPAuthorizationScope = settingsManager.getMCPAuthorizationScope()
-        self.cloudSyncManager = cloudSyncManager
         self.synchronizeAppDataUseCase = synchronizeAppDataUseCase
         self.cloudSyncCoordinator = cloudSyncCoordinator
         self.userProfileManager = userProfileManager
@@ -194,7 +200,7 @@ final class SettingsViewModel {
         self.resetAppUseCase = resetAppUseCase
         self.checkNotificationPermissionUseCase = checkNotificationPermissionUseCase
         self.notificationPermissionUseCase = notificationPermissionUseCase
-        self.appIconManager = appIconManager
+        self.manageAppIconUseCase = manageAppIconUseCase
         self.remoteConfigManager = remoteConfigManager
         self.isTipJarAvailable = isTipJarAvailable
         observeMCPToolSettingsChanges()
@@ -221,6 +227,7 @@ extension SettingsViewModel {
 
     func loadSettings() {
         cancelServerChecks()
+        let iconSettings = manageAppIconUseCase.load(showIconPacks: remoteConfigManager.currentConfig?.showIconPacks)
         let loadedState = LoadedState(
             serverURL: initialServerURL,
             apiKey: settingsManager.getAPIKey(),
@@ -237,11 +244,10 @@ extension SettingsViewModel {
             isFeedbackOptionVisible: remoteConfigManager.currentConfig?.isFeedbackOptionVisible ?? true,
             enabledMCPToolIds: Set(settingsManager.getEnabledMCPToolIds()),
             appTheme: settingsManager.appTheme,
-            selectedAppIcon: appIconManager.selectedIcon,
-            canChangeAppIcon: appIconManager.supportsAlternateIcons,
-            visibleAppIconCategories: AppIcon.Category.visibleCategories(
-                showIconPacks: remoteConfigManager.currentConfig?.showIconPacks
-            )
+            messageBubbleColor: settingsManager.messageBubbleColor,
+            selectedAppIcon: iconSettings.selectedIcon,
+            canChangeAppIcon: iconSettings.canChangeIcon,
+            visibleAppIconCategories: iconSettings.visibleCategories
         )
         state = .loaded(loadedState)
         if loadedState.isCloudSyncEnabled {
@@ -351,7 +357,7 @@ extension SettingsViewModel {
                 currentState.isLoadingSearchTools = false
                 currentState.searchToolsError = error.localizedDescription
                 state = .loaded(currentState)
-                LogManager.error("FetchSearchTools failed: \(error)")
+                logUseCase.execute(.init(.error, "FetchSearchTools failed type=\(type(of: error))"))
             }
         }
     }
@@ -366,7 +372,7 @@ extension SettingsViewModel {
                 loadSettings()
                 NotificationCenter.default.post(name: .appDataDidReset, object: nil)
             } catch {
-                LogManager.error("App data reset failed")
+                logUseCase.execute(.init(.error, "App data reset failed"))
                 guard case .loaded(var currentState) = state else { return }
                 currentState.resetErrorMessage = String(
                     localized: "App data could not be completely reset. Your remaining data was not discarded."

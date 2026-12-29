@@ -6,6 +6,7 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import SwiftUI
 import XCTest
 @testable import openclient_llm
 
@@ -41,6 +42,47 @@ final class SettingsManagerAppThemeTests: XCTestCase {
         settings.deleteAll()
 
         XCTAssertEqual(try makeSettings().appTheme, .system)
+    }
+
+    func test_messageBubbleColor_missingOrInvalidPreference_defaultsToBlue() throws {
+        let settings = try makeSettings()
+        XCTAssertEqual(settings.messageBubbleColor.selection, .blue)
+
+        for invalid in ["custom:1:2", "custom:256:0:1", "unknown:1:2:3", "custom:1::2:3", "custom:1:2:3:red"] {
+            settings.defaults.set(invalid, forKey: SettingsManager.messageBubbleColorKey)
+            XCTAssertEqual(settings.messageBubbleColor, MessageBubbleColor())
+        }
+    }
+
+    func test_messageBubbleColor_previousFormat_defaultsToAutomaticAndPersistsOverridesUntilReset() throws {
+        let settings = try makeSettings()
+        settings.defaults.set("custom:30:60:90", forKey: SettingsManager.messageBubbleColorKey)
+        XCTAssertEqual(settings.messageBubbleColor.selection, .custom)
+        XCTAssertEqual(settings.messageBubbleColor.textColor, .automatic)
+
+        for choice in [MessageBubbleColor.TextColor.white, .black] {
+            settings.messageBubbleColor.textColor = choice
+            XCTAssertEqual(try makeSettings().messageBubbleColor.textColor, choice)
+        }
+
+        settings.deleteAll()
+        XCTAssertEqual(try makeSettings().messageBubbleColor.textColor, .automatic)
+    }
+
+    func test_messageBubbleColor_switchingPresets_remembersCustomColorUntilReset() throws {
+        let settings = try makeSettings()
+        let custom = MessageBubbleColor(custom: Color.red.resolve(in: EnvironmentValues()))
+        settings.messageBubbleColor = custom
+        XCTAssertEqual(try makeSettings().messageBubbleColor, custom)
+
+        settings.messageBubbleColor.selection = .green
+        let reopened = try makeSettings()
+        XCTAssertEqual(reopened.messageBubbleColor.selection, .green)
+        reopened.messageBubbleColor.selection = .custom
+        XCTAssertEqual(reopened.messageBubbleColor, custom)
+
+        reopened.deleteAll()
+        XCTAssertEqual(try makeSettings().messageBubbleColor, MessageBubbleColor())
     }
 
     private func makeSettings() throws -> SettingsManager {

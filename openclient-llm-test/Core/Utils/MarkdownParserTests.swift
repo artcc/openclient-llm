@@ -149,6 +149,20 @@ final class MarkdownParserTests: XCTestCase {
 
     // MARK: - Code Blocks
 
+    func test_parse_closedMermaidFence_preservesSourceAndSurroundingBlocks() {
+        let code = "flowchart LR\n    A --> B"
+        let blocks = MarkdownParser.parse("Before\n``` Mermaid \n\(code)\n```\nAfter")
+
+        XCTAssertEqual(blocks, [.text("Before"), .mermaid(code), .text("After")])
+    }
+
+    func test_parse_unclosedMermaidFence_keepsCode() {
+        let code = "sequenceDiagram\nAlice->>Bob: Hello"
+        let blocks = MarkdownParser.parse("```mermaid\n\(code)")
+
+        XCTAssertEqual(blocks, [.codeBlock(code: code, language: "mermaid")])
+    }
+
     func test_parse_fencedCodeBlock_returnsCodeBlock() {
         // Given
         let input = "```\nlet x = 1\n```"

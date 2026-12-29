@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/RevenueCat/purchases-ios-spm.git",
       "state" : {
-        "revision" : "f745267fbb8bc105f55f78585bcfd9d288b29c83",
-        "version" : "5.114.0"
+        "revision" : "69e37f3889bda4f0efebd58fe50336b87bdc1198",
+        "version" : "5.115.1"
       }
     },
     {
@@ -87,8 +87,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/huggingface/swift-jinja.git",
       "state" : {
-        "revision" : "6221a38fbf4719ef1b5cfe406eedf38d035edfde",
-        "version" : "3.4.0"
+        "revision" : "043aee5b514291615c40fdc9ca15bf2234ce5976",
+        "version" : "3.5.1"
       }
     },
     {

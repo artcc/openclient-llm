@@ -12,7 +12,7 @@ import Foundation
 
 /// Read-side store used by the main app to retrieve the `ShareExtensionItem` payload
 /// left by the Share Extension in the shared App Group container.
-/// Designed to be called from `@MainActor` context (e.g. `HomeViewModel`).
+/// The app reads pending items through `ShareManager`.
 enum ShareExtensionStore {
     // MARK: - Properties
 
@@ -30,8 +30,8 @@ enum ShareExtensionStore {
     // MARK: - Public
 
     /// Deserialises and returns the pending `ShareExtensionItem`, or `nil` if none exists.
-    static func load() throws -> ShareExtensionItem? {
-        guard let container = containerURL else { return nil }
+    static func load(in container: URL? = containerURL) throws -> ShareExtensionItem? {
+        guard let container else { return nil }
         let fileURL = container.appendingPathComponent(pendingItemFileName)
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return nil }
         let data = try Data(contentsOf: fileURL)
@@ -39,19 +39,58 @@ enum ShareExtensionStore {
     }
 
     /// Returns the raw bytes for a given `attachment` from the App Group container.
-    static func loadAttachmentData(_ attachment: ShareExtensionItem.Attachment) -> Data? {
-        guard let container = containerURL else { return nil }
-        let fileURL = container.appendingPathComponent(attachment.relativePath)
+    static func loadAttachmentData(
+        _ attachment: ShareExtensionItem.Attachment,
+        in container: URL? = containerURL
+    ) -> Data? {
+        guard let container, let fileURL = attachmentURL(attachment, in: container) else { return nil }
         return try? Data(contentsOf: fileURL)
     }
 
-    /// Removes the pending item JSON and all attachment files from the App Group container.
-    static func clear() {
-        guard let container = containerURL else { return }
-        let fileURL = container.appendingPathComponent(pendingItemFileName)
-        try? FileManager.default.removeItem(at: fileURL)
-        let folderURL = container.appendingPathComponent(attachmentsFolderName)
-        try? FileManager.default.removeItem(at: folderURL)
+    /// Another share may have arrived while the destination chat was loading.
+    static func clear(_ item: ShareExtensionItem, in container: URL? = containerURL) {
+        guard let container else { return }
+        if let current = try? load(in: container), current.createdAt == item.createdAt {
+            try? FileManager.default.removeItem(at: container.appendingPathComponent(pendingItemFileName))
+            removeOlderAttachments(in: container, before: item.createdAt)
+        }
+        for attachment in item.attachments {
+            guard let url = attachmentURL(attachment, in: container) else { continue }
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    // A previous process may have exited before consuming its share. Leave later writes alone, even
+    // when the extension has not yet published their JSON.
+    private static func removeOlderAttachments(in container: URL, before date: Date) {
+        let folder = container.appendingPathComponent(attachmentsFolderName, isDirectory: true)
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: [.contentModificationDateKey]
+        ) else { return }
+        for file in files {
+            guard let attributes = try? file.resourceValues(forKeys: [.contentModificationDateKey]),
+                  let modified = attributes.contentModificationDate,
+                  modified < date,
+                  let url = attachmentURL(named: file.lastPathComponent, in: container) else { continue }
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    private static func attachmentURL(_ attachment: ShareExtensionItem.Attachment, in container: URL) -> URL? {
+        let parts = attachment.relativePath.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 2, parts[0] == attachmentsFolderName else { return nil }
+        return attachmentURL(named: String(parts[1]), in: container)
+    }
+
+    private static func attachmentURL(named name: String, in container: URL) -> URL? {
+        let folder = container.resolvingSymlinksInPath()
+            .appendingPathComponent(attachmentsFolderName, isDirectory: true)
+        let file = folder.appendingPathComponent(name)
+        guard UUID(uuidString: file.deletingPathExtension().lastPathComponent) != nil,
+              file.resolvingSymlinksInPath().path == file.path,
+              (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+        else { return nil }
+        return file
     }
 
     /// Serialises `item` as JSON and writes it atomically to the App Group container.

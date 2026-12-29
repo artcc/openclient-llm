@@ -18,6 +18,8 @@ struct MessageBubbleView: View {
     // MARK: - Properties
 
     let message: ChatMessage
+    var messageBubbleColor = MessageBubbleColor()
+    var isPrivateChat = false
     var blocksRemoteImages = false
     var isStreaming: Bool = false
     var speechPlayback: ChatSpeechPlayback = .idle
@@ -69,15 +71,7 @@ private extension MessageBubbleView {
                 }
                 if !message.content.isEmpty {
                     markdownContent
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .foregroundStyle(.white)
-                        .tint(.white)
-                        .environment(\.underlineMarkdownLinks, true)
-                        .glassEffect(
-                            .regular.tint(Color.appAccent),
-                            in: .rect(cornerRadius: 18)
-                        )
+                        .modifier(UserMessageBubbleStyle(color: messageBubbleColor))
                 }
                 HStack(spacing: 4) {
                     timestampLabel

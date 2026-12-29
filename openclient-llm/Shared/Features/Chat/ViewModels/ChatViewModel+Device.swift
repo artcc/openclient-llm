@@ -103,6 +103,9 @@ extension ChatViewModel {
         pendingConversation = nil
         restoreDraft(in: &current)
         state = .loaded(current)
+        if let input = consumeChatInputUseCase?.consume(for: current.chatID) {
+            applySharedInput(input)
+        }
         if error != nil { scheduleErrorDismiss() }
     }
 
@@ -222,7 +225,7 @@ extension ChatViewModel {
         state = .loaded(current)
         clearMCPTools(scope: "", in: &current)
         state = .loaded(current)
-        LogManager.info("On-device chat server tools enabled=\(consent != nil)")
+        log(.init(.info, "On-device chat server tools enabled=\(consent != nil)"))
         if consent != nil {
             refreshMCPTools()
             refreshSkills()
@@ -257,7 +260,7 @@ extension ChatViewModel {
         guard model.isOnDevice else { return !LLMModel.isDeviceID(model.id) }
         guard !current.isStreaming, activeAssistantMessageId == nil, deviceModels.readyModels.contains(model),
               deviceModels.beginUse(model.id) else {
-            LogManager.warning("On-device model reservation rejected engine=\(model.providerName)")
+            log(.init(.warning, "On-device model reservation rejected engine=\(model.providerName)"))
             var update = current
             update.errorMessage = String(
                 localized: "The on-device model is busy or unavailable. Check Models and retry."

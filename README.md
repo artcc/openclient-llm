@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/License-AGPL%20v3.0-blue?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-iOS%2026.6+%20|%20iPadOS%2026.6+%20|%20macOS%2026.6+-blue?style=flat-square" alt="iOS 26.6+, iPadOS 26.6+, macOS 26.6+" />
   <img src="https://img.shields.io/badge/Swift-6+-orange?style=flat-square&logo=swift" alt="Swift" />
-  <img src="https://img.shields.io/badge/Version-1.8.10-brightgreen?style=flat-square" alt="Version 1.8.10" />
+  <img src="https://img.shields.io/badge/Version-1.8.15-brightgreen?style=flat-square" alt="Version 1.8.15" />
 </p>
 
 OpenClient lets you chat offline on a compatible device or connect directly to your AI server. No OpenClient account or subscription is required.
@@ -65,6 +65,7 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 
 **Chat**
 - Real-time streaming responses with Markdown and code block rendering
+- Mermaid diagrams rendered on device after streaming, with zoom, image sharing and access to the original code
 - Collapsible Thinking block for reasoning models (DeepSeek, o1, Gemini Thinking, and more)
 - Attach photos, camera shots, and PDF documents for multimodal conversations
 - Drag and drop text, images, and files from any app directly into the chat (Split View, Stage Manager, Finder on macOS)
@@ -117,6 +118,7 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 |-----------|---------|
 | Swift 6+ | Language |
 | SwiftUI | UI Framework |
+| [Mermaid.js](https://github.com/mermaid-js/mermaid) + WebKit | Local rendering of Mermaid code blocks as native images |
 | Foundation Models | On-device chat with Apple Intelligence |
 | MLX Swift LM | Local inference with downloadable models |
 | Liquid Glass | Design language (iOS 26+) |

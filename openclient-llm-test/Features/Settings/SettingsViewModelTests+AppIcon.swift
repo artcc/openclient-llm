@@ -73,6 +73,25 @@ extension SettingsViewModelTests {
         sut.send(.appIconSelected(.terminal))
 
         // Then
+        guard case .loaded(let state) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertFalse(state.isChangingAppIcon)
+        XCTAssertTrue(mockAppIconManager.setIconCalls.isEmpty)
+    }
+
+    func test_send_appIconSelected_alternateIconsUnavailable_keepsCurrentIcon() {
+        // Given
+        mockAppIconManager.supportsAlternateIcons = false
+        mockAppIconManager.selectedIcon = .ocean
+        sut.send(.viewAppeared)
+
+        // When
+        sut.send(.appIconSelected(.berry))
+
+        // Then
+        guard case .loaded(let state) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertFalse(state.canChangeAppIcon)
+        XCTAssertFalse(state.isChangingAppIcon)
+        XCTAssertEqual(state.selectedAppIcon, .ocean)
         XCTAssertTrue(mockAppIconManager.setIconCalls.isEmpty)
     }
 }

@@ -129,9 +129,8 @@ struct HomeView: View {
             viewModel.send(.pendingConversationConsumed)
         }
         .onChange(of: viewModel.pendingShortcutAction, initial: true) {
-            guard let action = viewModel.pendingShortcutAction else { return }
+            guard let action = viewModel.consumeShortcut() else { return }
             handleShortcutAction(action)
-            viewModel.send(.shortcutActionConsumed)
         }
 #if os(iOS)
         .onChange(of: viewModel.hasPendingShare, initial: true) {
@@ -146,6 +145,7 @@ struct HomeView: View {
             viewModel.send(.urlSchemeActionReceived)
         }
         .animation(.smooth, value: remoteBanner?.id)
+        .modifier(reviewPresentation)
         .modifier(WhatsNewBackdrop())
         .sheet(item: $announcementWebPage) { page in
             WebContentView(title: page.title, url: page.url)
@@ -177,6 +177,9 @@ private extension HomeView {
                     showsFolderDrawer = false
                     dismissSidebarSearch()
                 }
+            }
+            .onChange(of: selectedTab == .chats && !isSidebarSearchActive) { _, visible in
+                if !visible { viewModel.send(.chatVisitEnded) }
             }
             .onChange(of: selectedConversation) { _, conversation in
                 if conversation != nil {
@@ -266,6 +269,7 @@ private extension HomeView {
                 folderScope: Binding(get: { folderScope }, set: { mobileHistory.setFolderScope($0) }),
                 activeConversationId: selectedConversation?.id,
                 onShowFolders: canOpenFolderDrawer ? { showsFolderDrawer = true } : nil,
+                onHistoryInteraction: { viewModel.send(.cancelPendingReview) },
                 onNewConversation: openNewConversation,
                 onConversationSelected: openConversation,
                 onPrivateChatSelected: { isPrivateChatActive = true }
@@ -364,6 +368,7 @@ private extension HomeView {
                     folderScope: Binding(get: { folderScope }, set: { selectMacDestination(.history($0)) }),
                     activeConversationId: selectedConversation?.id,
                     macSearchRequest: $macSearchRequested,
+                    onHistoryInteraction: { viewModel.send(.cancelPendingReview) },
                     onNewConversation: openNewConversation,
                     onConversationSelected: openConversation,
                     onPrivateChatSelected: {
@@ -398,20 +403,17 @@ private extension HomeView {
     }
 
     func chatDestination(_ conversation: Conversation) -> some View {
-        ChatView(
+        let folderID = newChatPlacement?.conversationID == conversation.id ? newChatPlacement?.folderID : nil
+        return ChatView(
             conversation: conversation,
-            initialFolderID: newChatPlacement?.conversationID == conversation.id ? newChatPlacement?.folderID : nil,
-            shareItem: viewModel.pendingShareItem,
-            urlSchemeText: viewModel.pendingURLSchemeText,
+            viewModel: viewModel.makeChatViewModel(for: conversation, initialFolderID: folderID, skills: .shared),
             onForkCreated: { fork in
                 guard selectedConversation?.id == conversation.id, !isPrivateChatActive else { return }
 #if os(iOS)
                 guard selectedTab == .chats, !isSidebarSearchActive else { return }
 #endif
                 openConversation(fork)
-            },
-            onShareItemProcessed: { viewModel.send(.shareItemConsumed) },
-            onURLSchemeTextProcessed: { viewModel.send(.urlSchemeTextConsumed) }
+            }
         )
         .id(conversation.id)
     }
@@ -433,32 +435,31 @@ private extension HomeView {
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .smooth(duration: 0.24), value: visibleNews?.id)
     }
 
-    @ViewBuilder
-    var remoteBannerInset: some View {
-        if let remoteBanner {
-            RemoteBannerView(
-                banner: remoteBanner,
-                onDismiss: onRemoteBannerDismiss,
-                onAction: handleRemoteBannerAction
-            )
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .transition(.move(edge: .top).combined(with: .opacity))
-        }
+    var reviewPresentation: HomeReviewPresentation {
+        HomeReviewPresentation(
+            viewModel: viewModel,
+            conversationID: selectedConversation?.id,
+            showingHistory: isHistoryVisible && announcementWebPage == nil,
+            folderScope: folderScope
+        )
     }
 }
 
 extension HomeView {
     var visibleNews: RemoteWhatsNew? {
-        guard let remoteWhatsNew, selectedConversation == nil, !isPrivateChatActive,
-              !hasPendingExternalEntry, !LaunchAnnouncementSession.shared.hasExternalEntry else { return nil }
-#if os(iOS)
-        guard selectedTab == .chats, !isSidebarSearchActive, !showsFolderDrawer else { return nil }
-#else
-        guard isShowingMacHistory, !macSearchRequested else { return nil }
-        if case .loaded(let loaded) = macHistory.state, !loaded.searchQuery.isEmpty { return nil }
-#endif
+        guard isHistoryVisible, !LaunchAnnouncementSession.shared.hasExternalEntry else { return nil }
         return remoteWhatsNew
+    }
+
+    private var isHistoryVisible: Bool {
+        guard selectedConversation == nil, !isPrivateChatActive, !hasPendingExternalEntry else { return false }
+#if os(iOS)
+        return selectedTab == .chats && !isSidebarSearchActive && !showsFolderDrawer
+#else
+        guard isShowingMacHistory, !macSearchRequested else { return false }
+        if case .loaded(let loaded) = macHistory.state, !loaded.searchQuery.isEmpty { return false }
+        return true
+#endif
     }
 
     private var hasPendingExternalEntry: Bool {

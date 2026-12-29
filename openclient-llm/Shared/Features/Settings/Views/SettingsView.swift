@@ -16,6 +16,7 @@ struct SettingsView: View {
     @Binding var requestedPresentation: SettingsPresentation?
 
     @State var viewModel: SettingsViewModel
+    @AppStorage(SettingsManager.messageBubbleColorKey) private var storedBubbleColor = MessageBubbleColor()
     @State var serverURL: String = ""
     @State var apiKey: String = ""
     @State var isAPIKeyVisible = false
@@ -33,13 +34,11 @@ struct SettingsView: View {
     @State var mcpServerSheet: MCPServerInfo?
     @State var presentedWebURL: WebDestination?
     @State private var canShowMemoryTip = false
-    @State private var shouldRequestReviewAfterSync = false
     @FocusState var focusedField: Field?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.tabListLayout) private var listLayout
     let liteLLMHintText = String(localized: "Optimised for LiteLLM. Any OpenAI-compatible server also works.")
     private let settingsManager: SettingsManagerProtocol = SettingsManager()
-    private let appReviewManager: AppReviewManagerProtocol = AppReviewManager()
 
     enum Field {
         case serverURL
@@ -63,11 +62,6 @@ struct SettingsView: View {
 #else
         settingsContent
 #endif
-    }
-
-    func synchronizeAppData() {
-        shouldRequestReviewAfterSync = true
-        viewModel.send(.syncNowTapped)
     }
 }
 
@@ -235,18 +229,15 @@ private extension SettingsView {
                 viewModel.send(.cloudAvailabilityRefresh)
             }
         }
+        .onChange(of: storedBubbleColor) {
+            viewModel.send(.messageBubbleColorRefreshed)
+        }
         .onChange(of: viewModel.state) { _, newState in
             if case .loaded(let loadedState) = newState {
                 serverURL = loadedState.serverURL
                 apiKey = loadedState.apiKey
-                if viewModel.cloudSyncStatus != .synchronizing,
-                   let result = loadedState.synchronizationResult,
-                   !result.isSuccessful {
-                    shouldRequestReviewAfterSync = false
-                }
             }
         }
-        .onDisappear(perform: requestReviewAfterSuccessfulSyncIfNeeded)
     }
 
     var cloudSyncConflictBinding: Binding<Bool> {
@@ -425,12 +416,6 @@ private extension SettingsView {
         } footer: {
             Text(String(localized: "Manage the built-in tools OpenClient makes available to the assistant."))
         }
-    }
-
-    func requestReviewAfterSuccessfulSyncIfNeeded() {
-        guard shouldRequestReviewAfterSync else { return }
-        shouldRequestReviewAfterSync = false
-        appReviewManager.requestReview()
     }
 
     func enableNotificationsButton() -> some View {

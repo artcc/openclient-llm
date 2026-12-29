@@ -15,7 +15,6 @@ struct OpenClientApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     @AppStorage(SettingsManager.appThemeKey) private var appTheme: AppTheme = .system
-    @State private var shortcutManager = ShortcutManager.shared
     @State private var isObscured = false
 
     @Environment(\.scenePhase) private var scenePhase
@@ -34,7 +33,6 @@ struct OpenClientApp: App {
     var body: some Scene {
         WindowGroup {
             LaunchView()
-                .environment(shortcutManager)
                 .overlay {
                     if isObscured {
                         PrivacyScreenView()

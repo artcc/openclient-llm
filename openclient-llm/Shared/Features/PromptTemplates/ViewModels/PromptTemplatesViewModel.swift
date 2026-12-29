@@ -35,7 +35,6 @@ final class PromptTemplatesViewModel {
     private let loadTemplatesUseCase: LoadPromptTemplatesUseCaseProtocol
     private let saveTemplateUseCase: SavePromptTemplateUseCaseProtocol
     private let deleteTemplateUseCase: DeletePromptTemplateUseCaseProtocol
-    private let appReviewManager: AppReviewManagerProtocol
     private let notificationCenter: NotificationCenter
     private var cloudSyncTask: Task<Void, Never>?
 
@@ -46,14 +45,12 @@ final class PromptTemplatesViewModel {
         loadTemplatesUseCase: LoadPromptTemplatesUseCaseProtocol = LoadPromptTemplatesUseCase(),
         saveTemplateUseCase: SavePromptTemplateUseCaseProtocol = SavePromptTemplateUseCase(),
         deleteTemplateUseCase: DeletePromptTemplateUseCaseProtocol = DeletePromptTemplateUseCase(),
-        appReviewManager: AppReviewManagerProtocol = AppReviewManager(),
         notificationCenter: NotificationCenter = .default
     ) {
         self.state = state
         self.loadTemplatesUseCase = loadTemplatesUseCase
         self.saveTemplateUseCase = saveTemplateUseCase
         self.deleteTemplateUseCase = deleteTemplateUseCase
-        self.appReviewManager = appReviewManager
         self.notificationCenter = notificationCenter
         startObservingCloudChanges()
     }
@@ -123,9 +120,6 @@ private extension PromptTemplatesViewModel {
         Task {
             do {
                 try await saveTemplateUseCase.execute(template)
-                if editingTemplate == nil {
-                    appReviewManager.requestReview()
-                }
                 loadTemplates()
             } catch {
                 if case .loaded(var loadedState) = state {
