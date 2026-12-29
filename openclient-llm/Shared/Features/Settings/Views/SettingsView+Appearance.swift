@@ -96,7 +96,7 @@ private struct AppearanceSettingsSection: View {
             Picker(selection: $bubbleSelection) {
                 ForEach(options.bubbleColors) { Text(verbatim: $0.title).tag($0.id) }
             } label: {
-                appearanceLabel(row.title, symbol: "bubble.right.fill")
+                appearanceLabel(row.title, symbol: "bubble.right")
             }
             .menuOrder(.fixed)
         case .customColor:
