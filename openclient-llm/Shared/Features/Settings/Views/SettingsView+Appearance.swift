@@ -43,7 +43,7 @@ private struct AppearanceSettingsSection: View {
     let onSelectIcon: (AppIcon) -> Void
 
 #if os(iOS)
-    private let iconSize: CGFloat = 40
+    @ScaledMetric(relativeTo: .body) private var appIconSize: CGFloat = 20
     @State private var isShowingSelection = false
 #endif
 
@@ -90,13 +90,13 @@ private struct AppearanceSettingsSection: View {
                 Text("Light").tag(AppTheme.light)
                 Text("Dark").tag(AppTheme.dark)
             } label: {
-                appearanceLabel(row.title, symbol: themeSymbol)
+                Label(row.title, systemImage: themeSymbol)
             }
         case .bubbleColor:
             Picker(selection: $bubbleSelection) {
                 ForEach(options.bubbleColors) { Text(verbatim: $0.title).tag($0.id) }
             } label: {
-                appearanceLabel(row.title, symbol: "bubble.right")
+                Label(row.title, systemImage: "bubble.right")
             }
             .menuOrder(.fixed)
         case .customColor:
@@ -107,7 +107,7 @@ private struct AppearanceSettingsSection: View {
             Picker(selection: $textColor) {
                 ForEach(options.textColors) { Text(verbatim: $0.title).tag($0.id) }
             } label: {
-                appearanceLabel(row.title, symbol: "textformat")
+                Label(row.title, systemImage: "textformat")
             }
             .menuOrder(.fixed)
         }
@@ -119,17 +119,19 @@ private struct AppearanceSettingsSection: View {
             AppTips.appIconSelection.invalidate(reason: .actionPerformed)
             isShowingSelection = true
         } label: {
-            HStack(spacing: 12) {
-                AppIconPreviewImage(icon: loadedState.selectedAppIcon)
-                    .scaledToFit()
-                    .frame(width: iconSize, height: iconSize)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: title)
-                    Text(loadedState.selectedAppIcon.localizedName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+            HStack {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: title)
+                        Text(loadedState.selectedAppIcon.localizedName)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    AppIconPreviewImage(icon: loadedState.selectedAppIcon, fallbackPadding: 0)
+                        .frame(width: appIconSize, height: appIconSize)
+                        .clipShape(.rect(cornerRadius: appIconSize * 0.225))
+                        .accessibilityHidden(true)
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
@@ -153,22 +155,6 @@ private struct AppearanceSettingsSection: View {
         }
     }
 #endif
-
-    @ViewBuilder
-    private func appearanceLabel(_ title: String, symbol: String) -> some View {
-#if os(iOS)
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .resizable()
-                .scaledToFit()
-                .frame(width: iconSize, height: iconSize)
-                .accessibilityHidden(true)
-            Text(verbatim: title)
-        }
-#else
-        Label(title, systemImage: symbol)
-#endif
-    }
 }
 
 private struct BubbleColorPreview: View {

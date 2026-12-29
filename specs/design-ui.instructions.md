@@ -29,8 +29,9 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 - Apply interactive glass only to interactive elements; preserve legibility over changing backgrounds and appearances.
 - Use semantic system colors and semantic asset colors. Do not hardcode RGB or hexadecimal colors in views.
 - Always show Theme first in Settings > Appearance. Sort the remaining settings by their localized titles.
-  Keep the live preview and any contrast warning at the end. On iOS and iPadOS, align the titles and icon sizes
-  for App Icon, Theme and the color menus.
+  Keep the live preview and any contrast warning at the end. On iOS and iPadOS, use native labels for App Icon,
+  Theme and the color menus so their titles and symbols align with other Settings rows. Scale the App Icon
+  thumbnail with Dynamic Type.
 - Follow the system appearance by default. Theme offers System, Light, and Dark on iOS, iPadOS, and macOS.
   The Theme icon reflects the selected preference, even when System follows a change in device appearance.
   Apply the selection immediately throughout the app, including the macOS menu bar chat. Store it per installation
