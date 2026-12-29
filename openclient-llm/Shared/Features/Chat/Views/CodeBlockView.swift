@@ -14,10 +14,35 @@ import AppKit
 #endif
 
 struct CodeBlockView: View {
-    // MARK: - Properties
-
     let code: String
     let language: String?
+
+    var body: some View {
+        CodeBlockContainer(code: code, language: language) {
+            CodeBlockText(code: code)
+        }
+    }
+}
+
+struct CodeBlockText: View {
+    let code: String
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            Text(verbatim: code)
+                .font(.system(.body, design: .monospaced))
+                .textSelection(.enabled)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+struct CodeBlockContainer<Content: View>: View {
+    let code: String
+    let language: String?
+    @ViewBuilder let content: Content
 
     @State private var copied = false
 
@@ -28,14 +53,7 @@ struct CodeBlockView: View {
             header
             Divider()
                 .overlay(Color.primary.opacity(0.1))
-            ScrollView(.horizontal, showsIndicators: false) {
-                Text(code)
-                    .font(.system(.body, design: .monospaced))
-                    .textSelection(.enabled)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            content
         }
         .foregroundStyle(Color.primary)
         .background(.ultraThinMaterial, in: .rect(cornerRadius: 12))
@@ -48,7 +66,7 @@ struct CodeBlockView: View {
 
 // MARK: - Private
 
-private extension CodeBlockView {
+private extension CodeBlockContainer {
     var header: some View {
         HStack(spacing: 12) {
             Text(language ?? String(localized: "Code"))

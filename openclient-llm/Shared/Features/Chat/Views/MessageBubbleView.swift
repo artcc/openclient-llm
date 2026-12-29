@@ -19,6 +19,7 @@ struct MessageBubbleView: View {
 
     let message: ChatMessage
     var messageBubbleColor = MessageBubbleColor()
+    var isPrivateChat = false
     var blocksRemoteImages = false
     var isStreaming: Bool = false
     var speechPlayback: ChatSpeechPlayback = .idle

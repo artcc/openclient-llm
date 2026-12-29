@@ -71,7 +71,7 @@ nonisolated extension MarkdownParser {
                 return headers + rows.flatMap { $0 }
             case .taskList(let items):
                 return items.map(\.content)
-            case .codeBlock, .horizontalRule, .image:
+            case .codeBlock, .mermaid, .horizontalRule, .image:
                 return []
             }
         }

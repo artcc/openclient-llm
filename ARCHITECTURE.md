@@ -83,7 +83,7 @@ openclient-llm/                    # iOS/iPadOS app and shared app code
 │   │   ├── Tips/
 │   │   ├── Utils/
 │   │   └── Views/
-│   └── Resources/                 # Shared assets, localization and app privacy manifest
+│   └── Resources/                 # Shared assets, localization, Mermaid and app privacy manifest
 └── Resources/
 
 openclient-llm-macOS/              # macOS target
@@ -206,6 +206,11 @@ The store verifies file sizes and digests before atomically publishing an instal
 `Application Support/DeviceModels` directory. Apple manages its own system model.
 
 ## Chat Execution
+
+For completed Markdown messages, `MermaidBlockViewModel` delegates visible diagrams to `RenderMermaidUseCase`.
+The shared `MermaidRenderer` serializes jobs in an offscreen, nonpersistent `WKWebView` using the scripts in
+`Shared/Resources/Mermaid/`. SwiftUI displays a native image. Only the original Markdown travels with the message.
+Private Chat bypasses the image cache and releases the web view after each render.
 
 `ChatViewModel` resolves the conversation's saved model before the new-chat default and captures it for each turn.
 Server IDs that collide with the reserved `openclient:device:` namespace are escaped in the catalog and restored

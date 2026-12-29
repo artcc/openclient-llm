@@ -65,6 +65,7 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 
 **Chat**
 - Real-time streaming responses with Markdown and code block rendering
+- Mermaid diagrams rendered on device after streaming, with zoom, image sharing and access to the original code
 - Collapsible Thinking block for reasoning models (DeepSeek, o1, Gemini Thinking, and more)
 - Attach photos, camera shots, and PDF documents for multimodal conversations
 - Drag and drop text, images, and files from any app directly into the chat (Split View, Stage Manager, Finder on macOS)
@@ -117,6 +118,7 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 |-----------|---------|
 | Swift 6+ | Language |
 | SwiftUI | UI Framework |
+| [Mermaid.js](https://github.com/mermaid-js/mermaid) + WebKit | Local rendering of Mermaid code blocks as native images |
 | Foundation Models | On-device chat with Apple Intelligence |
 | MLX Swift LM | Local inference with downloadable models |
 | Liquid Glass | Design language (iOS 26+) |

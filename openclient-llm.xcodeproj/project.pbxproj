@@ -240,6 +240,9 @@
 				8041CF052F9A2CAC00CF6455 /* Exceptions for "openclient-llm" folder in "WidgetsExtension-iOS" target */,
 				8033EC3B30398903005D593A /* Exceptions for "openclient-llm" folder in "WidgetsExtension-macOS" target */,
 			);
+			explicitFolders = (
+				Shared/Resources/Mermaid,
+			);
 			path = "openclient-llm";
 			sourceTree = "<group>";
 		};

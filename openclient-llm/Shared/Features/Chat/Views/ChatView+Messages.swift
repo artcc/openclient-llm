@@ -29,6 +29,7 @@ extension ChatView {
                     MessageBubbleView(
                         message: message,
                         messageBubbleColor: bubbleColor,
+                        isPrivateChat: viewModel.isPrivateChat,
                         blocksRemoteImages: state.deviceChatID != nil,
                         isStreaming: isStreamingMsg,
                         speechPlayback: state.speechPlayback.messageID == message.id ? state.speechPlayback : .idle,

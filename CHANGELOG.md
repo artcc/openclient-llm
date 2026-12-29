@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added a live preview and five preset colors plus a custom color for your message bubbles in Settings → Appearance on iOS, iPadOS, and macOS.
 - Added Automatic, White, and Black text options for your messages, with a warning when contrast is low.
+- Added on-device Mermaid diagrams in chat, with zoom, image sharing and a switch to view and copy the original code.
 
 ### Changed
 

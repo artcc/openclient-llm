@@ -45,6 +45,8 @@ private extension MessageBubbleView {
                     headingBlockView(text, level: level)
                 case .codeBlock(let code, let language):
                     CodeBlockView(code: code, language: language)
+                case .mermaid(let code):
+                    MermaidBlockView(code: code, isPrivate: isPrivateChat, onLayoutChanged: onLayoutChanged)
                 case .blockquote(let content):
                     BlockquoteView(content: content, inlineContent: renderedMarkdown.inlineContent)
                 case .unorderedList(let items):
