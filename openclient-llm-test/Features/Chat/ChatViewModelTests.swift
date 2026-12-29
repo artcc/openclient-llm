@@ -24,7 +24,7 @@ final class ChatViewModelTests: XCTestCase {
     var mockSaveSelectedModel: MockSaveSelectedModelUseCase!
     var mockSetWebSearchEnabled: MockSetWebSearchEnabledUseCase!
     var mockResolveAudioModelIds: MockResolveAudioModelIdsUseCase!
-    var mockPlayAudio: MockPlayAudioUseCase!
+    var mockPlayAudio: MockAudioPlayerManager!
     var mockGetUserProfileContext: MockGetUserProfileContextUseCase!
     var mockGetMemoryContext: MockGetMemoryContextUseCase!
     var mockGetConversationStarters: MockGetConversationStartersUseCase!
@@ -52,7 +52,7 @@ final class ChatViewModelTests: XCTestCase {
         mockSaveSelectedModel = MockSaveSelectedModelUseCase()
         mockSetWebSearchEnabled = MockSetWebSearchEnabledUseCase()
         mockResolveAudioModelIds = MockResolveAudioModelIdsUseCase()
-        mockPlayAudio = MockPlayAudioUseCase()
+        mockPlayAudio = MockAudioPlayerManager()
         mockGetUserProfileContext = MockGetUserProfileContextUseCase()
         mockGetMemoryContext = MockGetMemoryContextUseCase()
         mockGetConversationStarters = MockGetConversationStartersUseCase()
@@ -82,7 +82,7 @@ final class ChatViewModelTests: XCTestCase {
             getUserProfileContextUseCase: mockGetUserProfileContext,
             getMemoryContextUseCase: mockGetMemoryContext,
             getConversationStartersUseCase: mockGetConversationStarters,
-            readAloudUseCase: ReadAloudUseCase(player: mockPlayAudio),
+            readAloudUseCase: ReadAloudUseCase(player: PlayAudioUseCase(manager: mockPlayAudio)),
             streamingBackgroundUseCase: mockStreamingBackground,
             notifyStreamingCompletedUseCase: mockNotifyStreamingCompleted,
             compactConversationUseCase: mockCompactConversation

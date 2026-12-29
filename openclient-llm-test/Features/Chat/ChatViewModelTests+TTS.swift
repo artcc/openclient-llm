@@ -361,7 +361,7 @@ extension ChatViewModelTests {
         messages: [ChatMessage], settings: MockSettingsManager = MockSettingsManager()
     ) -> MockSynthesizeSpeechUseCase {
         let synthesize = MockSynthesizeSpeechUseCase()
-        mockPlayAudio = MockPlayAudioUseCase()
+        mockPlayAudio = MockAudioPlayerManager()
         mockStreamMessage.chunks = [.token("New answer")]
         sut = ChatViewModel(
             isPrivateChat: true,
@@ -372,7 +372,7 @@ extension ChatViewModelTests {
             synthesizeSpeechUseCase: synthesize,
             getChatPreferencesUseCase: mockGetChatPreferences,
             preferences: .make(settings: settings, attachments: mockAttachmentRepository),
-            readAloudUseCase: ReadAloudUseCase(player: mockPlayAudio),
+            readAloudUseCase: ReadAloudUseCase(player: PlayAudioUseCase(manager: mockPlayAudio)),
             recordAudioUseCase: MockRecordAudioUseCase(),
             triggerHapticFeedbackUseCase: MockTriggerHapticFeedbackUseCase(),
             streamingBackgroundUseCase: mockStreamingBackground,

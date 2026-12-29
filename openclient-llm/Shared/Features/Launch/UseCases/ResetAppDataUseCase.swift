@@ -21,11 +21,13 @@ struct ResetAppDataUseCase: ResetAppDataUseCaseProtocol {
     private let userProfileManager: UserProfileManagerProtocol
     private let memoryManager: MemoryManagerProtocol
     private let promptTemplateRepository: PromptTemplateRepositoryProtocol
+    private let deviceModels: DeviceModelResetting
     private let categoryOperationGate: CloudCategoryOperationGate
     private let mutationGate: CloudSynchronizationMutationGate
 
     // MARK: - Init
 
+    @MainActor
     init(
         settingsManager: SettingsManagerProtocol = SettingsManager(),
         conversationRepository: ConversationRepositoryProtocol = ConversationRepository(),
@@ -33,6 +35,7 @@ struct ResetAppDataUseCase: ResetAppDataUseCaseProtocol {
         userProfileManager: UserProfileManagerProtocol = UserProfileManager(),
         memoryManager: MemoryManagerProtocol = MemoryManager(),
         promptTemplateRepository: PromptTemplateRepositoryProtocol = PromptTemplateRepository(),
+        deviceModels: DeviceModelResetting = DeviceModelManager.shared,
         categoryOperationGate: CloudCategoryOperationGate = .shared,
         mutationGate: CloudSynchronizationMutationGate = .shared
     ) {
@@ -42,6 +45,7 @@ struct ResetAppDataUseCase: ResetAppDataUseCaseProtocol {
         self.userProfileManager = userProfileManager
         self.memoryManager = memoryManager
         self.promptTemplateRepository = promptTemplateRepository
+        self.deviceModels = deviceModels
         self.categoryOperationGate = categoryOperationGate
         self.mutationGate = mutationGate
     }
@@ -56,7 +60,7 @@ struct ResetAppDataUseCase: ResetAppDataUseCaseProtocol {
                 try await self.memoryManager.validateLocalReset()
                 try await self.promptTemplateRepository.validateLocalReset()
 
-                try await DeviceModelManager.shared.reset()
+                try await self.deviceModels.reset()
                 try await self.conversationRepository.cancelSynchronizationAndDeleteAll()
                 self.index.removeAll()
                 try await self.userProfileManager.deleteLocalProfile()

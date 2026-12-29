@@ -8,14 +8,20 @@
 
 import Foundation
 
+@MainActor
 protocol TriggerHapticFeedbackUseCaseProtocol: Sendable {
     func lightImpact()
 }
 
 struct TriggerHapticFeedbackUseCase: TriggerHapticFeedbackUseCaseProtocol {
-    // MARK: - Execute
+    private let makeManager: @MainActor () -> any HapticManagerProtocol
+
+    // Create feedback generators only when a transcription is applied.
+    init(makeManager: @escaping @MainActor () -> any HapticManagerProtocol = { HapticManager() }) {
+        self.makeManager = makeManager
+    }
 
     func lightImpact() {
-        HapticManager().lightImpact()
+        makeManager().lightImpact()
     }
 }

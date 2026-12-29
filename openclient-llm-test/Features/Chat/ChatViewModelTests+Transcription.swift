@@ -77,7 +77,8 @@ extension ChatViewModelTests {
         recorder.stopRecordingResult = (Data([1, 2, 3]), 2)
         let transcriber = MockTranscribeAudioUseCase()
         transcriber.result = .success("Hello world")
-        sut = makeAudioViewModel(recorder: recorder, transcriber: transcriber)
+        let haptics = TranscriptionHaptics()
+        sut = makeAudioViewModel(recorder: recorder, transcriber: transcriber, haptics: haptics)
         sut.send(.startRecordingTapped)
         await sut.recordingStartTask?.value
 
@@ -92,6 +93,7 @@ extension ChatViewModelTests {
         XCTAssertFalse(state.isTranscribing)
         XCTAssertEqual(state.inputText, "Hello world")
         XCTAssertEqual(state.inputRevision, 1)
+        XCTAssertEqual(haptics.lightImpacts, 1)
     }
 
     func test_send_stopRecordingTapped_withoutRecording_doesNotTranscribe() {
@@ -154,7 +156,8 @@ extension ChatViewModelTests {
         recorder.stopRecordingResult = (Data([1]), 2)
         let transcriber = MockTranscribeAudioUseCase()
         transcriber.result = .failure(APIError.serverUnreachable)
-        sut = makeAudioViewModel(recorder: recorder, transcriber: transcriber)
+        let haptics = TranscriptionHaptics()
+        sut = makeAudioViewModel(recorder: recorder, transcriber: transcriber, haptics: haptics)
         sut.send(.startRecordingTapped)
         await sut.recordingStartTask?.value
 
@@ -164,6 +167,7 @@ extension ChatViewModelTests {
         XCTAssertFalse(try audioState().isTranscribing)
         XCTAssertNotNil(try audioState().errorMessage)
         XCTAssertEqual(try audioState().inputText, "")
+        XCTAssertEqual(haptics.lightImpacts, 0)
     }
 
     func test_refreshRecordingState_usesRecorderDurationAndDetectsInterruption() async throws {
@@ -422,7 +426,8 @@ extension ChatViewModelTests {
     func makeAudioViewModel(
         recorder: MockRecordAudioUseCase = MockRecordAudioUseCase(),
         transcriber: MockTranscribeAudioUseCase = MockTranscribeAudioUseCase(),
-        settings: MockSettingsManager = MockSettingsManager()
+        settings: MockSettingsManager = MockSettingsManager(),
+        haptics: HapticManagerProtocol = TranscriptionHaptics()
     ) -> ChatViewModel {
         ChatViewModel(
             isPrivateChat: true,
@@ -437,7 +442,16 @@ extension ChatViewModelTests {
             resolveAudioModelIdsUseCase: ResolveAudioModelIdsUseCase(settingsManager: settings),
             getConversationStartersUseCase: mockGetConversationStarters,
             recordAudioUseCase: recorder,
-            triggerHapticFeedbackUseCase: MockTriggerHapticFeedbackUseCase()
+            triggerHapticFeedbackUseCase: TriggerHapticFeedbackUseCase { haptics }
         )
     }
+}
+
+@MainActor
+private final class TranscriptionHaptics: HapticManagerProtocol {
+    private(set) var lightImpacts = 0
+
+    func lightImpact() { lightImpacts += 1 }
+    func mediumImpact() { XCTFail("Unexpected medium impact") }
+    func heavyImpact() { XCTFail("Unexpected heavy impact") }
 }

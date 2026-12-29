@@ -9,8 +9,8 @@
 import Foundation
 @testable import openclient_llm
 
-// Safety: Only used within serialized @MainActor test methods.
-final class MockTriggerHapticFeedbackUseCase: TriggerHapticFeedbackUseCaseProtocol, @unchecked Sendable {
+@MainActor
+final class MockTriggerHapticFeedbackUseCase: TriggerHapticFeedbackUseCaseProtocol {
     // MARK: - Properties
 
     var lightImpactCalled = false

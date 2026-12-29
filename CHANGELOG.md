@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Appearance shows Theme first and sorts the remaining settings and color options alphabetically in the app’s language, with Custom last in the bubble color menu.
 - Automatic App Store review requests now appear only on return to chat history after 10 successful replies across at least 3 days, at most once per version and at least 120 days apart.
 - Refactored ViewModels to access 13 Managers through injected UseCases.
+- UseCases now accept protocol-backed services for notification permissions, haptic feedback, audio playback and on-device model resets.
 - Chat now loads image and PDF previews off the main thread through `LoadAttachmentUseCase`.
 - Chat and history ViewModels now use injected UseCases to manage folders, save drafts and share conversation updates across windows.
 - Chat delegates Read Aloud, background transitions and MLX runtime resets to injected UseCases.

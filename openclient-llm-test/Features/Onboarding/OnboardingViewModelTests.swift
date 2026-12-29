@@ -18,6 +18,7 @@ final class OnboardingViewModelTests: XCTestCase {
     private var mockSaveServerConfig: MockSaveServerConfigurationUseCase!
     private var mockTestConnection: MockTestServerConnectionUseCase!
     private var mockCheckLiteLLMHealth: MockCheckLiteLLMHealthUseCase!
+    private let notifications = MockLocalNotificationManager()
 
     // MARK: - Setup
 
@@ -33,7 +34,7 @@ final class OnboardingViewModelTests: XCTestCase {
             saveServerConfigurationUseCase: mockSaveServerConfig,
             testServerConnectionUseCase: mockTestConnection,
             checkLiteLLMHealthUseCase: mockCheckLiteLLMHealth,
-            requestNotificationPermissionUseCase: StubNotificationPermission()
+            requestNotificationPermissionUseCase: NotificationPermissionUseCase(localNotificationManager: notifications)
         )
     }
 
@@ -145,8 +146,10 @@ final class OnboardingViewModelTests: XCTestCase {
 
     // MARK: - Tests — skipTapped
 
-    func test_send_skipTapped_completesOnboarding() {
+    func test_send_skipTapped_completesOnboardingAndRequestsNotifications() async {
         // Given
+        let requested = expectation(description: "Notification authorization requested")
+        notifications.onRequestAuthorization = { requested.fulfill() }
         sut.send(.viewAppeared)
         var onCompleteCalled = false
         sut.onComplete = { onCompleteCalled = true }
@@ -157,6 +160,7 @@ final class OnboardingViewModelTests: XCTestCase {
         // Then
         XCTAssertTrue(mockCompleteOnboarding.executeCalled)
         XCTAssertTrue(onCompleteCalled)
+        await fulfillment(of: [requested], timeout: 1)
     }
 
     func test_send_skipTapped_doesNotSaveServerConfiguration() {
@@ -444,13 +448,9 @@ extension OnboardingViewModelTests {
             saveServerConfigurationUseCase: mockSaveServerConfig,
             testServerConnectionUseCase: connection,
             checkLiteLLMHealthUseCase: health,
-            requestNotificationPermissionUseCase: StubNotificationPermission()
+            requestNotificationPermissionUseCase: NotificationPermissionUseCase(localNotificationManager: notifications)
         )
     }
-}
-
-private struct StubNotificationPermission: NotificationPermissionUseCaseProtocol {
-    func execute() async {}
 }
 
 private struct PendingServerCheck: TestServerConnectionUseCaseProtocol, CheckLiteLLMHealthUseCaseProtocol {

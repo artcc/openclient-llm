@@ -51,6 +51,7 @@ extension ChatViewModelTests {
 
         XCTAssertGreaterThanOrEqual(synthesize.texts.count, 3)
         XCTAssertEqual(synthesize.texts.joined(), message.content)
+        XCTAssertEqual(mockPlayAudio.readingSessionCount, 1)
         XCTAssertEqual(mockPlayAudio.playedData, synthesize.texts.map { Data($0.utf8) })
         XCTAssertEqual(mockPlayAudio.playedMessageIds, Array(repeating: message.id, count: requests))
         assertSpeechIdle()

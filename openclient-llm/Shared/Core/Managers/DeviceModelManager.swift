@@ -28,6 +28,11 @@ nonisolated protocol DeviceModelStoring: Actor {
 extension DeviceModelStore: DeviceModelStoring {}
 
 @MainActor
+protocol DeviceModelResetting: Sendable {
+    func reset() async throws
+}
+
+@MainActor
 protocol DeviceModelManagerProtocol: AnyObject {
     var entries: [DeviceModelEntry] { get }
     var readyModels: [LLMModel] { get }
@@ -46,7 +51,7 @@ protocol DeviceModelManagerProtocol: AnyObject {
 
 @MainActor
 @Observable
-final class DeviceModelManager: DeviceModelManagerProtocol {
+final class DeviceModelManager: DeviceModelManagerProtocol, DeviceModelResetting {
     // MARK: - Properties
 
     static let shared: DeviceModelManager = {

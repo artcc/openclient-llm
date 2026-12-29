@@ -17,6 +17,7 @@ final class ResetAppDataUseCaseTests: XCTestCase {
     private var mockSettingsManager: MockSettingsManager!
     private var mockConversationRepository: MockConversationRepository!
     private let index = MockConversationIndex()
+    private let deviceModels = DeviceModelResetDouble()
     private var mockUserProfileManager: MockUserProfileManager!
     private var mockMemoryManager: MockMemoryManager!
     private var mockPromptTemplateRepository: MockPromptTemplateRepository!
@@ -40,6 +41,7 @@ final class ResetAppDataUseCaseTests: XCTestCase {
             userProfileManager: mockUserProfileManager,
             memoryManager: mockMemoryManager,
             promptTemplateRepository: mockPromptTemplateRepository,
+            deviceModels: deviceModels,
             categoryOperationGate: categoryOperationGate,
             mutationGate: CloudSynchronizationMutationGate()
         )
@@ -68,6 +70,50 @@ final class ResetAppDataUseCaseTests: XCTestCase {
         try await sut.execute()
 
         // Then
+        XCTAssertTrue(mockSettingsManager.deleteAllCalled)
+        XCTAssertEqual(deviceModels.resetCount, 1)
+    }
+
+    func test_execute_templateValidationFails_keepsDeviceModels() async {
+        let expectedError = CocoaError(.fileReadNoPermission)
+        mockPromptTemplateRepository.loadError = expectedError
+
+        do {
+            try await sut.execute()
+            XCTFail("Expected template validation failure")
+        } catch {
+            XCTAssertEqual(error as? CocoaError, expectedError)
+        }
+
+        XCTAssertEqual(deviceModels.resetCount, 0)
+        XCTAssertEqual(mockConversationRepository.cancelAndDeleteAllCallCount, 0)
+        XCTAssertFalse(mockSettingsManager.deleteAllCalled)
+    }
+
+    func test_execute_deviceModelResetFails_preservesOtherDataAndAllowsRetry() async throws {
+        let expectedError = CocoaError(.fileWriteNoPermission)
+        deviceModels.resetError = expectedError
+        mockUserProfileManager.localProfile = UserProfile(name: "Keep")
+
+        do {
+            try await sut.execute()
+            XCTFail("Expected device model reset failure")
+        } catch {
+            XCTAssertEqual(error as? CocoaError, expectedError)
+        }
+
+        XCTAssertEqual(deviceModels.resetCount, 1)
+        XCTAssertEqual(mockConversationRepository.cancelAndDeleteAllCallCount, 0)
+        XCTAssertFalse(index.didClear)
+        XCTAssertEqual(mockUserProfileManager.localProfile.name, "Keep")
+        XCTAssertFalse(mockMemoryManager.deleteLocalDataCalled)
+        XCTAssertFalse(mockPromptTemplateRepository.deleteAllLocalCalled)
+        XCTAssertFalse(mockSettingsManager.deleteAllCalled)
+
+        deviceModels.resetError = nil
+        try await sut.execute()
+        XCTAssertEqual(deviceModels.resetCount, 2)
+        XCTAssertEqual(mockConversationRepository.cancelAndDeleteAllCallCount, 1)
         XCTAssertTrue(mockSettingsManager.deleteAllCalled)
     }
 
@@ -187,5 +233,16 @@ final class ResetAppDataUseCaseTests: XCTestCase {
         try await inFlightOperation.value
         try await reset.value
         XCTAssertTrue(mockSettingsManager.deleteAllCalled)
+    }
+}
+
+@MainActor
+private final class DeviceModelResetDouble: DeviceModelResetting {
+    var resetError: Error?
+    private(set) var resetCount = 0
+
+    func reset() async throws {
+        resetCount += 1
+        if let resetError { throw resetError }
     }
 }
