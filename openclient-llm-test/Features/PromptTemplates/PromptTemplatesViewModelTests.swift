@@ -17,7 +17,6 @@ final class PromptTemplatesViewModelTests: XCTestCase {
     var mockLoadTemplates: MockLoadPromptTemplatesUseCase!
     var mockSaveTemplate: MockSavePromptTemplateUseCase!
     var mockDeleteTemplate: MockDeletePromptTemplateUseCase!
-    var notificationCenter: NotificationCenter!
 
     // MARK: - Setup
 
@@ -27,12 +26,10 @@ final class PromptTemplatesViewModelTests: XCTestCase {
         mockLoadTemplates = MockLoadPromptTemplatesUseCase()
         mockSaveTemplate = MockSavePromptTemplateUseCase()
         mockDeleteTemplate = MockDeletePromptTemplateUseCase()
-        notificationCenter = NotificationCenter()
         sut = PromptTemplatesViewModel(
             loadTemplatesUseCase: mockLoadTemplates,
             saveTemplateUseCase: mockSaveTemplate,
-            deleteTemplateUseCase: mockDeleteTemplate,
-            notificationCenter: notificationCenter
+            deleteTemplateUseCase: mockDeleteTemplate
         )
     }
 
@@ -41,7 +38,6 @@ final class PromptTemplatesViewModelTests: XCTestCase {
         mockLoadTemplates = nil
         mockSaveTemplate = nil
         mockDeleteTemplate = nil
-        notificationCenter = nil
 
         try await super.tearDown()
     }
@@ -111,7 +107,7 @@ final class PromptTemplatesViewModelTests: XCTestCase {
         mockLoadTemplates.result = .success([])
 
         // When
-        notificationCenter.post(name: .promptTemplatesDidChangeExternally, object: nil)
+        mockLoadTemplates.publishChange()
         await waitUntil { self.mockLoadTemplates.executeCallCount == 1 }
 
         // Then
@@ -122,7 +118,7 @@ final class PromptTemplatesViewModelTests: XCTestCase {
         // Given
         mockLoadTemplates.result = .success([])
         weak let weakSUT = sut
-        notificationCenter.post(name: .promptTemplatesDidChangeExternally, object: nil)
+        mockLoadTemplates.publishChange()
         await waitUntil {
             self.mockLoadTemplates.executeCallCount == 1
                 && self.sut.state == .loaded(.init(builtInTemplates: [], customTemplates: []))
@@ -206,8 +202,7 @@ final class PromptTemplatesViewModelTests: XCTestCase {
         sut = PromptTemplatesViewModel(
             loadTemplatesUseCase: mockLoadTemplates,
             saveTemplateUseCase: save,
-            deleteTemplateUseCase: mockDeleteTemplate,
-            notificationCenter: notificationCenter
+            deleteTemplateUseCase: mockDeleteTemplate
         )
         sut.send(.openEditor(nil))
         let editor = try XCTUnwrap(sut.editor)

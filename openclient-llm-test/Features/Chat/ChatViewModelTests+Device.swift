@@ -482,7 +482,7 @@ extension ChatViewModelTests {
         agent: MockAgentStreamUseCase = MockAgentStreamUseCase()
     ) throws -> ChatViewModel {
         ChatViewModel(
-            isPrivateChat: isPrivateChat, draftStore: try makeTemporaryChatDraftStore(),
+            isPrivateChat: isPrivateChat, manageChatDraftsUseCase: try makeDraftsUseCase(),
             fetchModelsUseCase: mockFetchModels,
             manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: inventory, runtime: MockDeviceModelRuntime()),
             streamMessageUseCase: mockStreamMessage, agentStreamUseCase: agent, webSearchUseCase: mockWebSearch,

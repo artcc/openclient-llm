@@ -36,8 +36,9 @@ final class LaunchViewModelTests: XCTestCase {
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: mockAttachmentMigration,
             loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
-            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(settings: MockSettingsManager()),
-            announcementSession: LaunchAnnouncementSession(),
+            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(
+                settings: MockSettingsManager(), session: LaunchAnnouncementSession()
+            ),
             currentVersion: "1.0.0",
             launchDelay: .zero
         )
@@ -60,8 +61,9 @@ final class LaunchViewModelTests: XCTestCase {
         let runtime = MockDeviceModelRuntime()
         let viewModel = LaunchViewModel(
             manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: manager, runtime: runtime),
-            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(settings: MockSettingsManager()),
-            announcementSession: LaunchAnnouncementSession()
+            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(
+                settings: MockSettingsManager(), session: LaunchAnnouncementSession()
+            )
         )
 
         await viewModel.sceneBecameActive()
@@ -251,8 +253,9 @@ extension LaunchViewModelTests {
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: mockAttachmentMigration,
             loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
-            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(settings: MockSettingsManager()),
-            announcementSession: LaunchAnnouncementSession(),
+            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(
+                settings: MockSettingsManager(), session: LaunchAnnouncementSession()
+            ),
             currentVersion: "1.0.0",
             launchDelay: .milliseconds(500)
         )
@@ -285,8 +288,9 @@ extension LaunchViewModelTests {
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: mockAttachmentMigration,
             loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
-            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(settings: MockSettingsManager()),
-            announcementSession: LaunchAnnouncementSession(),
+            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(
+                settings: MockSettingsManager(), session: LaunchAnnouncementSession()
+            ),
             currentVersion: "1.0.0",
             launchDelay: .zero
         )

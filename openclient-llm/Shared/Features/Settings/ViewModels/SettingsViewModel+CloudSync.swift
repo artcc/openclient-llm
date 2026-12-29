@@ -37,9 +37,8 @@ extension SettingsViewModel {
     }
 
     func refreshCloudAvailability() {
-        guard preferences.cloud.isEnabled,
-              cloudSyncRuntimeStore.status != .synchronizing else { return }
-        cloudSyncCoordinator.start()
+        guard preferences.cloud.isEnabled, cloudSyncStatus != .synchronizing else { return }
+        manageCloudSyncRuntimeUseCase.start()
     }
 
     func refreshCloudIntent() {
@@ -61,7 +60,7 @@ extension SettingsViewModel {
 
 private extension SettingsViewModel {
     func enableCloudSync() {
-        guard cloudAccountAssociation.state() == .matched else {
+        if manageCloudSyncRuntimeUseCase.requiresAccountReview {
             presentCloudAccountReview()
             return
         }
@@ -83,14 +82,9 @@ private extension SettingsViewModel {
         applyCloudIntent(true)
         let generation = cloudSyncGeneration
         preferences.cloud.setEnabled(true)
-        let profileConflictHandler = { [weak self] in
+        manageCloudSyncRuntimeUseCase.activate(approvingCurrentAccount: approvingCurrentAccount) { [weak self] in
             guard let self, isCurrentCloudOperation(generation) else { return }
             presentProfileConflict()
-        }
-        if approvingCurrentAccount {
-            cloudSyncCoordinator.approveCurrentAccount(profileConflictHandler: profileConflictHandler)
-        } else {
-            cloudSyncCoordinator.start(profileConflictHandler: profileConflictHandler)
         }
     }
 
@@ -98,8 +92,7 @@ private extension SettingsViewModel {
         guard case .loaded = state else { return }
         applyCloudIntent(false)
         preferences.cloud.setEnabled(false)
-        cloudSyncRuntimeStore.publish(.disabled)
-        cloudSyncCoordinator.stop()
+        manageCloudSyncRuntimeUseCase.stop()
     }
 
     func synchronizeAppData() {
@@ -125,7 +118,7 @@ private extension SettingsViewModel {
         let generation = cloudSyncGeneration
         loadedState.showCloudSyncConflictAlert = false
         state = .loaded(loadedState)
-        cloudSyncRuntimeStore.publish(.synchronizing)
+        manageCloudSyncRuntimeUseCase.beginProfileResolution()
         cloudEnableTask?.cancel()
         cloudEnableTask = Task { [weak self] in
             guard let self else { return }
@@ -133,13 +126,10 @@ private extension SettingsViewModel {
                 guard !Task.isCancelled, isCurrentCloudOperation(generation) else { return }
                 try await manageUserProfileUseCase.resolveCloudSyncConflict(keepLocal: keepLocal)
                 guard !Task.isCancelled, isCurrentCloudOperation(generation) else { return }
-                cloudSyncCoordinator.start()
+                manageCloudSyncRuntimeUseCase.start()
             } catch {
                 guard !Task.isCancelled, isCurrentCloudOperation(generation) else { return }
-                cloudSyncRuntimeStore.publish(.failed(.init(
-                    reason: error is CloudSyncManifest.ValidationError ? .unsupportedSchema : .fileAccess,
-                    affectedCategories: [.profile]
-                )))
+                manageCloudSyncRuntimeUseCase.reportProfileFailure(error)
             }
             if cloudSyncGeneration == generation { cloudEnableTask = nil }
         }
@@ -152,7 +142,7 @@ private extension SettingsViewModel {
     }
 
     func retryCloudSync() {
-        if case .failed(let failure) = cloudSyncRuntimeStore.status,
+        if case .failed(let failure) = cloudSyncStatus,
            failure.reason == .accountChanged {
             presentCloudAccountReview()
         } else {
@@ -184,7 +174,7 @@ private extension SettingsViewModel {
         guard case .loaded(var loadedState) = state else { return }
         loadedState.showCloudSyncConflictAlert = true
         state = .loaded(loadedState)
-        cloudSyncRuntimeStore.publish(.failed(.init(reason: .profileConflict, affectedCategories: [.profile])))
+        manageCloudSyncRuntimeUseCase.reportProfileConflict()
     }
 
     func isCurrentCloudOperation(_ generation: Int) -> Bool {

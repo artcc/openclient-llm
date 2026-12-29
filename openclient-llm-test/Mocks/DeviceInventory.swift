@@ -45,6 +45,7 @@ final class DeviceInventory: DeviceModelManagerProtocol {
 actor MockDeviceModelRuntime: DeviceModelRuntimeProtocol {
     private let onWait: @Sendable () async -> Void
     private(set) var releaseCount = 0
+    private var onReset: (@Sendable () -> Void)?
 
     init(onWait: @escaping @Sendable () async -> Void = {}) {
         self.onWait = onWait
@@ -52,4 +53,6 @@ actor MockDeviceModelRuntime: DeviceModelRuntimeProtocol {
 
     func waitForGeneration() async { await onWait() }
     func releaseIdleModel() { releaseCount += 1 }
+    func observeReset(_ handler: @escaping @Sendable () -> Void) { onReset = handler }
+    func reset() { onReset?() }
 }

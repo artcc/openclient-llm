@@ -70,7 +70,8 @@ final class ConversationListViewModelTests: XCTestCase {
             cloudSettings: ManageCloudSyncSettingsUseCase(settings: mockSettingsManager, center: historyEvents),
             resetEvents: resetEvents,
             manageMemoryTipUseCase: ManageMemoryTipUseCase(settings: mockSettingsManager),
-            folderRepository: mockFolders,
+            manageFoldersUseCase: ManageConversationFoldersUseCase(repository: mockFolders),
+            conversationEventsUseCase: ConversationEventsUseCase(center: historyEvents),
             cloudRetryDelays: retryDelays
         )
     }

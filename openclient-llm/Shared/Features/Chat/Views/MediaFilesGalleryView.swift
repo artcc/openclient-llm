@@ -184,28 +184,19 @@ struct PDFPreviewView: View {
     let attachment: ChatMessage.Attachment
 
     @Environment(\.dismiss) private var dismiss
-    @State private var pdfData: Data?
-
-    private let repository: AttachmentRepositoryProtocol
-
-    // MARK: - Init
-
-    init(
-        attachment: ChatMessage.Attachment,
-        repository: AttachmentRepositoryProtocol = AttachmentRepository()
-    ) {
-        self.attachment = attachment
-        self.repository = repository
-    }
+    @State private var viewModel = AttachmentPreviewViewModel()
 
     // MARK: - View
 
     var body: some View {
         NavigationStack {
             Group {
-                if let data = pdfData {
+                switch viewModel.state {
+                case .loaded(let data):
                     PDFKitRepresentable(data: data)
-                } else {
+                case .failed:
+                    Text("An attachment could not be loaded or prepared. Please try again.")
+                case .loading:
                     ProgressView()
                         .accessibilityLabel(String(localized: "Loading document"))
                         .tint(.secondary)
@@ -227,9 +218,7 @@ struct PDFPreviewView: View {
                 }
             }
         }
-        .task(id: attachment.id) {
-            pdfData = try? repository.load(attachment: attachment)
-        }
+        .task(id: attachment.id) { await viewModel.load(attachment) }
     }
 }
 

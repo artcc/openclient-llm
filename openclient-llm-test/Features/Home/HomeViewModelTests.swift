@@ -43,6 +43,26 @@ final class HomeViewModelTests: XCTestCase {
         try await super.tearDown()
     }
 
+    func test_hasExternalEntry_anotherWindowReceivesLink_reflectsSharedSession() async {
+        let session = LaunchAnnouncementSession()
+        let settings = MockSettingsManager()
+        let otherWindow = ManageLaunchAnnouncementsUseCase(settings: settings, session: session)
+        sut = HomeViewModel(
+            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(settings: settings, session: session)
+        )
+        let changed = expectation(description: "External entry invalidated news visibility")
+        withObservationTracking {
+            XCTAssertFalse(sut.hasExternalEntry)
+        } onChange: {
+            changed.fulfill()
+        }
+
+        otherWindow.recordExternalEntry()
+
+        await fulfillment(of: [changed], timeout: 1)
+        XCTAssertTrue(sut.hasExternalEntry)
+    }
+
     // MARK: - App reviews
 
     func test_makeChatViewModel_sharesWindowVisitAndHonorsHistoryInteraction() throws {

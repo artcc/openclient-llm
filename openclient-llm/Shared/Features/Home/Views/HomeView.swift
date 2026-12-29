@@ -447,7 +447,7 @@ private extension HomeView {
 
 extension HomeView {
     var visibleNews: RemoteWhatsNew? {
-        guard isHistoryVisible, !LaunchAnnouncementSession.shared.hasExternalEntry else { return nil }
+        guard isHistoryVisible, !viewModel.hasExternalEntry else { return nil }
         return remoteWhatsNew
     }
 

@@ -124,7 +124,7 @@ final class SettingsViewModel {
     private let logUseCase: LogUseCaseProtocol
 
     var cloudSyncStatus: CloudSyncStatus {
-        cloudSyncRuntimeStore.status
+        manageCloudSyncRuntimeUseCase.status
     }
 
     var lastSuccessfulCloudSyncAt: Date? {
@@ -139,10 +139,8 @@ final class SettingsViewModel {
     let preferences: SettingsPreferenceUseCases
     let skills: SkillCatalog
     let synchronizeAppDataUseCase: SynchronizeAppDataUseCaseProtocol
-    let cloudSyncCoordinator: CloudSyncRuntimeCoordinating
+    let manageCloudSyncRuntimeUseCase: ManageCloudSyncRuntimeUseCaseProtocol
     let manageUserProfileUseCase: ManageUserProfileUseCaseProtocol
-    let cloudSyncRuntimeStore: CloudSyncRuntimeStoreProtocol
-    let cloudAccountAssociation: CloudAccountAssociationProtocol
     private let resetAppUseCase: ResetAppDataUseCaseProtocol
     private let resetEvents: PublishAppDataResetUseCaseProtocol
     private let resetSource = UUID()
@@ -178,10 +176,8 @@ final class SettingsViewModel {
         fetchMCPToolsUseCase: FetchMCPToolsUseCaseProtocol = FetchMCPToolsUseCase(),
         preferences: SettingsPreferenceUseCases = .make(),
         synchronizeAppDataUseCase: SynchronizeAppDataUseCaseProtocol = SynchronizeAppDataUseCase(),
-        cloudSyncCoordinator: CloudSyncRuntimeCoordinating = ConversationCloudObserver.shared,
+        manageCloudSyncRuntimeUseCase: ManageCloudSyncRuntimeUseCaseProtocol = ManageCloudSyncRuntimeUseCase(),
         manageUserProfileUseCase: ManageUserProfileUseCaseProtocol = ManageUserProfileUseCase(),
-        cloudSyncRuntimeStore: CloudSyncRuntimeStoreProtocol = CloudSyncRuntimeStore.shared,
-        cloudAccountAssociation: CloudAccountAssociationProtocol = CloudAccountAssociation.shared,
         resetAppUseCase: ResetAppDataUseCaseProtocol = ResetAppDataUseCase(),
         resetEvents: PublishAppDataResetUseCaseProtocol = AppDataResetEventsUseCase(),
         checkNotificationPermissionUseCase: NotificationStatusCheckProtocol = CheckNotificationPermissionUseCase(),
@@ -202,10 +198,8 @@ final class SettingsViewModel {
         self.skills = skills
         self.observedMCPAuthorizationScope = preferences.discovery.scope
         self.synchronizeAppDataUseCase = synchronizeAppDataUseCase
-        self.cloudSyncCoordinator = cloudSyncCoordinator
+        self.manageCloudSyncRuntimeUseCase = manageCloudSyncRuntimeUseCase
         self.manageUserProfileUseCase = manageUserProfileUseCase
-        self.cloudSyncRuntimeStore = cloudSyncRuntimeStore
-        self.cloudAccountAssociation = cloudAccountAssociation
         self.resetAppUseCase = resetAppUseCase
         self.resetEvents = resetEvents
         self.checkNotificationPermissionUseCase = checkNotificationPermissionUseCase
@@ -267,21 +261,7 @@ extension SettingsViewModel {
         cancelSearchDiscovery()
         let loadedState = readSettings()
         state = .loaded(loadedState)
-        if loadedState.isCloudSyncEnabled {
-            switch cloudAccountAssociation.state() {
-            case .unassociated, .changed:
-                cloudSyncRuntimeStore.publish(.failed(.init(
-                    reason: .accountChanged,
-                    affectedCategories: Set(CloudSyncStatus.DataCategory.allCases)
-                )))
-            case .unavailable, .matched:
-                if cloudSyncRuntimeStore.status == .disabled {
-                    cloudSyncRuntimeStore.publish(.checkingAvailability)
-                }
-            }
-        } else if !loadedState.isCloudSyncEnabled {
-            cloudSyncRuntimeStore.publish(.disabled)
-        }
+        manageCloudSyncRuntimeUseCase.reconcileStatus(isEnabled: loadedState.isCloudSyncEnabled)
         let serverURL = loadedState.serverURL
         if !serverURL.isEmpty {
             refreshLiteLLMHint(serverURL: serverURL, customHeaders: loadedState.customHeaders)

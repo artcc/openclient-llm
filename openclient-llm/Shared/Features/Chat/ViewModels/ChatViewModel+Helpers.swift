@@ -328,7 +328,7 @@ extension ChatViewModel {
             recordSavedReplies(in: persisted, submitted: snapshot.conversation, generation: generation)
             applyPersistedConversation(persisted, submittedConversation: submittedConversation)
             clearSubmittedDraft(snapshot.submittedDraft, afterSaving: persisted)
-            NotificationCenter.default.post(name: .conversationDidUpdate, object: nil)
+            conversationEventsUseCase.publishUpdate()
             onConversationUpdated?()
             finishPersistenceIfCurrent(generation)
             return PersistenceResult(didPersist: true, lastSave: (snapshot.conversation, persisted))

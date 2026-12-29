@@ -32,6 +32,34 @@ extension ChatViewModelTests {
         XCTAssertEqual(state.availableModels, [server])
     }
 
+    func test_enterBackground_activeMLXTurn_interruptsBeforeReturning() async throws {
+        let reset = expectation(description: "MLX runtime reset")
+        let runtime = MockDeviceModelRuntime()
+        await runtime.observeReset { reset.fulfill() }
+        let sut = ChatViewModel(
+            isPrivateChat: true,
+            manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: DeviceInventory(), runtime: runtime),
+            preferences: .make(settings: MockSettingsManager()),
+            streamingBackgroundUseCase: mockStreamingBackground,
+            notifyStreamingCompletedUseCase: mockNotifyStreamingCompleted
+        )
+        let reply = ChatMessage(role: .assistant, content: "Partial")
+        sut.state = .loaded(.init(
+            messages: [reply], isStreaming: true, selectedModel: textOnlyModel(contextSize: 4_096)
+        ))
+        sut.activeAssistantMessageId = reply.id
+        sut.beginStreamingBackground(for: reply.id)
+
+        mockStreamingBackground.enterBackground()
+
+        guard case .loaded(let state) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertFalse(state.isStreaming)
+        XCTAssertTrue(state.messages.last?.isInterruptedResponse == true)
+        XCTAssertEqual(mockStreamingBackground.completionResults, [false])
+        XCTAssertNil(sut.backgroundPersistenceObserver)
+        await fulfillment(of: [reset], timeout: 2)
+    }
+
     func test_willReset_activeLocalTurn_stopsAndRevokesConsentSynchronously() throws {
         let inventory = DeviceInventory()
         let settings = MockSettingsManager()
@@ -86,11 +114,11 @@ extension ChatViewModelTests {
         mockStreamMessage.chunks = [.token("Answer")]
 
         sut.send(.sendTapped)
-        XCTAssertEqual(try sut.draftStore.record(for: chat.id)?.text, "Question")
+        XCTAssertEqual(try sut.manageChatDraftsUseCase.record(for: chat.id)?.text, "Question")
         sut.refreshDraft()
         XCTAssertEqual(sut.composerText, "")
         await sut.streamTask?.value
-        XCTAssertEqual(try sut.draftStore.record(for: chat.id)?.text, "")
+        XCTAssertEqual(try sut.manageChatDraftsUseCase.record(for: chat.id)?.text, "")
         XCTAssertEqual(mockSaveConversation.savedConversations.last?.messages.last?.content, "Answer")
     }
 
@@ -121,12 +149,14 @@ extension ChatViewModelTests {
         sut.editComposerText("Question")
         mockStreamMessage.chunks = [.token("Answer")]
         sut.send(.sendTapped)
-        try sut.draftStore.save(text: "Newer", for: chat.id)
+        try sut.manageChatDraftsUseCase.save(
+            text: "Newer", for: chat.id, parentRevision: chat.updatedAt, replacingSubmittedRevision: nil
+        )
         sut.refreshDraft()
         await sut.streamTask?.value
 
         XCTAssertEqual(sut.composerText, "Newer")
-        XCTAssertEqual(try sut.draftStore.record(for: chat.id)?.text, "Newer")
+        XCTAssertEqual(try sut.manageChatDraftsUseCase.record(for: chat.id)?.text, "Newer")
     }
 
     func test_send_retypedSameTextDuringGeneration_keepsNewDraft() async throws {
@@ -145,7 +175,7 @@ extension ChatViewModelTests {
         sut.refreshDraft()
 
         XCTAssertEqual(sut.composerText, "Continue")
-        XCTAssertEqual(try sut.draftStore.record(for: chat.id)?.text, "Continue")
+        XCTAssertEqual(try sut.manageChatDraftsUseCase.record(for: chat.id)?.text, "Continue")
     }
 
     func test_send_rejectedAfterAnotherWindowClearedDraft_respectsNewerRevision() async throws {
@@ -158,13 +188,15 @@ extension ChatViewModelTests {
         sut.editComposerText("Question")
         mockStreamMessage.error = MLXChatError.contextExceeded
         sut.send(.sendTapped)
-        try sut.draftStore.save(text: "", for: chat.id)
+        try sut.manageChatDraftsUseCase.save(
+            text: "", for: chat.id, parentRevision: chat.updatedAt, replacingSubmittedRevision: nil
+        )
         sut.refreshDraft()
         await sut.streamTask?.value
         sut.flushDraft()
 
         XCTAssertEqual(sut.composerText, "")
-        XCTAssertEqual(try sut.draftStore.record(for: chat.id)?.text, "")
+        XCTAssertEqual(try sut.manageChatDraftsUseCase.record(for: chat.id)?.text, "")
         XCTAssertEqual(mockSaveConversation.savedConversations.last?.messages.last?.content, "Question")
     }
 

@@ -167,7 +167,7 @@ extension ChatViewModel {
                     fromMessageId: messageId,
                     initialFolderID: saved?.lastSave == nil ? initialFolderID : nil
                 )
-                NotificationCenter.default.post(name: .conversationDidUpdate, object: nil)
+                conversationEventsUseCase.publishUpdate()
                 guard case .loaded(var currentState) = state, currentState.conversation?.id == conversation.id else {
                     return
                 }

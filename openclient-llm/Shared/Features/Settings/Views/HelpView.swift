@@ -11,7 +11,7 @@ import SwiftUI
 struct HelpView: View {
     // MARK: - Properties
 
-    @State private var didResetTips = false
+    @State private var viewModel = HelpViewModel()
 
     // MARK: - View
 
@@ -35,7 +35,7 @@ private extension HelpView {
 #if os(macOS)
         .listStyle(.inset)
 #endif
-        .alert(String(localized: "Feature Tips Reset"), isPresented: $didResetTips) {
+        .alert(String(localized: "Feature Tips Reset"), isPresented: $viewModel.didResetTips) {
             Button(String(localized: "OK"), role: .cancel) {}
         } message: {
             Text(String(localized: "Feature tips can appear again when their conditions are met."))
@@ -165,11 +165,9 @@ private extension HelpView {
                     .foregroundStyle(.secondary)
 
                 Button(String(localized: "Show Feature Tips Again")) {
-                    Task {
-                        await AppTips.resetEligibility()
-                        didResetTips = true
-                    }
+                    Task { await viewModel.resetTips() }
                 }
+                .disabled(viewModel.isResettingTips)
 #if os(macOS)
                 .buttonStyle(.bordered)
 #endif

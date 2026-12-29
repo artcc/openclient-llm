@@ -6,7 +6,6 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
-import Combine
 import SwiftUI
 import TipKit
 
@@ -312,11 +311,7 @@ private extension ChatView {
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { viewModel.flushDraft() }
             }
-            .onReceive(
-                NotificationCenter.default.publisher(for: .chatDraftsDidChange).receive(on: DispatchQueue.main)
-            ) { notification in
-                viewModel.refreshDraft(for: notification.object as? UUID)
-            }
+            .task(id: ObjectIdentifier(viewModel)) { await viewModel.observeDraftChanges() }
     }
 
     func composer(_ loadedState: ChatViewModel.LoadedState) -> some View {

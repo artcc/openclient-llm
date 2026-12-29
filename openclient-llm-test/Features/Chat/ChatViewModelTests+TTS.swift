@@ -365,14 +365,14 @@ extension ChatViewModelTests {
         mockStreamMessage.chunks = [.token("New answer")]
         sut = ChatViewModel(
             isPrivateChat: true,
-            draftStore: sut.draftStore,
+            manageChatDraftsUseCase: sut.manageChatDraftsUseCase,
             state: .loaded(.init(messages: messages, selectedModel: LLMModel(id: "chat"), ttsModelId: "tts-1")),
             streamMessageUseCase: mockStreamMessage,
             saveConversationUseCase: mockSaveConversation,
             synthesizeSpeechUseCase: synthesize,
             getChatPreferencesUseCase: mockGetChatPreferences,
             preferences: .make(settings: settings, attachments: mockAttachmentRepository),
-            playAudioUseCase: mockPlayAudio,
+            readAloudUseCase: ReadAloudUseCase(player: mockPlayAudio),
             recordAudioUseCase: MockRecordAudioUseCase(),
             triggerHapticFeedbackUseCase: MockTriggerHapticFeedbackUseCase(),
             streamingBackgroundUseCase: mockStreamingBackground,

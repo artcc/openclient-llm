@@ -65,7 +65,7 @@ final class ChatViewModel {
     let manageAppReviewUseCase: ManageAppReviewUseCaseProtocol?
     let consumeChatInputUseCase: ConsumeChatInputUseCaseProtocol?
     @ObservationIgnored var reviewAttempt: (id: UUID, initialAttachmentCount: Int)?
-    let draftStore: ChatDraftStore
+    let manageChatDraftsUseCase: ManageChatDraftsUseCaseProtocol
     var editingText: String?
     @ObservationIgnored var pendingDrafts: [UUID: PendingDraft] = [:]
     @ObservationIgnored var draftSaveTask: Task<Void, Never>?
@@ -80,6 +80,7 @@ final class ChatViewModel {
     let agentStreamUseCase: AgentStreamUseCaseProtocol?
     let webSearchUseCase: WebSearchUseCaseProtocol?
     let saveConversationUseCase: SaveConversationUseCaseProtocol
+    let conversationEventsUseCase: ConversationEventsUseCaseProtocol
     let synthesizeSpeechUseCase: SynthesizeSpeechUseCaseProtocol?
     let transcribeAudioUseCase: TranscribeAudioUseCaseProtocol?
     let exportConversationUseCase: ExportConversationUseCaseProtocol
@@ -99,7 +100,7 @@ final class ChatViewModel {
     let getMemoryContextUseCase: GetMemoryContextUseCaseProtocol?
     let manageMemoryUseCase: ManageMemoryUseCaseProtocol?
     let getConversationStartersUseCase: GetConversationStartersUseCaseProtocol
-    let playAudioUseCase: any PlayAudioUseCaseProtocol
+    let readAloudUseCase: ReadAloudUseCaseProtocol
     let recordAudioUseCase: any RecordAudioUseCaseProtocol
     let triggerHapticFeedbackUseCase: TriggerHapticFeedbackUseCaseProtocol
     let streamingBackgroundUseCase: StreamingBackgroundUseCaseProtocol
@@ -107,7 +108,7 @@ final class ChatViewModel {
     let compactConversationUseCase: CompactConversationUseCaseProtocol?
     var streamTask: Task<Void, Never>?
     @ObservationIgnored var streamingUpdateBuffer = StreamingUpdateBuffer()
-    @ObservationIgnored var backgroundPersistenceObserver: NSObjectProtocol?
+    @ObservationIgnored var backgroundPersistenceObserver: AnyCancellable?
     var pendingPreflightCompaction: PendingPreflightCompaction?
     var persistenceTask: Task<PersistenceResult, Never>?
     var persistenceBase: Conversation?
@@ -163,7 +164,7 @@ final class ChatViewModel {
         manageAppReviewUseCase: ManageAppReviewUseCaseProtocol? = nil,
         consumeChatInputUseCase: ConsumeChatInputUseCaseProtocol? = nil,
         skills: SkillCatalog = SkillCatalog(),
-        draftStore: ChatDraftStore = .shared,
+        manageChatDraftsUseCase: ManageChatDraftsUseCaseProtocol = ManageChatDraftsUseCase(),
         state: State = .loading,
         fetchModelsUseCase: FetchModelsUseCaseProtocol = FetchModelsUseCase(),
         manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol = ManageDeviceModelsUseCase(),
@@ -173,6 +174,7 @@ final class ChatViewModel {
         agentStreamUseCase: AgentStreamUseCaseProtocol? = nil,
         webSearchUseCase: WebSearchUseCaseProtocol? = nil,
         saveConversationUseCase: SaveConversationUseCaseProtocol = SaveConversationUseCase(),
+        conversationEventsUseCase: ConversationEventsUseCaseProtocol = ConversationEventsUseCase(),
         synthesizeSpeechUseCase: SynthesizeSpeechUseCaseProtocol? = nil,
         transcribeAudioUseCase: TranscribeAudioUseCaseProtocol? = nil,
         exportConversationUseCase: ExportConversationUseCaseProtocol = ExportConversationUseCase(),
@@ -188,7 +190,7 @@ final class ChatViewModel {
         getMemoryContextUseCase: GetMemoryContextUseCaseProtocol? = nil,
         manageMemoryUseCase: ManageMemoryUseCaseProtocol? = nil,
         getConversationStartersUseCase: GetConversationStartersUseCaseProtocol = GetConversationStartersUseCase(),
-        playAudioUseCase: any PlayAudioUseCaseProtocol = PlayAudioUseCase(),
+        readAloudUseCase: ReadAloudUseCaseProtocol = ReadAloudUseCase(),
         recordAudioUseCase: any RecordAudioUseCaseProtocol = RecordAudioUseCase(),
         triggerHapticFeedbackUseCase: TriggerHapticFeedbackUseCaseProtocol = TriggerHapticFeedbackUseCase(),
         streamingBackgroundUseCase: StreamingBackgroundUseCaseProtocol = StreamingBackgroundUseCase(),
@@ -208,7 +210,7 @@ final class ChatViewModel {
         self.manageAppReviewUseCase = isPrivateChat ? nil : manageAppReviewUseCase
         self.consumeChatInputUseCase = isPrivateChat ? nil : consumeChatInputUseCase
         self.skills = skills
-        self.draftStore = draftStore
+        self.manageChatDraftsUseCase = manageChatDraftsUseCase
         self.fetchModelsUseCase = fetchModelsUseCase
         self.manageDeviceModelsUseCase = manageDeviceModelsUseCase
         self.prepareImageAttachmentUseCase = prepareImageAttachmentUseCase
@@ -218,6 +220,7 @@ final class ChatViewModel {
         self.agentStreamUseCase = agentStreamUseCase
         self.webSearchUseCase = webSearchUseCase
         self.saveConversationUseCase = saveConversationUseCase
+        self.conversationEventsUseCase = conversationEventsUseCase
         self.synthesizeSpeechUseCase = synthesizeSpeechUseCase
         self.transcribeAudioUseCase = transcribeAudioUseCase
         self.exportConversationUseCase = exportConversationUseCase
@@ -235,7 +238,7 @@ final class ChatViewModel {
         self.getMemoryContextUseCase = isPrivateChat ? nil : (getMemoryContextUseCase ?? GetMemoryContextUseCase())
         self.manageMemoryUseCase = isPrivateChat ? nil : (manageMemoryUseCase ?? ManageMemoryUseCase())
         self.getConversationStartersUseCase = getConversationStartersUseCase
-        self.playAudioUseCase = playAudioUseCase
+        self.readAloudUseCase = readAloudUseCase
         self.recordAudioUseCase = recordAudioUseCase
         self.triggerHapticFeedbackUseCase = triggerHapticFeedbackUseCase
         self.streamingBackgroundUseCase = streamingBackgroundUseCase
@@ -260,7 +263,7 @@ final class ChatViewModel {
         skillPreparation?.cancel()
         skills.withdraw(skillRequester)
         speechTask?.cancel()
-        if speechTask != nil { playAudioUseCase.stop() }
+        if speechTask != nil { readAloudUseCase.stop() }
         draftSaveTask?.cancel()
         recordingStartTask?.cancel()
         transcriptionTask?.cancel()
@@ -269,9 +272,7 @@ final class ChatViewModel {
         attachmentPreparationTask?.cancel()
         streamingUpdateBuffer.flushTask?.cancel()
         backgroundPersistenceCheckpointTask?.cancel()
-        if let backgroundPersistenceObserver {
-            NotificationCenter.default.removeObserver(backgroundPersistenceObserver)
-        }
+        backgroundPersistenceObserver?.cancel()
         mcpSettingsObservationTask?.cancel()
         builtInToolSettingsObservationTask?.cancel()
         modelConfigurationObservationTask?.cancel()

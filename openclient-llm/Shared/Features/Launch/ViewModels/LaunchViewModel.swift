@@ -38,10 +38,9 @@ final class LaunchViewModel {
     private(set) var availableUpdate: RemoteConfig.PlatformUpdate?
     private(set) var remoteBanner: RemoteBanner?
     private(set) var launchTask: Task<Void, Never>?
-    var remoteWhatsNew: RemoteWhatsNew? { announcementSession.hasExternalEntry ? nil : selectedNews }
+    var remoteWhatsNew: RemoteWhatsNew? { manageLaunchAnnouncementsUseCase.hasExternalEntry ? nil : selectedNews }
 
     private var selectedNews: RemoteWhatsNew?
-    private let announcementSession: LaunchAnnouncementSession
     private var hasStartedLaunch = false
     private var hasPresentedNews = false
     private var initialReset: Task<Void, Error>?
@@ -73,7 +72,6 @@ final class LaunchViewModel {
         isMacOSDMG: Bool = Constants.App.isMacOSDMG,
         manageSupporterUseCase: ManageSupporterUseCaseProtocol = ManageSupporterUseCase(),
         manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCaseProtocol = ManageLaunchAnnouncementsUseCase(),
-        announcementSession: LaunchAnnouncementSession = .shared,
         currentVersion: String? = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
         localeIdentifier: String = Locale.current.identifier,
         launchDelay: Duration = .milliseconds(1000)
@@ -89,7 +87,6 @@ final class LaunchViewModel {
         self.isMacOSDMG = isMacOSDMG
         self.isTipJarAvailable = manageSupporterUseCase.isTipJarAvailable
         self.manageLaunchAnnouncementsUseCase = manageLaunchAnnouncementsUseCase
-        self.announcementSession = announcementSession
         self.currentVersion = currentVersion
         self.localeIdentifier = localeIdentifier
         self.launchDelay = launchDelay
@@ -126,7 +123,7 @@ final class LaunchViewModel {
         case .remoteWhatsNewAppeared:
             hasPresentedNews = remoteWhatsNew != nil
         case .externalEntryRequested:
-            announcementSession.hasExternalEntry = true
+            manageLaunchAnnouncementsUseCase.recordExternalEntry()
             selectedNews = nil
         case .resetRetried:
             initialReset = nil
@@ -169,7 +166,7 @@ final class LaunchViewModel {
         launchTask?.cancel()
         launchTask = nil
         if selectedNews != nil, !hasPresentedNews {
-            announcementSession.presentation = .undecided
+            manageLaunchAnnouncementsUseCase.releaseUnpresentedNews()
             selectedNews = nil
             hasStartedLaunch = false
         } else if state == .loading {
@@ -231,18 +228,17 @@ final class LaunchViewModel {
     }
 
     private func selectAnnouncement(from config: RemoteConfig?, allowsNews: Bool) {
-        guard !isMacOSDMG, announcementSession.presentation != .whatsNew else { return }
-        if allowsNews, announcementSession.canPresentNews, let currentVersion,
+        guard !isMacOSDMG, !manageLaunchAnnouncementsUseCase.hasSelectedNews else { return }
+        if allowsNews, let currentVersion,
            let news = config?.resolvedWhatsNew(
                installedVersion: currentVersion, platform: platform, localeIdentifier: localeIdentifier,
                isTipJarAvailable: isTipJarAvailable
            ),
-           manageLaunchAnnouncementsUseCase.shouldShow(news) {
+           manageLaunchAnnouncementsUseCase.selectNewsIfEligible(news) {
             selectedNews = news
-            announcementSession.presentation = .whatsNew
         } else if let banner = availableBanner(from: config) {
             remoteBanner = banner
-            announcementSession.presentation = .banner
+            manageLaunchAnnouncementsUseCase.selectBanner()
         }
     }
 

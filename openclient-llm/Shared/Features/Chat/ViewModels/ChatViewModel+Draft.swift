@@ -17,7 +17,8 @@ extension ChatViewModel {
     func captureSubmittedDraft(for id: UUID, messageID: UUID, in current: inout LoadedState) {
         flushDraft()
         do {
-            guard let record = try draftStore.record(for: id), record.text == current.inputText else { return }
+            guard let record = try manageChatDraftsUseCase.record(for: id),
+                  record.text == current.inputText else { return }
             current.submittedDraft = SubmittedDraft(messageID: messageID, revision: record.updatedAt)
         } catch {
             current.errorMessage = String(localized: "The draft could not be loaded.")
@@ -27,8 +28,8 @@ extension ChatViewModel {
     func clearSubmittedDraft(_ draft: SubmittedDraft?, afterSaving saved: Conversation) {
         guard let draft, saved.messages.contains(where: { $0.id == draft.messageID }) else { return }
         do {
-            try draftStore.save(
-                text: "", for: saved.id, parentRevision: saved.updatedAt, matchingRevision: draft.revision
+            try manageChatDraftsUseCase.clearSubmitted(
+                for: saved.id, parentRevision: saved.updatedAt, matchingRevision: draft.revision
             )
         } catch {
             guard case .loaded(var current) = state, current.chatID == saved.id else { return }
@@ -84,7 +85,7 @@ extension ChatViewModel {
         commitComposerEdit()
         for (id, draft) in pendingDrafts {
             do {
-                try draftStore.save(
+                try manageChatDraftsUseCase.save(
                     text: draft.text, for: id, parentRevision: draft.parentRevision,
                     replacingSubmittedRevision: draft.replacingSubmittedRevision
                 )
@@ -103,13 +104,21 @@ extension ChatViewModel {
             if let pending = pendingDrafts[id] {
                 loadedState.inputText = pending.text
             } else {
-                let record = try draftStore.record(for: id)
+                let record = try manageChatDraftsUseCase.record(for: id)
                 if let submitted = loadedState.submittedDraft, submitted.revision == record?.updatedAt { return }
                 loadedState.submittedDraft = nil
                 loadedState.inputText = record?.text ?? ""
             }
         } catch {
             loadedState.errorMessage = String(localized: "The draft could not be loaded.")
+        }
+    }
+
+    func observeDraftChanges() async {
+        guard !isPrivateChat else { return }
+        for await id in manageChatDraftsUseCase.changes() {
+            guard !Task.isCancelled else { return }
+            refreshDraft(for: id)
         }
     }
 

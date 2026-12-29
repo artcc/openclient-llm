@@ -64,7 +64,7 @@ final class ChatViewModelTests: XCTestCase {
         mockStreamingBackground = MockStreamingBackgroundUseCase()
         mockNotifyStreamingCompleted = MockNotifyStreamingCompletedUseCase()
         sut = ChatViewModel(
-            draftStore: try makeTemporaryChatDraftStore(),
+            manageChatDraftsUseCase: try makeDraftsUseCase(),
             fetchModelsUseCase: mockFetchModels,
             prepareImageAttachmentUseCase: mockPrepareImageAttachment,
             streamMessageUseCase: mockStreamMessage,
@@ -82,7 +82,7 @@ final class ChatViewModelTests: XCTestCase {
             getUserProfileContextUseCase: mockGetUserProfileContext,
             getMemoryContextUseCase: mockGetMemoryContext,
             getConversationStartersUseCase: mockGetConversationStarters,
-            playAudioUseCase: mockPlayAudio,
+            readAloudUseCase: ReadAloudUseCase(player: mockPlayAudio),
             streamingBackgroundUseCase: mockStreamingBackground,
             notifyStreamingCompletedUseCase: mockNotifyStreamingCompleted,
             compactConversationUseCase: mockCompactConversation

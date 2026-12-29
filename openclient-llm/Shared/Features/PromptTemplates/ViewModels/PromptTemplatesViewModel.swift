@@ -62,7 +62,6 @@ final class PromptTemplatesViewModel {
     private let loadTemplatesUseCase: LoadPromptTemplatesUseCaseProtocol
     private let saveTemplateUseCase: SavePromptTemplateUseCaseProtocol
     private let deleteTemplateUseCase: DeletePromptTemplateUseCaseProtocol
-    private let notificationCenter: NotificationCenter
     private var cloudSyncTask: Task<Void, Never>?
     private var loadGeneration = 0
 
@@ -72,14 +71,12 @@ final class PromptTemplatesViewModel {
         state: State = .loading,
         loadTemplatesUseCase: LoadPromptTemplatesUseCaseProtocol = LoadPromptTemplatesUseCase(),
         saveTemplateUseCase: SavePromptTemplateUseCaseProtocol = SavePromptTemplateUseCase(),
-        deleteTemplateUseCase: DeletePromptTemplateUseCaseProtocol = DeletePromptTemplateUseCase(),
-        notificationCenter: NotificationCenter = .default
+        deleteTemplateUseCase: DeletePromptTemplateUseCaseProtocol = DeletePromptTemplateUseCase()
     ) {
         self.state = state
         self.loadTemplatesUseCase = loadTemplatesUseCase
         self.saveTemplateUseCase = saveTemplateUseCase
         self.deleteTemplateUseCase = deleteTemplateUseCase
-        self.notificationCenter = notificationCenter
         startObservingCloudChanges()
     }
 
@@ -131,9 +128,9 @@ private extension PromptTemplatesViewModel {
     }
 
     func startObservingCloudChanges() {
-        let notifications = notificationCenter.notifications(named: .promptTemplatesDidChangeExternally)
+        let changes = loadTemplatesUseCase.externalChanges()
         cloudSyncTask = Task { [weak self] in
-            for await _ in notifications {
+            for await _ in changes {
                 guard let self, !Task.isCancelled else { return }
                 self.loadTemplates()
             }

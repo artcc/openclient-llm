@@ -40,10 +40,10 @@ extension ConversationListViewModel {
     }
 
     func observeConversationUpdated() -> Task<Void, Never> {
-        let notifications = NotificationCenter.default.notifications(named: .conversationDidUpdate)
+        let updates = conversationEventsUseCase.updates()
         return Task { [weak self] in
-            for await _ in notifications {
-                guard let self else { return }
+            for await _ in updates {
+                guard !Task.isCancelled, let self else { return }
                 await self.reloadConversations()
             }
         }

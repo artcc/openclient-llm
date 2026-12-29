@@ -6,12 +6,9 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
 import CryptoKit
 import Foundation
-
-#if os(iOS)
-import UIKit
-#endif
 
 extension ChatViewModel {
     func cancelActiveStreaming(shouldPersist: Bool = true) {
@@ -151,25 +148,18 @@ extension ChatViewModel {
     private func startBackgroundPersistenceCheckpoints(for assistantMessageId: UUID) {
         stopBackgroundPersistenceCheckpoints()
         backgroundPersistenceFingerprint = nil
-        #if os(iOS)
-        backgroundPersistenceObserver = NotificationCenter.default.addObserver(
-            forName: UIApplication.didEnterBackgroundNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.isActiveStream(assistantMessageId) else { return }
-                if case .loaded(let current) = self.state, let model = current.selectedModel,
-                   model.isOnDevice, model.id != LLMModel.appleDeviceID {
-                    // A normal iOS background task does not grant access to Metal.
-                    self.interruptStreaming(assistantMessageId)
-                    self.streamingBackgroundUseCase.end(success: false)
-                    Task { await MLXChatRepository.reset() }
-                } else {
-                    self.persistBackgroundCheckpoint(for: assistantMessageId)
-                }
+        backgroundPersistenceObserver = streamingBackgroundUseCase.observeBackgroundEntry { [weak self] in
+            guard let self, isActiveStream(assistantMessageId) else { return }
+            if case .loaded(let current) = state, let model = current.selectedModel,
+               model.isOnDevice, model.id != LLMModel.appleDeviceID {
+                interruptStreaming(assistantMessageId)
+                streamingBackgroundUseCase.end(success: false)
+                Task { [models = self.manageDeviceModelsUseCase] in await models.resetMLXRuntime() }
+            } else {
+                persistBackgroundCheckpoint(for: assistantMessageId)
             }
         }
+        guard backgroundPersistenceObserver != nil else { return }
         backgroundPersistenceCheckpointTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 do {
@@ -181,22 +171,18 @@ extension ChatViewModel {
                 self.persistBackgroundCheckpoint(for: assistantMessageId)
             }
         }
-        #endif
     }
 
     func stopBackgroundPersistenceCheckpoints() {
         backgroundPersistenceCheckpointTask?.cancel()
         backgroundPersistenceCheckpointTask = nil
-        if let backgroundPersistenceObserver {
-            NotificationCenter.default.removeObserver(backgroundPersistenceObserver)
-            self.backgroundPersistenceObserver = nil
-        }
+        backgroundPersistenceObserver?.cancel()
+        backgroundPersistenceObserver = nil
         backgroundPersistenceFingerprint = nil
     }
 
     private func persistBackgroundCheckpoint(for assistantMessageId: UUID) {
-        #if os(iOS)
-        guard isActiveStream(assistantMessageId), UIApplication.shared.applicationState == .background else { return }
+        guard isActiveStream(assistantMessageId), streamingBackgroundUseCase.isInBackground else { return }
         guard persistenceTask == nil else { return }
         flushStreamingTextUpdates(for: assistantMessageId)
         guard case .loaded(let loadedState) = state else { return }
@@ -210,7 +196,6 @@ extension ChatViewModel {
                   self.backgroundCheckpointFingerprint(for: currentState) == fingerprint else { return }
             self.backgroundPersistenceFingerprint = fingerprint
         }
-        #endif
     }
 
     private func backgroundCheckpointFingerprint(for state: LoadedState) -> Int {

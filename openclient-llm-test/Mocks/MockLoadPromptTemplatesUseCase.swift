@@ -15,6 +15,7 @@ final class MockLoadPromptTemplatesUseCase: LoadPromptTemplatesUseCaseProtocol, 
 
     var result: Result<[PromptTemplate], Error> = .success([])
     var executeCallCount = 0
+    private let changes = AsyncStream<Void>.makeStream()
 
     // MARK: - Execute
 
@@ -22,4 +23,8 @@ final class MockLoadPromptTemplatesUseCase: LoadPromptTemplatesUseCaseProtocol, 
         executeCallCount += 1
         return try result.get()
     }
+
+    func externalChanges() -> any AsyncSequence<Void, Never> { changes.stream }
+
+    func publishChange() { changes.continuation.yield(()) }
 }

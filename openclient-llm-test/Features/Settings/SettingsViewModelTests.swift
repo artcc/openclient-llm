@@ -66,10 +66,10 @@ final class SettingsViewModelTests: XCTestCase {
             fetchMCPToolsUseCase: mockFetchMCPTools,
             preferences: .make(settings: mockSettingsManager),
             synchronizeAppDataUseCase: mockSynchronizeAppData,
-            cloudSyncCoordinator: mockEnableCloudSync,
+            manageCloudSyncRuntimeUseCase: ManageCloudSyncRuntimeUseCase(
+                coordinator: mockEnableCloudSync, store: cloudSyncRuntimeStore, account: mockCloudAccountAssociation
+            ),
             manageUserProfileUseCase: ManageUserProfileUseCase(manager: mockUserProfileManager),
-            cloudSyncRuntimeStore: cloudSyncRuntimeStore,
-            cloudAccountAssociation: mockCloudAccountAssociation,
             resetAppUseCase: mockResetUseCase,
             resetEvents: resetEvents,
             checkNotificationPermissionUseCase: NotificationStatusStub(),

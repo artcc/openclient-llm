@@ -153,9 +153,10 @@ Launch and Settings check local Tip Jar availability through `ManageSupporterUse
 share a `SupporterViewModel` that refreshes and observes subscription status through this UseCase.
 `PurchaseTipUseCase` handles the catalog, purchases and restoration through `TipJarManager`.
 
-`LaunchViewModel` uses `ManageLaunchAnnouncementsUseCase` for first-install and dismissal preferences.
-It loads Remote Config through `LoadRemoteConfigUseCase`. `SettingsViewModel` uses the same
-UseCase to read the latest Tip Jar, feedback and icon pack options without triggering a fetch. It passes the
+`ManageLaunchAnnouncementsUseCase` combines first-install and dismissal preferences with the shared announcement
+session. Launch selects the announcement, and both Launch and Home suppress What's New when any window receives
+an external entry. `LaunchViewModel` loads Remote Config through `LoadRemoteConfigUseCase`. `SettingsViewModel`
+uses the same UseCase to read the latest Tip Jar, feedback and icon pack options without triggering a fetch. It passes the
 icon packs to `ManageAppIconUseCase`, which resolves visible categories and handles icon changes through `AppIconManager`.
 
 Each Home window shares one `ManageAppReviewUseCase` with its non-private chats. Search and menu bar chats
@@ -176,8 +177,9 @@ window ignores its own event. Launch handles initial cleanup separately.
 
 - **`Shared/`** — Business logic, models, networking, ViewModels, UseCases, Repositories, Managers, and most views. Referenced by both app targets.
 - **On-device inference** — Only the two apps run Foundation Models and MLX. The macOS menu bar chat can use a ready
-  on-device model without a configured server. On iOS and iPadOS, entering the background interrupts MLX generation
-  because a standard background task cannot keep using Metal.
+  on-device model without a configured server. On iOS and iPadOS, `StreamingBackgroundUseCase` reports background
+  entry synchronously. Chat interrupts MLX generation and requests a runtime reset through `ManageDeviceModelsUseCase`
+  because a standard background task cannot keep using Metal. Server responses can continue with periodic saves.
 - **`openclient-llm/`** (outside Shared) — iOS/iPadOS app entry point, app and scene delegates, and platform resources.
 - **`openclient-llm-macOS/`** — macOS-specific views, app entry point, macOS resources. No shared logic duplicated here.
 - **`MACOS_DMG`** — The GitHub workflow builds the same macOS target for direct distribution. It uses
@@ -245,8 +247,10 @@ one generation at a time across windows. `ManageDeviceModelsUseCase` waits for t
 releasing the model reservation, including on cancellation.
 
 `PrepareChatMediaUseCase` assembles speech and image operations. Each remote chat client captures the server
-configuration and chat ID when created. Chat revalidates the turn's authorization scope around compaction and
-dispatch. A checkpoint protects edits and regenerations until dispatch, and local turns until engine acceptance.
+configuration and chat ID when created. `ReadAloudUseCase` reuses the captured speech client, model and voice
+and checks authorization before and after synthesizing each clip. Chat revalidates the turn's authorization scope
+around compaction and dispatch. A checkpoint protects edits and regenerations until dispatch, and local turns
+until engine acceptance.
 
 Models with `.functionCalling` use `AgentStreamUseCase` and `ToolRegistry`; dedicated image models use the separate
 image generation flow. Foundation Models uses guided generation to choose an answer or a tool call. MLX requires
@@ -284,8 +288,12 @@ tool transcripts, backups and iCloud.
 
 `ConversationListViewModel` displays local history before requesting synchronization. `ConversationRepository`
 shares a `ConversationStorage` actor for local JSON and a `ConversationSyncCoordinator` that coalesces sync requests.
-`AttachmentRepository` stores attachment files separately, and `ChatDraftStore` saves unsent text for existing chats.
-Private Chat keeps its transcript and draft in memory.
+History reads and updates folders through `ManageConversationFoldersUseCase`. `ConversationEventsUseCase` lets
+open windows reload local history after saves, forks and imports without starting another sync.
+
+Image and PDF previews use `LoadAttachmentUseCase` to read transient bytes or load files from `AttachmentRepository`.
+`ManageChatDraftsUseCase` observes changes across windows and clears submitted drafts in `ChatDraftStore` only
+when the saved revision still matches. Private Chat keeps its transcript and draft in memory.
 `SpotlightManager` serializes index writes and removals. Reset clears the conversation domain. A purge queues
 removal of the affected IDs as soon as the local transaction commits, preserving later revisions.
 
@@ -296,10 +304,12 @@ When enabled, `CloudSyncManager` uses private iCloud Documents for conversations
 profile, memories and custom prompt templates. On-device inference uses the same sync preference as server chat.
 Conversation backups and sync carry the model ID, never downloaded weights, runtime caches or tool consent.
 Opening restored history does not trigger a model download.
-The Settings window changing sync intent coordinates the transition once. Other windows observe the preference
-through `ManageCloudSyncSettingsUseCase` and cancel obsolete work.
-The prompt template editor keeps the draft on failure. If the cloud write fails after the local save, the
-repository reports the saved revision so the list can display it while the editor offers a retry.
+The Settings window changing sync intent coordinates the transition through `ManageCloudSyncRuntimeUseCase`,
+which checks account association and exposes shared sync status. Other windows observe the preference through
+`ManageCloudSyncSettingsUseCase` and cancel obsolete work.
+`LoadPromptTemplatesUseCase` reports external changes to the template list. The prompt template editor keeps
+the draft on failure. If the cloud write fails after the local save, the repository reports the saved revision
+so the list can display it while the editor offers a retry.
 
 The Personal Context editor loads, saves and observes the profile through `ManageUserProfileUseCase`.
 Settings uses the same UseCase to apply the user's choice in a profile conflict. `UserProfileManager`

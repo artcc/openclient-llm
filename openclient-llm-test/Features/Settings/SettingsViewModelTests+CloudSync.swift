@@ -37,8 +37,9 @@ extension SettingsViewModelTests {
         func window() -> SettingsViewModel {
             SettingsViewModel(
                 state: .loaded(.init()), preferences: .make(settings: settings),
-                cloudSyncCoordinator: coordinator, cloudSyncRuntimeStore: cloudSyncRuntimeStore,
-                cloudAccountAssociation: mockCloudAccountAssociation
+                manageCloudSyncRuntimeUseCase: ManageCloudSyncRuntimeUseCase(
+                    coordinator: coordinator, store: cloudSyncRuntimeStore, account: mockCloudAccountAssociation
+                )
             )
         }
         let first = window()

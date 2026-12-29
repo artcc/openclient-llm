@@ -8,9 +8,16 @@
 
 import Observation
 
+@MainActor
+protocol LaunchAnnouncementSessionProtocol: AnyObject {
+    var presentation: LaunchAnnouncementSession.Presentation { get set }
+    var hasExternalEntry: Bool { get set }
+    var canPresentNews: Bool { get }
+}
+
 @Observable
 @MainActor
-final class LaunchAnnouncementSession {
+final class LaunchAnnouncementSession: LaunchAnnouncementSessionProtocol {
     static let shared = LaunchAnnouncementSession {
         ShortcutManager.shared.pendingAction != nil || URLSchemeManager.shared.pendingAction != nil
             || ShareManager.shared.hasPendingShare

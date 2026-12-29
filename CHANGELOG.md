@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Appearance shows Theme first and sorts the remaining settings and color options alphabetically in the app’s language, with Custom last in the bubble color menu.
 - Automatic App Store review requests now appear only on return to chat history after 10 successful replies across at least 3 days, at most once per version and at least 120 days apart.
 - Refactored ViewModels to access 13 Managers through injected UseCases.
+- Chat now loads image and PDF previews off the main thread through `LoadAttachmentUseCase`.
+- Chat and history ViewModels now use injected UseCases to manage folders, save drafts and share conversation updates across windows.
+- Chat delegates Read Aloud, background transitions and MLX runtime resets to injected UseCases.
+- Settings, Launch, Home and Prompt Library now use injected UseCases for iCloud sync, shared announcements and external template changes.
+- Help disables the feature tips reset button until `ResetFeatureTipsUseCase` finishes.
 - Opened GitHub Issues to everyone for bug reports and feature requests while keeping pull requests restricted to maintainers.
 
 ### Fixed
@@ -33,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed history reloads overwriting recent edits or missing a selection change after deletion.
 - Backup imports now show the restored counts even if iCloud sync or a subsequent history refresh fails.
 - Fixed shared attachments disappearing when another window consumed a newer delivery.
+- PDF previews now open attachments held only in memory and show an error if the file cannot be loaded.
 - Fixed stale settings and history results reappearing after a reset in another window.
 - Fixed duplicate iCloud sync starts and stale sync controls across windows.
 - Fixed iCloud deletion retries so they preserve newer data and finish pending local cleanup.

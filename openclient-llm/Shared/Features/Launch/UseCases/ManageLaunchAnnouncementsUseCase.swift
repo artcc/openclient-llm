@@ -8,8 +8,13 @@
 
 @MainActor
 protocol ManageLaunchAnnouncementsUseCaseProtocol {
+    var hasExternalEntry: Bool { get }
+    var hasSelectedNews: Bool { get }
+    func recordExternalEntry()
+    func releaseUnpresentedNews()
+    func selectBanner()
     func recordFreshInstall(version: String?)
-    func shouldShow(_ news: RemoteWhatsNew) -> Bool
+    func selectNewsIfEligible(_ news: RemoteWhatsNew) -> Bool
     func acknowledgeNews(id: String)
     func isBannerDismissed(key: String) -> Bool
     func dismissBanner(key: String)
@@ -18,15 +23,32 @@ protocol ManageLaunchAnnouncementsUseCaseProtocol {
 @MainActor
 struct ManageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCaseProtocol {
     private let settings: SettingsManagerProtocol
+    private let session: LaunchAnnouncementSessionProtocol
 
-    init(settings: SettingsManagerProtocol = SettingsManager()) {
+    init(
+        settings: SettingsManagerProtocol = SettingsManager(),
+        session: LaunchAnnouncementSessionProtocol = LaunchAnnouncementSession.shared
+    ) {
         self.settings = settings
+        self.session = session
     }
+
+    var hasExternalEntry: Bool { session.hasExternalEntry }
+    var hasSelectedNews: Bool { session.presentation == .whatsNew }
+
+    func recordExternalEntry() { session.hasExternalEntry = true }
+
+    func releaseUnpresentedNews() { session.presentation = .undecided }
+
+    func selectBanner() { session.presentation = .banner }
 
     func recordFreshInstall(version: String?) { settings.freshInstallVersion = version }
 
-    func shouldShow(_ news: RemoteWhatsNew) -> Bool {
-        settings.freshInstallVersion != news.version && !settings.seenWhatsNewIDs.contains(news.id)
+    func selectNewsIfEligible(_ news: RemoteWhatsNew) -> Bool {
+        guard session.canPresentNews, settings.freshInstallVersion != news.version,
+              !settings.seenWhatsNewIDs.contains(news.id) else { return false }
+        session.presentation = .whatsNew
+        return true
     }
 
     func acknowledgeNews(id: String) { settings.seenWhatsNewIDs.insert(id) }

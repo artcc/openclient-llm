@@ -333,7 +333,7 @@ extension ChatViewModelTests {
     ) throws -> UUID {
         let loaded = ChatViewModel.LoadedState(inputText: "Question", selectedModel: model, availableModels: [model])
         sut = ChatViewModel(
-            isPrivateChat: isPrivate, manageAppReviewUseCase: reviews, draftStore: try makeTemporaryChatDraftStore(),
+            isPrivateChat: isPrivate, manageAppReviewUseCase: reviews, manageChatDraftsUseCase: try makeDraftsUseCase(),
             state: .loaded(loaded), fetchModelsUseCase: mockFetchModels,
             streamMessageUseCase: mockStreamMessage, generateImageUseCase: mockGenerateImage, agentStreamUseCase: agent,
             saveConversationUseCase: mockSaveConversation, getChatPreferencesUseCase: mockGetChatPreferences,

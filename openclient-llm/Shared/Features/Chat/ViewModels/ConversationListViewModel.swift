@@ -38,7 +38,8 @@ final class ConversationListViewModel {
 
     private(set) var state: State
     private(set) var isRefreshingManually = false
-    let folderRepository: any ConversationFolderRepositoryProtocol
+    let manageFoldersUseCase: ManageConversationFoldersUseCaseProtocol
+    let conversationEventsUseCase: ConversationEventsUseCaseProtocol
     var requestedScope: ConversationFolderScope = .all
     var folderLoadID = UUID()
     var folderIssue: FolderIssue?
@@ -91,7 +92,8 @@ final class ConversationListViewModel {
         cloudSettings: ObserveCloudSyncIntentUseCaseProtocol = ManageCloudSyncSettingsUseCase(),
         resetEvents: ObserveAppDataResetUseCaseProtocol = AppDataResetEventsUseCase(),
         manageMemoryTipUseCase: ManageMemoryTipUseCaseProtocol = ManageMemoryTipUseCase(),
-        folderRepository: any ConversationFolderRepositoryProtocol = ConversationFolderRepository(),
+        manageFoldersUseCase: ManageConversationFoldersUseCaseProtocol = ManageConversationFoldersUseCase(),
+        conversationEventsUseCase: ConversationEventsUseCaseProtocol = ConversationEventsUseCase(),
         cloudRetryDelays: [Duration] = [.seconds(1), .seconds(2), .seconds(4), .seconds(8)]
     ) {
         self.state = state
@@ -108,7 +110,8 @@ final class ConversationListViewModel {
         self.getChatPreferencesUseCase = getChatPreferencesUseCase
         self.cloudSettings = cloudSettings
         self.manageMemoryTipUseCase = manageMemoryTipUseCase
-        self.folderRepository = folderRepository
+        self.manageFoldersUseCase = manageFoldersUseCase
+        self.conversationEventsUseCase = conversationEventsUseCase
         self.cloudRetryDelays = cloudRetryDelays
         resetObservation = resetEvents.resetSources.sink { [weak self] _ in self?.resetHistory() }
         intentObservation = cloudSettings.observeIntentChanges { [weak self] in self?.invalidateRetries() }
@@ -443,7 +446,7 @@ private extension ConversationListViewModel {
             loadedState.errorMessage = refreshError?.localizedDescription
             loadedState.importResult = result
             state = .loaded(loadedState)
-            NotificationCenter.default.post(name: .conversationDidUpdate, object: nil)
+            conversationEventsUseCase.publishUpdate()
         } catch {
             showError(error)
         }

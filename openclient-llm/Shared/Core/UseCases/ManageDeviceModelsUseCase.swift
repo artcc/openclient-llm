@@ -26,11 +26,13 @@ protocol ManageDeviceModelsUseCaseProtocol {
     func finishUse(_ modelID: String) async
     func directory(for modelID: String) -> URL?
     func releaseIdleModel() async
+    func resetMLXRuntime() async
 }
 
 nonisolated protocol DeviceModelRuntimeProtocol: Actor {
     func waitForGeneration() async
     func releaseIdleModel()
+    func reset() async
 }
 
 extension MLXChatRuntime: DeviceModelRuntimeProtocol {}
@@ -93,4 +95,6 @@ struct ManageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol {
     func directory(for modelID: String) -> URL? { manager.directory(for: modelID) }
 
     func releaseIdleModel() async { await runtime.releaseIdleModel() }
+
+    func resetMLXRuntime() async { await runtime.reset() }
 }

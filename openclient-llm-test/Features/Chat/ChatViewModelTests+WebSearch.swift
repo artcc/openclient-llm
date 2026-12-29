@@ -172,7 +172,7 @@ extension ChatViewModelTests {
         mockGetChatPreferences.webSearchToolName = settings.webSearchToolName
 
         let sutWithAgent = ChatViewModel(
-            draftStore: try makeTemporaryChatDraftStore(),
+            manageChatDraftsUseCase: try makeDraftsUseCase(),
             fetchModelsUseCase: mockFetchModels,
             streamMessageUseCase: mockStreamMessage,
             agentStreamUseCase: mockAgent,

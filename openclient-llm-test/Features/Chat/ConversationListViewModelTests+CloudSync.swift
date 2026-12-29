@@ -72,7 +72,7 @@ extension ConversationListViewModelTests {
         ])
 
         // When
-        NotificationCenter.default.post(name: .conversationDidUpdate, object: nil)
+        ConversationEventsUseCase(center: historyEvents).publishUpdate()
         await waitUntil {
             guard case .loaded(let loadedState) = self.sut.state else { return false }
             return loadedState.conversations == [remoteConversation]

@@ -266,7 +266,7 @@ extension ChatViewModelTests {
         let chats = try ["first", "second"].map { id in
             let deleted = Conversation(modelId: id, messages: [.init(role: .user, content: "Deleted")])
             return ChatViewModel(
-                draftStore: try makeTemporaryChatDraftStore(),
+                manageChatDraftsUseCase: try makeDraftsUseCase(),
                 state: .loaded(.init(conversation: deleted, messages: deleted.messages)),
                 fetchModelsUseCase: mockFetchModels,
                 saveConversationUseCase: mockSaveConversation,

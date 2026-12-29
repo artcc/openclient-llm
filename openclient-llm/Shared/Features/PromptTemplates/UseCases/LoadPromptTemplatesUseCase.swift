@@ -10,22 +10,32 @@ import Foundation
 
 protocol LoadPromptTemplatesUseCaseProtocol: Sendable {
     func execute() async throws -> [PromptTemplate]
+    func externalChanges() -> any AsyncSequence<Void, Never>
 }
 
 struct LoadPromptTemplatesUseCase: LoadPromptTemplatesUseCaseProtocol {
     // MARK: - Properties
 
     private let repository: PromptTemplateRepositoryProtocol
+    private let center: NotificationCenter
 
     // MARK: - Init
 
-    init(repository: PromptTemplateRepositoryProtocol = PromptTemplateRepository()) {
+    init(
+        repository: PromptTemplateRepositoryProtocol = PromptTemplateRepository(),
+        center: NotificationCenter = .default
+    ) {
         self.repository = repository
+        self.center = center
     }
 
     // MARK: - Execute
 
     func execute() async throws -> [PromptTemplate] {
         try await repository.loadAll()
+    }
+
+    func externalChanges() -> any AsyncSequence<Void, Never> {
+        center.notifications(named: .promptTemplatesDidChangeExternally).map { _ in () }
     }
 }

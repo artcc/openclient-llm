@@ -415,7 +415,7 @@ extension SkillCatalogTests {
 
     func makeChat(model: LLMModel = LLMModel(id: "model"), isPrivate: Bool = false) throws -> ChatViewModel {
         ChatViewModel(
-            isPrivateChat: isPrivate, skills: catalog, draftStore: try makeTemporaryChatDraftStore(),
+            isPrivateChat: isPrivate, skills: catalog, manageChatDraftsUseCase: try makeDraftsUseCase(),
             state: .loaded(.init(inputText: "Review", selectedModel: model, modelCatalogScope: catalog.scope)),
             streamMessageUseCase: stream, agentStreamUseCase: agent, saveConversationUseCase: save,
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
