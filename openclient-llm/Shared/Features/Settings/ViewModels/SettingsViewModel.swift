@@ -144,7 +144,7 @@ final class SettingsViewModel {
     private let checkNotificationPermissionUseCase: NotificationStatusCheckProtocol
     let notificationPermissionUseCase: NotificationPermissionUseCaseProtocol
     let manageAppIconUseCase: ManageAppIconUseCaseProtocol
-    private let remoteConfigManager: RemoteConfigManagerProtocol
+    private let loadRemoteConfigUseCase: LoadRemoteConfigUseCaseProtocol
     private let isTipJarAvailable: Bool
     var synchronizationTask: Task<Void, Never>?
     var cloudEnableTask: Task<Void, Never>?
@@ -178,7 +178,7 @@ final class SettingsViewModel {
         checkNotificationPermissionUseCase: NotificationStatusCheckProtocol = CheckNotificationPermissionUseCase(),
         notificationPermissionUseCase: NotificationPermissionUseCaseProtocol = NotificationPermissionUseCase(),
         manageAppIconUseCase: ManageAppIconUseCaseProtocol = ManageAppIconUseCase(),
-        remoteConfigManager: RemoteConfigManagerProtocol = RemoteConfigManager.shared,
+        loadRemoteConfigUseCase: LoadRemoteConfigUseCaseProtocol = LoadRemoteConfigUseCase(),
         isTipJarAvailable: Bool = RevenueCatManager.isConfigured
     ) {
         self.state = state
@@ -201,7 +201,7 @@ final class SettingsViewModel {
         self.checkNotificationPermissionUseCase = checkNotificationPermissionUseCase
         self.notificationPermissionUseCase = notificationPermissionUseCase
         self.manageAppIconUseCase = manageAppIconUseCase
-        self.remoteConfigManager = remoteConfigManager
+        self.loadRemoteConfigUseCase = loadRemoteConfigUseCase
         self.isTipJarAvailable = isTipJarAvailable
         observeMCPToolSettingsChanges()
     }
@@ -227,7 +227,8 @@ extension SettingsViewModel {
 
     func loadSettings() {
         cancelServerChecks()
-        let iconSettings = manageAppIconUseCase.load(showIconPacks: remoteConfigManager.currentConfig?.showIconPacks)
+        let remoteSettings = loadRemoteConfigUseCase.currentSettings(isTipJarAvailable: isTipJarAvailable)
+        let iconSettings = manageAppIconUseCase.load(showIconPacks: remoteSettings.showIconPacks)
         let loadedState = LoadedState(
             serverURL: initialServerURL,
             apiKey: settingsManager.getAPIKey(),
@@ -240,8 +241,8 @@ extension SettingsViewModel {
             webSearchMaxResults: settingsManager.getWebSearchMaxResults(),
             availableSearchTools: settingsManager.getAvailableSearchTools(),
             isPrivacyScreenEnabled: settingsManager.getIsPrivacyScreenEnabled(),
-            isTipJarEnabled: isTipJarAvailable && (remoteConfigManager.currentConfig?.isTipJarEnabled ?? true),
-            isFeedbackOptionVisible: remoteConfigManager.currentConfig?.isFeedbackOptionVisible ?? true,
+            isTipJarEnabled: remoteSettings.isTipJarEnabled,
+            isFeedbackOptionVisible: remoteSettings.isFeedbackOptionVisible,
             enabledMCPToolIds: Set(settingsManager.getEnabledMCPToolIds()),
             appTheme: settingsManager.appTheme,
             messageBubbleColor: settingsManager.messageBubbleColor,

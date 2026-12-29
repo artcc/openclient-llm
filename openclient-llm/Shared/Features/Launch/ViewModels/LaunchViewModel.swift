@@ -50,7 +50,7 @@ final class LaunchViewModel {
     private let resetAppDataUseCase: ResetAppDataUseCaseProtocol
     private let configureVoticeUseCase: ConfigureVoticeUseCaseProtocol
     private let attachmentMigrationUseCase: AttachmentMigrationUseCaseProtocol
-    private let remoteConfigManager: RemoteConfigManagerProtocol
+    private let loadRemoteConfigUseCase: LoadRemoteConfigUseCaseProtocol
     private let isMacOSDMG: Bool
     private let isTipJarAvailable: Bool
     private let settingsManager: SettingsManagerProtocol
@@ -67,7 +67,7 @@ final class LaunchViewModel {
         resetAppDataUseCase: ResetAppDataUseCaseProtocol = ResetAppDataUseCase(),
         configureVoticeUseCase: ConfigureVoticeUseCaseProtocol = ConfigureVoticeUseCase(),
         attachmentMigrationUseCase: AttachmentMigrationUseCaseProtocol = AttachmentMigrationUseCase(),
-        remoteConfigManager: RemoteConfigManagerProtocol = RemoteConfigManager.shared,
+        loadRemoteConfigUseCase: LoadRemoteConfigUseCaseProtocol = LoadRemoteConfigUseCase(),
         isMacOSDMG: Bool = Constants.App.isMacOSDMG,
         isTipJarAvailable: Bool = RevenueCatManager.isConfigured,
         settingsManager: SettingsManagerProtocol = SettingsManager(),
@@ -82,7 +82,7 @@ final class LaunchViewModel {
         self.resetAppDataUseCase = resetAppDataUseCase
         self.configureVoticeUseCase = configureVoticeUseCase
         self.attachmentMigrationUseCase = attachmentMigrationUseCase
-        self.remoteConfigManager = remoteConfigManager
+        self.loadRemoteConfigUseCase = loadRemoteConfigUseCase
         self.isMacOSDMG = isMacOSDMG
         self.isTipJarAvailable = isTipJarAvailable
         self.settingsManager = settingsManager
@@ -191,7 +191,7 @@ final class LaunchViewModel {
 
     func loadRemoteConfig() async -> RemoteConfig? {
         do {
-            let config = try await remoteConfigManager.loadConfig()
+            let config = try await loadRemoteConfigUseCase.load()
             log(.init(.info, "Remote Config loaded"))
             return config
         } catch {

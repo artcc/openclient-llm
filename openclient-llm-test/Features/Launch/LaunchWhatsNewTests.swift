@@ -292,7 +292,7 @@ private extension LaunchWhatsNewTests {
             resetAppDataUseCase: MockResetAppDataUseCase(),
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: MockAttachmentMigrationUseCase(),
-            remoteConfigManager: MockRemoteConfigManager(),
+            loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: MockRemoteConfigManager()),
             isMacOSDMG: isMacOSDMG,
             settingsManager: settings,
             announcementSession: session,

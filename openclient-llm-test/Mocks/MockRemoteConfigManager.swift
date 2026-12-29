@@ -13,8 +13,10 @@ import Foundation
 final class MockRemoteConfigManager: RemoteConfigManagerProtocol {
     var result: Result<RemoteConfig, Error> = .success(.stub())
     var currentConfig: RemoteConfig?
+    private(set) var loadCallCount = 0
 
     func loadConfig() async throws -> RemoteConfig {
+        loadCallCount += 1
         let config = try result.get()
         currentConfig = config
         return config
@@ -30,6 +32,7 @@ extension RemoteConfig {
         dmgUpdate: PlatformUpdate? = nil,
         banner: Banner? = nil,
         isTipJarEnabled: Bool? = true,
+        feedbackOption: Bool? = nil,
         showIconPacks: [String]? = nil
     ) -> RemoteConfig {
         let update = PlatformUpdate(
@@ -45,6 +48,7 @@ extension RemoteConfig {
             banner: banner ?? .init(active: false, dismissBannerKey: "test", platforms: [], items: [:]),
             settingsSection: makeSettingsSection(
                 isTipJarEnabled: isTipJarEnabled,
+                feedbackOption: feedbackOption,
                 showIconPacks: showIconPacks
             )
         )
@@ -52,12 +56,13 @@ extension RemoteConfig {
 
     private static func makeSettingsSection(
         isTipJarEnabled: Bool?,
+        feedbackOption: Bool?,
         showIconPacks: [String]?
     ) -> SettingsSection? {
-        guard isTipJarEnabled != nil || showIconPacks != nil else { return nil }
+        guard isTipJarEnabled != nil || feedbackOption != nil || showIconPacks != nil else { return nil }
         return SettingsSection(
             tipOption: isTipJarEnabled ?? true,
-            feedbackOption: nil,
+            feedbackOption: feedbackOption,
             showIconPacks: showIconPacks
         )
     }

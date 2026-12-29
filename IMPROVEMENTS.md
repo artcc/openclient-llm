@@ -5,7 +5,7 @@ defines the dependency rules for new code.
 
 ## Manager migration
 
-**7 of 13 complete · 6 pending.** Migrate one explicitly approved Manager at a time. Update its row and the totals
+**8 of 13 complete · 5 pending.** Migrate one explicitly approved Manager at a time. Update its row and the totals
 after verification. The order below is advisory. Wait for explicit approval before starting the next migration.
 
 Counts refer to distinct ViewModels with direct access, including extensions, protocol dependencies and static calls.
@@ -20,7 +20,7 @@ The tracker covers ViewModel dependencies; a completed row does not imply the en
 | 4 | `ShortcutManager` | Complete | 0 | — | Home observes and consumes shortcuts through `ManageShortcutsUseCase`, including search from deep links. |
 | 5 | `ShareManager` | Complete | 0 | — | `ReceiveShareUseCase` delivers content to the destination chat and copies attachments before clearing the inbox. |
 | 6 | `URLSchemeManager` | Complete | 0 | — | `ResolveURLSchemeUseCase` routes deep links, matches resolved conversations and binds prefilled text to its chat. |
-| 7 | `RemoteConfigManager` | Pending · Direct | 2 | Launch, Settings | Load remote configuration and resolve announcements and feature availability. |
+| 7 | `RemoteConfigManager` | Complete | 0 | — | Launch loads configuration through `LoadRemoteConfigUseCase`. Settings reads the latest options through the same UseCase without fetching again. |
 | 8 | `UserProfileManager` | Pending · Mixed | 2 | Settings, UserProfile | Load, save and observe profiles; resolve sync conflicts. |
 | 9 | `MemoryManager` | Pending · Mixed | 2 | Chat, Memory | Manage memory items, synchronization and agent tools. |
 | 10 | `DeviceModelManager` | Pending · Mixed | 2 | Chat, Models | Observe inventory, manage installations and coordinate model use. |

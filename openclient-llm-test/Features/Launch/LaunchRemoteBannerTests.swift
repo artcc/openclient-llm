@@ -31,7 +31,7 @@ final class LaunchRemoteBannerTests: XCTestCase {
             resetAppDataUseCase: MockResetAppDataUseCase(),
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: MockAttachmentMigrationUseCase(),
-            remoteConfigManager: mockRemoteConfigManager,
+            loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
             isTipJarAvailable: false,
             settingsManager: mockSettingsManager,
             announcementSession: LaunchAnnouncementSession(),

@@ -35,7 +35,7 @@ final class LaunchViewModelTests: XCTestCase {
             resetAppDataUseCase: mockResetAppData,
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: mockAttachmentMigration,
-            remoteConfigManager: mockRemoteConfigManager,
+            loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
             settingsManager: MockSettingsManager(),
             announcementSession: LaunchAnnouncementSession(),
             currentVersion: "1.0.0",
@@ -96,6 +96,20 @@ extension LaunchViewModelTests {
 // MARK: - Launch events
 
 extension LaunchViewModelTests {
+    func test_send_viewAppeared_remoteConfigUnavailable_continuesToHomeWithoutAnnouncements() async {
+        mockUseCase.result = true
+        mockRemoteConfigManager.result = .failure(APIError.serverUnreachable)
+
+        sut.send(.viewAppeared)
+        await waitForLaunch()
+
+        XCTAssertEqual(sut.state, .home)
+        XCTAssertNil(sut.availableUpdate)
+        XCTAssertNil(sut.remoteBanner)
+        XCTAssertNil(sut.remoteWhatsNew)
+        XCTAssertEqual(mockRemoteConfigManager.loadCallCount, 1)
+    }
+
     func test_send_viewAppeared_onboardingNotCompleted_setsOnboardingState() async {
         // Given
         mockUseCase.result = false
@@ -216,7 +230,7 @@ extension LaunchViewModelTests {
             resetAppDataUseCase: mockResetAppData,
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: mockAttachmentMigration,
-            remoteConfigManager: mockRemoteConfigManager,
+            loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
             settingsManager: MockSettingsManager(),
             announcementSession: LaunchAnnouncementSession(),
             currentVersion: "1.0.0",
@@ -250,7 +264,7 @@ extension LaunchViewModelTests {
             resetAppDataUseCase: mockResetAppData,
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: mockAttachmentMigration,
-            remoteConfigManager: mockRemoteConfigManager,
+            loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
             settingsManager: MockSettingsManager(),
             announcementSession: LaunchAnnouncementSession(),
             currentVersion: "1.0.0",

@@ -150,8 +150,9 @@ offering and delegates purchases and restoration to RevenueCat, which owns trans
 | **Manager** | Encapsulates shared services such as storage, device access, sync, routing and SDK integration behind the UseCase boundary. |
 | **APIClient** | Sends requests and streams responses from the configured LiteLLM/OpenAI-compatible server using `URLSession`. |
 
-For example, `SettingsViewModel` loads icon options and changes the selected icon through `ManageAppIconUseCase`.
-The UseCase reads device capabilities from `AppIconManager` and resolves the visible icon categories.
+`LaunchViewModel` loads Remote Config through `LoadRemoteConfigUseCase`. `SettingsViewModel` uses the same
+UseCase to read the latest Tip Jar, feedback and icon pack options without triggering a fetch. It passes the
+icon packs to `ManageAppIconUseCase`, which resolves visible categories and handles icon changes through `AppIconManager`.
 
 Each Home window shares one `ManageAppReviewUseCase` with its non-private chats. Search and menu bar chats
 record usage independently of that window's visit. `AppReviewManager` stores local totals and coordinates process

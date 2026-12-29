@@ -13,6 +13,28 @@ import XCTest
 
 @MainActor
 extension SettingsViewModelTests {
+    func test_send_viewAppeared_readsLatestSharedConfigWithoutReloading() async throws {
+        let launchConfig = LoadRemoteConfigUseCase(manager: mockRemoteConfigManager)
+        sut.send(.viewAppeared)
+        guard case .loaded(let initial) = sut.state else { return XCTFail("Expected loaded settings") }
+        XCTAssertTrue(initial.isTipJarEnabled)
+        XCTAssertTrue(initial.isFeedbackOptionVisible)
+        XCTAssertEqual(initial.visibleAppIconCategories, AppIcon.Category.allCases)
+        XCTAssertEqual(mockRemoteConfigManager.loadCallCount, 0)
+
+        mockRemoteConfigManager.result = .success(.stub(
+            isTipJarEnabled: false, feedbackOption: false, showIconPacks: ["special"]
+        ))
+        _ = try await launchConfig.load()
+        sut.send(.viewAppeared)
+
+        guard case .loaded(let updated) = sut.state else { return XCTFail("Expected updated settings") }
+        XCTAssertFalse(updated.isTipJarEnabled)
+        XCTAssertFalse(updated.isFeedbackOptionVisible)
+        XCTAssertEqual(updated.visibleAppIconCategories, [.openClient, .special])
+        XCTAssertEqual(mockRemoteConfigManager.loadCallCount, 1)
+    }
+
     func test_send_tipJarUnavailableLocally_remoteConfigCannotEnableIt() {
         mockRemoteConfigManager.currentConfig = .stub(isTipJarEnabled: true)
         sut = makeSettingsViewModel(isTipJarAvailable: false)

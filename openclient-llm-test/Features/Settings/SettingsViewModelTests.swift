@@ -66,7 +66,7 @@ final class SettingsViewModelTests: XCTestCase {
             cloudAccountAssociation: mockCloudAccountAssociation,
             resetAppUseCase: mockResetUseCase,
             manageAppIconUseCase: ManageAppIconUseCase(manager: mockAppIconManager),
-            remoteConfigManager: mockRemoteConfigManager,
+            loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
             isTipJarAvailable: isTipJarAvailable
         )
     }
