@@ -81,6 +81,7 @@ openclient-llm/                    # iOS/iPadOS app and shared app code
 │   │   ├── Networking/
 │   │   │   └── Models/
 │   │   ├── Tips/
+│   │   ├── UseCases/              # Cross-feature operations such as logging
 │   │   ├── Utils/
 │   │   └── Views/
 │   └── Resources/                 # Shared assets, localization, Mermaid and app privacy manifest

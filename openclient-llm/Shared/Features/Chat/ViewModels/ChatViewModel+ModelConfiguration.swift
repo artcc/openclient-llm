@@ -30,7 +30,7 @@ extension ChatViewModel {
             loadedState.isLoadingMCPTools = false
             clearMCPTools(scope: "", in: &loadedState)
         }
-        LogManager.info("selectModel id=\(model.id)")
+        log(.init(.info, "selectModel onDevice=\(model.isOnDevice)"))
         loadedState.selectedModel = model
         refreshContextUsage(in: &loadedState)
         state = .loaded(loadedState)

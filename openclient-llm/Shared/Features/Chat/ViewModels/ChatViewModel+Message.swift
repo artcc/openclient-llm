@@ -128,7 +128,7 @@ extension ChatViewModel {
         text: String, model: LLMModel, loadedState: inout LoadedState,
         capturedConfiguration: ChatModelConfiguration? = nil
     ) {
-        LogManager.info("sendMessage model=\(model.id) attachments=\(loadedState.pendingAttachments.count)")
+        log(.init(.info, "sendMessage attachments=\(loadedState.pendingAttachments.count)"))
 
         let configuration = capturedConfiguration ?? effectiveModelConfiguration(for: loadedState)
         activeModelConfiguration = configuration

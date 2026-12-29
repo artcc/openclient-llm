@@ -37,6 +37,6 @@ extension ChatViewModel {
         if loadedState.isDeviceChat { state = .loaded(loadedState) }
         refreshContextUsage(in: &loadedState)
         state = .loaded(loadedState)
-        LogManager.debug("webSearch toggled: \(newValue)")
+        log(.init(.debug, "webSearch toggled: \(newValue)"))
     }
 }

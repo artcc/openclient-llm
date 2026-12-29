@@ -43,16 +43,19 @@ final class TipJarViewModel {
     let supporter: SupporterViewModel
     @ObservationIgnored private(set) var operation: Task<Void, Never>?
     private let purchaseTipUseCase: PurchaseTipUseCaseProtocol
+    private let logUseCase: LogUseCaseProtocol
 
     // MARK: - Init
 
     init(
         supporter: SupporterViewModel,
         purchaseTipUseCase: PurchaseTipUseCaseProtocol = PurchaseTipUseCase(),
+        logUseCase: LogUseCaseProtocol = LogUseCase(),
         state: State = .loading
     ) {
         self.supporter = supporter
         self.purchaseTipUseCase = purchaseTipUseCase
+        self.logUseCase = logUseCase
         self.state = state
     }
 
@@ -88,7 +91,7 @@ private extension TipJarViewModel {
                 let products = try await purchaseTipUseCase.fetchProducts()
                 state = .loaded(LoadedState(products: products))
             } catch {
-                LogManager.error("Tip Jar products could not be loaded")
+                logUseCase.execute(.init(.error, "Tip Jar products could not be loaded"))
                 // Management and restoration do not require a current offering.
                 state = .loaded(LoadedState(products: []))
             }
@@ -119,7 +122,7 @@ private extension TipJarViewModel {
                 }
                 state = .loaded(currentState)
             } catch {
-                LogManager.error("Tip Jar purchase failed")
+                logUseCase.execute(.init(.error, "Tip Jar purchase failed"))
                 guard case .loaded(var currentState) = state else { return }
                 currentState.isPurchasing = false
                 state = .loaded(currentState)
@@ -144,7 +147,7 @@ private extension TipJarViewModel {
                 currentState.restoreFailed = status.isOffline
                 state = .loaded(currentState)
             } catch {
-                LogManager.error("Tip Jar restore failed")
+                logUseCase.execute(.init(.error, "Tip Jar restore failed"))
                 guard case .loaded(var currentState) = state else { return }
                 currentState.isRestoring = false
                 currentState.restoreFailed = true

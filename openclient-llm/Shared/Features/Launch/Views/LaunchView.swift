@@ -33,6 +33,7 @@ struct LaunchView: View {
                         viewModel.send(.onboardingCompleted)
                     }
                 }
+                .environment(viewModel)
                 .zIndex(1)
                 .transition(.opacity.animation(.easeOut(duration: 0.2)))
             }

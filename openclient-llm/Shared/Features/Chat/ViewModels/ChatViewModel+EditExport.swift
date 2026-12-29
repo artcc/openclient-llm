@@ -19,11 +19,11 @@ extension ChatViewModel {
             let data = try exportConversationUseCase.execute(conversation)
             loadedState.exportedData = data
             state = .loaded(loadedState)
-            LogManager.success("exportConversation id=\(conversation.id)")
+            log(.init(.success, "exportConversation completed"))
         } catch {
             loadedState.errorMessage = error.localizedDescription
             state = .loaded(loadedState)
-            LogManager.error("exportConversation failed: \(error)")
+            log(.init(.error, "exportConversation failed type=\(type(of: error))"))
             scheduleErrorDismiss()
         }
     }
@@ -61,7 +61,7 @@ extension ChatViewModel {
 
         let assistantMessageId = appendReplacementResponse(in: &loadedState, attachments: retainedImages)
         let currentMessages = loadedState.messages.filter { $0.id != assistantMessageId }
-        LogManager.info("regenerateLastResponse model=\(model.id) messages=\(currentMessages.count)")
+        log(.init(.info, "regenerateLastResponse messages=\(currentMessages.count)"))
         streamTask?.cancel()
         activeAssistantMessageId = assistantMessageId
         beginStreamingBackground(for: assistantMessageId)
@@ -121,7 +121,7 @@ extension ChatViewModel {
         let webSearchEnabled = loadedState.effectiveSearch
         let modelCapabilities = model.capabilities
 
-        LogManager.info("editAndResend id=\(id) model=\(model.id)")
+        log(.init(.info, "editAndResend onDevice=\(model.isOnDevice)"))
         streamTask?.cancel()
         activeAssistantMessageId = assistantMessageId
         beginStreamingBackground(for: assistantMessageId)
@@ -166,14 +166,14 @@ extension ChatViewModel {
                 currentState.branchedConversation = fork
                 state = .loaded(currentState)
                 onForkCreated?(fork)
-                LogManager.success("forkConversation fromMessage=\(messageId) newId=\(fork.id)")
+                log(.init(.success, "forkConversation completed"))
             } catch {
                 guard case .loaded(var currentState) = state, currentState.conversation?.id == conversation.id else {
                     return
                 }
                 currentState.errorMessage = error.localizedDescription
                 state = .loaded(currentState)
-                LogManager.error("forkConversation failed: \(error)")
+                log(.init(.error, "forkConversation failed type=\(type(of: error))"))
                 scheduleErrorDismiss()
             }
         }
@@ -215,7 +215,7 @@ extension ChatViewModel {
         loadedState.messages[index].isFavourite.toggle()
         state = .loaded(loadedState)
         scheduleConversationPersistence()
-        LogManager.debug("toggleFavourite id=\(id) isFavourite=\(loadedState.messages[index].isFavourite)")
+        log(.init(.debug, "toggleFavourite isFavourite=\(loadedState.messages[index].isFavourite)"))
     }
 
     func invalidateCompactionIfNeeded(in state: inout LoadedState, changedAt messageIndex: Int) {

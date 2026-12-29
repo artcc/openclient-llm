@@ -61,6 +61,7 @@ final class ChatViewModel {
     var onConversationUpdated: (() -> Void)?
     var onForkCreated: ((Conversation) -> Void)?
     let isPrivateChat: Bool
+    private let logUseCase: LogUseCaseProtocol
     let manageAppReviewUseCase: ManageAppReviewUseCaseProtocol?
     let consumeChatInputUseCase: ConsumeChatInputUseCaseProtocol?
     @ObservationIgnored var reviewAttempt: (id: UUID, initialAttachmentCount: Int)?
@@ -154,6 +155,7 @@ final class ChatViewModel {
         conversation: Conversation? = nil,
         initialFolderID: UUID? = nil,
         isPrivateChat: Bool = false,
+        logUseCase: LogUseCaseProtocol = LogUseCase(),
         manageAppReviewUseCase: ManageAppReviewUseCaseProtocol? = nil,
         consumeChatInputUseCase: ConsumeChatInputUseCaseProtocol? = nil,
         skills: SkillCatalog = SkillCatalog(),
@@ -200,6 +202,7 @@ final class ChatViewModel {
             self.persistenceBase = existing
         }
         self.isPrivateChat = isPrivateChat
+        self.logUseCase = logUseCase
         self.manageAppReviewUseCase = isPrivateChat ? nil : manageAppReviewUseCase
         self.consumeChatInputUseCase = isPrivateChat ? nil : consumeChatInputUseCase
         self.skills = skills
@@ -230,9 +233,7 @@ final class ChatViewModel {
         self.getUserProfileContextUseCase = getUserProfileContextUseCase ?? (
             isPrivateChat ? nil : GetUserProfileContextUseCase()
         )
-        self.getMemoryContextUseCase = getMemoryContextUseCase ?? (
-            isPrivateChat ? nil : GetMemoryContextUseCase()
-        )
+        self.getMemoryContextUseCase = getMemoryContextUseCase ?? (isPrivateChat ? nil : GetMemoryContextUseCase())
         self.memoryManager = memoryManager ?? (isPrivateChat ? nil : MemoryManager())
         self.getConversationStartersUseCase = getConversationStartersUseCase
         self.playAudioUseCase = playAudioUseCase
@@ -285,6 +286,10 @@ final class ChatViewModel {
 // MARK: - Input functions
 
 extension ChatViewModel {
+    func log(_ entry: LogEntry) {
+        logUseCase.execute(entry)
+    }
+
     func send(_ event: Event) {
         guard !isPreparingAppHandoff else { return }
         if case .viewDisappeared = event {
@@ -332,15 +337,8 @@ extension ChatViewModel {
         switch event {
         case .suggestionTapped(let prompt):
             handleSuggestionTapped(prompt)
-        case .modelSelected,
-             .systemPromptChanged,
-             .attachmentAdded,
-             .attachmentRemoved,
-             .modelParametersChanged,
-             .contextWindowChanged,
-             .modelConfigurationChanged,
-             .speakMessageTapped,
-             .stopSpeakingTapped:
+        case .modelSelected, .systemPromptChanged, .attachmentAdded, .attachmentRemoved, .modelParametersChanged,
+             .contextWindowChanged, .modelConfigurationChanged, .speakMessageTapped, .stopSpeakingTapped:
             handleConfigurationEvent(event)
         case .startRecordingTapped, .stopRecordingTapped, .cancelRecordingTapped:
             handleRecordingEvent(event)

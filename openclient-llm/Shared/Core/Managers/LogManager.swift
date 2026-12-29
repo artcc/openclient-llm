@@ -9,17 +9,6 @@
 import Foundation
 
 nonisolated enum LogManager {
-    // MARK: - Properties
-
-    enum Level: String, Sendable {
-        case debug = "🔍 DEBUG"
-        case info = "ℹ️ INFO"
-        case warning = "⚠️ WARNING"
-        case error = "❌ ERROR"
-        case network = "🌐 NETWORK"
-        case success = "✅ SUCCESS"
-    }
-
     // MARK: - Public
 
     static func debug(
@@ -28,7 +17,7 @@ nonisolated enum LogManager {
         function: String = #function,
         line: Int = #line
     ) {
-        log(level: .debug, message: message, file: file, function: function, line: line)
+        log(.init(.debug, message, file: file, function: function, line: line))
     }
 
     static func info(
@@ -37,7 +26,7 @@ nonisolated enum LogManager {
         function: String = #function,
         line: Int = #line
     ) {
-        log(level: .info, message: message, file: file, function: function, line: line)
+        log(.init(.info, message, file: file, function: function, line: line))
     }
 
     static func warning(
@@ -46,7 +35,7 @@ nonisolated enum LogManager {
         function: String = #function,
         line: Int = #line
     ) {
-        log(level: .warning, message: message, file: file, function: function, line: line)
+        log(.init(.warning, message, file: file, function: function, line: line))
     }
 
     static func error(
@@ -55,7 +44,7 @@ nonisolated enum LogManager {
         function: String = #function,
         line: Int = #line
     ) {
-        log(level: .error, message: message, file: file, function: function, line: line)
+        log(.init(.error, message, file: file, function: function, line: line))
     }
 
     static func network(
@@ -64,7 +53,7 @@ nonisolated enum LogManager {
         function: String = #function,
         line: Int = #line
     ) {
-        log(level: .network, message: message, file: file, function: function, line: line)
+        log(.init(.network, message, file: file, function: function, line: line))
     }
 
     static func success(
@@ -73,28 +62,18 @@ nonisolated enum LogManager {
         function: String = #function,
         line: Int = #line
     ) {
-        log(level: .success, message: message, file: file, function: function, line: line)
+        log(.init(.success, message, file: file, function: function, line: line))
     }
-}
 
-// MARK: - Private
-
-private extension LogManager {
-    nonisolated static func log(
-        level: Level,
-        message: String,
-        file: String,
-        function: String,
-        line: Int
-    ) {
+    static func log(_ entry: LogEntry) {
         #if DEBUG
-        let fileName = URL(fileURLWithPath: file).deletingPathExtension().lastPathComponent
-        let timestamp = makeTimestamp()
-        print("[\(timestamp)] \(level.rawValue) [\(fileName):\(line)] \(function) → \(message)")
+        let fileName = URL(fileURLWithPath: entry.file).deletingPathExtension().lastPathComponent
+        let source = "[\(fileName):\(entry.line)] \(entry.function)"
+        print("[\(makeTimestamp())] \(entry.level.rawValue) \(source) → \(entry.message)")
         #endif
     }
 
-    nonisolated static func makeTimestamp() -> String {
+    private static func makeTimestamp() -> String {
         let components = Calendar.current.dateComponents([.hour, .minute, .second, .nanosecond], from: Date())
         return String(
             format: "%02d:%02d:%02d.%03d",

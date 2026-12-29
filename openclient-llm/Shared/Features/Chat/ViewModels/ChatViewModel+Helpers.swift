@@ -335,7 +335,7 @@ extension ChatViewModel {
             finishPersistenceIfCurrent(generation)
             return PersistenceResult(didPersist: true, durableConversation: persisted)
         } catch {
-            LogManager.error("persistConversation failed: \(error)")
+            log(.init(.error, "persistConversation failed type=\(type(of: error))"))
             finishPersistenceIfCurrent(generation)
             return PersistenceResult(didPersist: false, durableConversation: nil)
         }

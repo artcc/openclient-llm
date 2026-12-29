@@ -112,6 +112,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				App/AppDelegate.swift,
+				"App/AppDelegate+Config.swift",
 				App/OpenClientApp.swift,
 				App/SceneDelegate.swift,
 				Resources/Info.plist,

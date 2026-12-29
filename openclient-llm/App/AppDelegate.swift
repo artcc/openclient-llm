@@ -20,26 +20,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        application.shortcutItems = [
-            UIApplicationShortcutItem(
-                type: ShortcutAction.newChat.rawValue,
-                localizedTitle: String(localized: "New Chat"),
-                localizedSubtitle: String(localized: "Start a new conversation"),
-                icon: UIApplicationShortcutIcon(type: .compose)
-            ),
-            UIApplicationShortcutItem(
-                type: ShortcutAction.newPrivateChat.rawValue,
-                localizedTitle: String(localized: "New Private Chat"),
-                localizedSubtitle: String(localized: "Chat without saving history"),
-                icon: UIApplicationShortcutIcon(systemImageName: "lock.fill")
-            ),
-            UIApplicationShortcutItem(
-                type: ShortcutAction.search.rawValue,
-                localizedTitle: String(localized: "Search"),
-                localizedSubtitle: String(localized: "Find a conversation"),
-                icon: UIApplicationShortcutIcon(type: .search)
-            )
-        ]
+        application.shortcutItems = shortcutItems()
 
         conversationCloudObserver.start()
 

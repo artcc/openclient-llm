@@ -11,6 +11,7 @@ import Combine
 import SwiftUI
 
 struct LaunchSplashView: View {
+    @Environment(LaunchViewModel.self) private var viewModel: LaunchViewModel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var videoLayer: AVPlayerLayer?
     @State private var isReady = false
@@ -137,7 +138,7 @@ struct LaunchSplashView: View {
         do {
             try session.setCategory(.ambient)
         } catch {
-            LogManager.error("Failed to configure the launch audio session")
+            viewModel?.log(.init(.error, "Failed to configure the launch audio session"))
             showsTitle = true
             return
         }

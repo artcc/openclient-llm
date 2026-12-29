@@ -5,7 +5,7 @@ defines the dependency rules for new code.
 
 ## Manager migration
 
-**6 of 13 complete · 7 pending.** Migrate one explicitly approved Manager at a time. Update its row and the totals
+**7 of 13 complete · 6 pending.** Migrate one explicitly approved Manager at a time. Update its row and the totals
 after verification. The order below is advisory. Wait for explicit approval before starting the next migration.
 
 Counts refer to distinct ViewModels with direct access, including extensions, protocol dependencies and static calls.
@@ -25,7 +25,7 @@ The tracker covers ViewModel dependencies; a completed row does not imply the en
 | 9 | `MemoryManager` | Pending · Mixed | 2 | Chat, Memory | Manage memory items, synchronization and agent tools. |
 | 10 | `DeviceModelManager` | Pending · Mixed | 2 | Chat, Models | Observe inventory, manage installations and coordinate model use. |
 | 11 | `RevenueCatManager` | Pending · Mixed (indirect) | 3 | Launch, Settings, Supporter | Resolve availability and observe subscriptions. `PurchaseTipUseCase` already reaches RevenueCat through `TipJarManager`. |
-| 12 | `LogManager` | Pending · Mixed | 5 | Chat, Launch, Settings, Supporter, TipJar | Move operational diagnostics to the operations they describe. |
+| 12 | `LogManager` | Complete | 0 | — | Views forward diagnostics to their ViewModels, which use `LogUseCase` to preserve the original log level and source location. |
 | 13 | `SettingsManager` | Pending · Mixed | 6 | Chat, ConversationList, Launch, Models, Settings, Tools | Reuse or extend focused UseCases for preferences, configuration and permissions. |
 
 ## Networking

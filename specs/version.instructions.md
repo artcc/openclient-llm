@@ -126,6 +126,10 @@ Keep `schema_version: 1`. Omit `whats_new` or set `active` to false to disable i
 stable `id` per announcement. Do not rotate it for copy edits or patches. Keep development and production activation
 independent; changing these local files does not deploy them.
 
+In both `config-dev.json` and `config.json`, always place the localized “Fixes and improvements” entry last in each
+locale’s `highlights` array. Edit `config-dev.json` by default. The maintainer copies the notes to production unless
+they explicitly request an edit to `config.json`.
+
 `items` maps locales to a `title`, an ordered `highlights` array of `{ "symbol", "title", "body" }` objects (use SF Symbol
 names), and an optional `action_title`. Supply English fallback copy. The optional top-level `action` and `url` inside
 `whats_new` are shared across translations. For example:

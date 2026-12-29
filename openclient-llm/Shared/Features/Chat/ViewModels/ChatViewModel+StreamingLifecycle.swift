@@ -43,7 +43,7 @@ extension ChatViewModel {
     }
 
     func stopStreaming() {
-        LogManager.debug("stopStreaming requested")
+        log(.init(.debug, "stopStreaming requested"))
         cancelActiveStreaming()
     }
 
@@ -83,7 +83,7 @@ extension ChatViewModel {
         }
         startBackgroundPersistenceCheckpoints(for: assistantMessageId)
         streamingBackgroundUseCase.begin { [weak self] in
-            LogManager.warning("Background time expired; saving partial response")
+            self?.log(.init(.warning, "Background time expired; saving partial response"))
             self?.interruptStreaming(assistantMessageId)
         }
     }

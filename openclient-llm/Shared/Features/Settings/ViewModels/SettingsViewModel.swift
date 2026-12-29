@@ -117,7 +117,8 @@ final class SettingsViewModel {
     }
 
     var state: State
-    let supporter = SupporterViewModel()
+    let supporter: SupporterViewModel
+    private let logUseCase: LogUseCaseProtocol
 
     var cloudSyncStatus: CloudSyncStatus {
         cloudSyncRuntimeStore.status
@@ -161,6 +162,7 @@ final class SettingsViewModel {
     init(
         skills: SkillCatalog = SkillCatalog(),
         state: State = .loading,
+        logUseCase: LogUseCaseProtocol = LogUseCase(),
         saveServerConfigurationUseCase: SaveServerConfigurationUseCaseProtocol = SaveServerConfigurationUseCase(),
         testServerConnectionUseCase: TestServerConnectionUseCaseProtocol = TestServerConnectionUseCase(),
         checkLiteLLMHealthUseCase: CheckLiteLLMHealthUseCaseProtocol = CheckLiteLLMHealthUseCase(),
@@ -180,6 +182,8 @@ final class SettingsViewModel {
         isTipJarAvailable: Bool = RevenueCatManager.isConfigured
     ) {
         self.state = state
+        self.logUseCase = logUseCase
+        self.supporter = SupporterViewModel(logUseCase: logUseCase)
         self.saveServerConfigurationUseCase = saveServerConfigurationUseCase
         self.testServerConnectionUseCase = testServerConnectionUseCase
         self.checkLiteLLMHealthUseCase = checkLiteLLMHealthUseCase
@@ -353,7 +357,7 @@ extension SettingsViewModel {
                 currentState.isLoadingSearchTools = false
                 currentState.searchToolsError = error.localizedDescription
                 state = .loaded(currentState)
-                LogManager.error("FetchSearchTools failed: \(error)")
+                logUseCase.execute(.init(.error, "FetchSearchTools failed type=\(type(of: error))"))
             }
         }
     }
@@ -368,7 +372,7 @@ extension SettingsViewModel {
                 loadSettings()
                 NotificationCenter.default.post(name: .appDataDidReset, object: nil)
             } catch {
-                LogManager.error("App data reset failed")
+                logUseCase.execute(.init(.error, "App data reset failed"))
                 guard case .loaded(var currentState) = state else { return }
                 currentState.resetErrorMessage = String(
                     localized: "App data could not be completely reset. Your remaining data was not discarded."

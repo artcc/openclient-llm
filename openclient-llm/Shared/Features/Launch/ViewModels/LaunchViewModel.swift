@@ -45,6 +45,7 @@ final class LaunchViewModel {
     private var hasStartedLaunch = false
     private var hasPresentedNews = false
     private var initialReset: Task<Void, Error>?
+    private let logUseCase: LogUseCaseProtocol
     private let checkOnboardingUseCase: CheckOnboardingUseCaseProtocol
     private let resetAppDataUseCase: ResetAppDataUseCaseProtocol
     private let configureVoticeUseCase: ConfigureVoticeUseCaseProtocol
@@ -61,6 +62,7 @@ final class LaunchViewModel {
 
     init(
         state: State = .loading,
+        logUseCase: LogUseCaseProtocol = LogUseCase(),
         checkOnboardingUseCase: CheckOnboardingUseCaseProtocol = CheckOnboardingUseCase(),
         resetAppDataUseCase: ResetAppDataUseCaseProtocol = ResetAppDataUseCase(),
         configureVoticeUseCase: ConfigureVoticeUseCaseProtocol = ConfigureVoticeUseCase(),
@@ -75,6 +77,7 @@ final class LaunchViewModel {
         launchDelay: Duration = .milliseconds(1000)
     ) {
         self.state = state
+        self.logUseCase = logUseCase
         self.checkOnboardingUseCase = checkOnboardingUseCase
         self.resetAppDataUseCase = resetAppDataUseCase
         self.configureVoticeUseCase = configureVoticeUseCase
@@ -90,6 +93,10 @@ final class LaunchViewModel {
     }
 
     // MARK: - Input functions
+
+    func log(_ entry: LogEntry) {
+        logUseCase.execute(entry)
+    }
 
     func send(_ event: Event) {
         switch event {
@@ -135,7 +142,7 @@ final class LaunchViewModel {
         do {
             try configureVoticeUseCase.execute(userIsPremium: false)
         } catch {
-            LogManager.error("LaunchViewModel: configureVoticeUseCase: execute: error: \(error)")
+            log(.init(.error, "Votice configuration failed type=\(type(of: error))"))
         }
     }
 
@@ -169,7 +176,7 @@ final class LaunchViewModel {
                 if !isOnboardingCompleted { try await initialReset?.value }
             } catch {
                 guard !Task.isCancelled else { return }
-                LogManager.error("Initial app data reset failed")
+                log(.init(.error, "Initial app data reset failed"))
                 state = .resetFailed
                 return
             }
@@ -185,10 +192,10 @@ final class LaunchViewModel {
     func loadRemoteConfig() async -> RemoteConfig? {
         do {
             let config = try await remoteConfigManager.loadConfig()
-            LogManager.info("LaunchViewModel: Remote Config loaded")
+            log(.init(.info, "Remote Config loaded"))
             return config
         } catch {
-            LogManager.error("LaunchViewModel: Remote Config load failed: \(error)")
+            log(.init(.error, "Remote Config load failed type=\(type(of: error))"))
             return nil
         }
     }
