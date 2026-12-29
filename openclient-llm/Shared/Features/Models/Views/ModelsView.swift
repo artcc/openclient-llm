@@ -16,6 +16,7 @@ struct ModelsView: View {
     // MARK: - Properties
 
     @Environment(\.tabListLayout) private var listLayout
+    @Environment(\.locale) private var locale
     @State private var viewModel = ModelsViewModel()
     @State private var isPullRefreshing = false
     @State private var ttsCustomVoiceTexts: [String: String] = [:]
@@ -37,10 +38,10 @@ struct ModelsView: View {
 
 private extension ModelsView {
     var content: some View {
-        modelsList(viewModel.state)
+        catalog
 #if os(iOS)
         .background {
-            if UIDevice.current.userInterfaceIdiom == .pad {
+            if viewModel.showsInitialProgress || UIDevice.current.userInterfaceIdiom == .pad {
                 Color(uiColor: .systemGroupedBackground)
                     .ignoresSafeArea()
             }
@@ -49,7 +50,7 @@ private extension ModelsView {
         .navigationTitle(String(localized: "Models"))
         .toolbar {
             ToolbarItem(placement: .automatic) {
-                let showsProgress = viewModel.state != .loading && viewModel.isLoadingModels && !isPullRefreshing
+                let showsProgress = !viewModel.showsInitialProgress && viewModel.isLoadingModels && !isPullRefreshing
                 ToolbarRefreshButton(isRefreshing: showsProgress) {
                     viewModel.send(.refreshTapped)
                 }
@@ -80,6 +81,17 @@ private extension ModelsView {
         }
     }
 
+    @ViewBuilder
+    var catalog: some View {
+        if viewModel.showsInitialProgress {
+            ProgressView()
+                .accessibilityLabel("Loading...")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            modelsList(viewModel.state)
+        }
+    }
+
     func modelsList(_ state: ModelsViewModel.State) -> some View {
 #if os(iOS)
         List { sections(state) }
@@ -99,28 +111,48 @@ private extension ModelsView {
     @ViewBuilder
     func sections(_ state: ModelsViewModel.State) -> some View {
         selectedChatModelSection(state)
-        DeviceModelsSection(
-            viewModel: viewModel,
-            showsServerProgress: state == .loading && !isPullRefreshing
-        ) { modelID in
-            modelForDetail = .device(modelID: modelID)
-        }
         if case .loaded(let loaded) = state {
-            if let error = loaded.errorMessage {
-                Section("Server") {
-                    Label(error, systemImage: "exclamationmark.triangle")
-                    Button("Retry") { viewModel.send(.refreshTapped) }
+            serverStatus(loaded)
+        }
+        ForEach(ModelCatalogSection.sorted(locale: locale)) { section in
+            switch (section.id, state) {
+            case (.onDevice, _):
+                DeviceModelsSection(title: section.title, viewModel: viewModel) { modelID in
+                    modelForDetail = .device(modelID: modelID)
                 }
-            } else if !loaded.isServerConfigured {
-                Section("Server") {
-                    Text("Add a server in Settings to use server models.").foregroundStyle(.secondary)
+            case (_, .loading):
+                EmptyView()
+            case (.imageAndVision, .loaded(let loaded)):
+                if !loaded.models.isEmpty {
+                    ImageAndVisionSection(title: section.title, loadedState: loaded, sendEvent: viewModel.send)
                 }
-            } else if !loaded.isRefreshing && !loaded.models.contains(where: { !$0.isAppleNative }) {
-                Section("Server") {
-                    Text("The server returned no models.").foregroundStyle(.secondary)
-                }
+            case (.local, .loaded(let loaded)), (.cloud, .loaded(let loaded)):
+                providerSection(section, loaded)
+            case (.textToSpeech, .loaded(let loaded)):
+                textToSpeechSection(section.title, loaded)
+            case (.realtime, .loaded(let loaded)):
+                realtimeSection(section.title, loaded)
+            case (.speechToText, .loaded(let loaded)):
+                speechToTextSection(section.title, loaded)
             }
-            if !loaded.models.isEmpty { modelSections(loaded) }
+        }
+    }
+
+    @ViewBuilder
+    func serverStatus(_ loaded: ModelsViewModel.LoadedState) -> some View {
+        if let error = loaded.errorMessage {
+            Section("Server") {
+                Label(error, systemImage: "exclamationmark.triangle")
+                Button("Retry") { viewModel.send(.refreshTapped) }
+            }
+        } else if !loaded.isServerConfigured {
+            Section("Server") {
+                Text("Add a server in Settings to use server models.").foregroundStyle(.secondary)
+            }
+        } else if !loaded.isRefreshing && !loaded.models.contains(where: { !$0.isAppleNative }) {
+            Section("Server") {
+                Text("The server returned no models.").foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -144,46 +176,32 @@ private extension ModelsView {
         }
     }
 
-    @ViewBuilder
-    func modelSections(_ loadedState: ModelsViewModel.LoadedState) -> some View {
-        let generalModels = loadedState.models.filter {
-            $0.mode != .audioSpeech && $0.mode != .audioTranscription && $0.mode != .realtime
+    func providerSection(_ section: ModelCatalogSection, _ loaded: ModelsViewModel.LoadedState) -> some View {
+        let provider: LLMModel.Provider = section.id == .local ? .local : .cloud
+        let models = loaded.models.filter {
+            $0.provider == provider && $0.mode != .audioSpeech && $0.mode != .audioTranscription && $0.mode != .realtime
         }
-        let localModels = generalModels.filter { $0.provider == .local }
-        let cloudModels = generalModels.filter { $0.provider == .cloud }
-        if !localModels.isEmpty {
-            Section {
-                ExpandableModelRows(models: localModels) { model in
-                    modelRow(model, loadedState: loadedState)
-                }
-            } header: {
-                modelSectionHeader(String(localized: "Local"), systemImage: "desktopcomputer", count: localModels.count)
-            }
+        let footer: LocalizedStringResource = provider == .local
+            ? "Choose a local model from your server as the default for new chats."
+            : "Choose a cloud model as the default for new chats."
+        return modelSection(section.title, systemImage: provider.icon, models: models, footer: footer) { model in
+            modelRow(model, loadedState: loaded)
         }
-        if !cloudModels.isEmpty {
-            Section {
-                ExpandableModelRows(models: cloudModels) { model in
-                    modelRow(model, loadedState: loadedState)
-                }
-            } header: {
-                modelSectionHeader(String(localized: "Cloud"), systemImage: "cloud", count: cloudModels.count)
-            }
-        }
-        ImageAndVisionSection(loadedState: loadedState, sendEvent: viewModel.send)
-        audioSections(loadedState)
     }
 
-    @ViewBuilder
-    func audioSections(_ loadedState: ModelsViewModel.LoadedState) -> some View {
-        audioSection(
-            String(localized: "Text to Speech"), systemImage: "waveform",
+    func textToSpeechSection(_ title: String, _ loadedState: ModelsViewModel.LoadedState) -> some View {
+        modelSection(
+            title, systemImage: "waveform",
             models: loadedState.models.filter { $0.mode == .audioSpeech },
             footer: "Choose the model and voice used to read text aloud."
         ) { model in
             ttsModelRow(model, loadedState: loadedState)
         }
-        audioSection(
-            String(localized: "Realtime"), systemImage: "waveform",
+    }
+
+    func realtimeSection(_ title: String, _ loadedState: ModelsViewModel.LoadedState) -> some View {
+        modelSection(
+            title, systemImage: "waveform",
             models: loadedState.models.filter { $0.mode == .realtime },
             footer: "Choose a default model for live audio."
         ) { model in
@@ -197,8 +215,11 @@ private extension ModelsView {
                 modelInfoButton(model, serverBaseURL: loadedState.serverBaseURL)
             }
         }
-        audioSection(
-            String(localized: "Speech to Text"), systemImage: "waveform.badge.mic",
+    }
+
+    func speechToTextSection(_ title: String, _ loadedState: ModelsViewModel.LoadedState) -> some View {
+        modelSection(
+            title, systemImage: "waveform.badge.mic",
             models: loadedState.models.filter { $0.mode == .audioTranscription },
             footer: "Choose Apple speech recognition or a server model to turn your recordings into text."
         ) { model in
@@ -209,7 +230,7 @@ private extension ModelsView {
     }
 
     @ViewBuilder
-    func audioSection<Row: View>(
+    func modelSection<Row: View>(
         _ title: String,
         systemImage: String,
         models: [LLMModel],
@@ -220,28 +241,11 @@ private extension ModelsView {
             Section {
                 ExpandableModelRows(models: models, row: row)
             } header: {
-                modelSectionHeader(title, systemImage: systemImage, count: models.count)
+                ModelSectionHeader(title: title, systemImage: systemImage, count: models.count)
             } footer: {
                 Text(footer)
             }
         }
-    }
-
-    @ViewBuilder
-    func modelSectionHeader(_ title: String, systemImage: String, count: Int) -> some View {
-#if os(iOS)
-        Text(title)
-#else
-        HStack(spacing: 7) {
-            Image(systemName: systemImage)
-                .foregroundStyle(.secondary)
-            Text(title)
-            Spacer()
-            Text(count, format: .number)
-                .monospacedDigit()
-                .foregroundStyle(.tertiary)
-        }
-#endif
     }
 
     func modelRow(_ model: LLMModel, loadedState: ModelsViewModel.LoadedState) -> some View {
@@ -485,14 +489,12 @@ private extension ModelsView {
     }
 }
 
-#Preview { ModelsView() }
+#Preview("Loading") { ModelsView() }
 
-#Preview("Realtime") {
-    ModelsView().modelsList(.loaded(.init(
-        models: [
-            LLMModel(id: "voice-a", mode: .realtime, providerName: "OpenAI"),
-            LLMModel(id: "voice-b", mode: .realtime, providerName: "Azure")
-        ],
-        selectedRealtimeModelId: "voice-b"
-    )))
+#Preview("Catalog") {
+    ModelsView().modelsList(.loaded(.init(models: [
+        LLMModel(id: "local-chat", provider: .local, providerName: "Ollama"),
+        LLMModel(id: "cloud-chat", providerName: "OpenAI"),
+        LLMModel(id: "voice", mode: .realtime), .appleSpeechRecognition
+    ], selectedModelId: "local-chat", selectedRealtimeModelId: "voice")))
 }

@@ -5,19 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.8.15-build-173] - 2026-12-30
+## [1.8.15-build-174] - 2026-12-30
 
 ### Added
 
 - Added a live preview and five preset colors plus a custom color for your message bubbles in Settings → Appearance on iOS, iPadOS, and macOS.
 - Added Automatic, White, and Black text options for your messages, with a warning when contrast is low.
 - Added on-device Mermaid diagrams in chat, with zoom, image sharing and a switch to view and copy the original code.
+- Added footers to the Local and Cloud sections in Models explaining how to choose the default model for new chats.
 
 ### Changed
 
 - Appearance shows Theme first and sorts the remaining settings and color options alphabetically in the app’s language, with Custom last in the bubble color menu.
 - Message Bubble Color now uses an outlined speech bubble icon in Settings → Appearance.
 - Appearance now uses standard Settings icon sizes on iOS and iPadOS, with a smaller app icon preview that scales with Dynamic Type.
+- Models keeps the selected model card and any server notice above the sections sorted alphabetically in the app’s language.
+- Models now shows a centered loading indicator on first open and reveals on-device models after three seconds if the server is still loading.
 - Automatic App Store review requests now appear only on return to chat history after 10 successful replies across at least 3 days, at most once per version and at least 120 days apart.
 - Refactored ViewModels to access 13 Managers through injected UseCases.
 - UseCases now accept protocol-backed services for notification permissions, haptic feedback, audio playback and on-device model resets.

@@ -11287,6 +11287,70 @@
         }
       }
     },
+    "Choose a cloud model as the default for new chats." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle ein Cloud-Modell als Standard für neue Chats aus."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Επιλέξτε ένα μοντέλο στο νέφος ως προεπιλογή για νέες συνομιλίες."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a cloud model as the default for new chats."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un modelo en la nube como predeterminado para los chats nuevos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez un modèle cloud par défaut pour les nouvelles conversations."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli un modello cloud come predefinito per le nuove chat."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいチャットのデフォルトとしてクラウドモデルを選択します。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een cloudmodel als standaard voor nieuwe chats."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha um modelo na nuvem como predefinição para novas conversas."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Välj en molnmodell som standard för nya chattar."
+          }
+        }
+      }
+    },
     "Choose a default model for live audio." : {
       "localizations" : {
         "de" : {
@@ -11347,6 +11411,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Välj en standardmodell för liveröstljud."
+          }
+        }
+      }
+    },
+    "Choose a local model from your server as the default for new chats." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle ein lokales Modell deines Servers als Standard für neue Chats aus."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Επιλέξτε ένα τοπικό μοντέλο από τον διακομιστή σας ως προεπιλογή για νέες συνομιλίες."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a local model from your server as the default for new chats."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un modelo local de tu servidor como predeterminado para los chats nuevos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez un modèle local de votre serveur par défaut pour les nouvelles conversations."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli un modello locale del tuo server come predefinito per le nuove chat."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいチャットのデフォルトとしてサーバー上のローカルモデルを選択します。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een lokaal model van je server als standaard voor nieuwe chats."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha um modelo local do seu servidor como predefinição para novas conversas."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Välj en lokal modell från din server som standard för nya chattar."
           }
         }
       }

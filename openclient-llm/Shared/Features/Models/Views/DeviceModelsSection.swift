@@ -9,8 +9,8 @@
 import SwiftUI
 
 struct DeviceModelsSection: View {
+    let title: String
     let viewModel: ModelsViewModel
-    let showsServerProgress: Bool
     let onShowDetail: (String) -> Void
 
     var body: some View {
@@ -33,19 +33,7 @@ struct DeviceModelsSection: View {
                 Button("Retry") { viewModel.send(.refreshTapped) }
             }
         } header: {
-#if os(macOS)
-            HStack(spacing: 7) {
-                Image(systemName: "cpu")
-                    .foregroundStyle(.secondary)
-                Text("On Device")
-                Spacer()
-                Text(entries.count, format: .number)
-                    .monospacedDigit()
-                    .foregroundStyle(.tertiary)
-            }
-#else
-            Text("On Device")
-#endif
+            ModelSectionHeader(title: title, systemImage: "cpu", count: entries.count)
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Choose a ready model as the default for new chats. Text generation runs on this device.")
@@ -53,13 +41,6 @@ struct DeviceModelsSection: View {
                     Text("Model storage including partial downloads: \(deviceModelBytes(bytes))")
                 } else if viewModel.deviceInventoryError == nil {
                     Text("Checking on-device models...")
-                }
-                if showsServerProgress {
-                    ProgressView()
-                        .progressViewStyle(.circular)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 16)
-                        .accessibilityLabel("Loading...")
                 }
             }
         }

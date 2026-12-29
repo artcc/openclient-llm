@@ -6,10 +6,54 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Observation
 import XCTest
 @testable import openclient_llm
 
 extension ModelsViewModelTests {
+    func test_viewAppeared_slowServer_revealsDeviceModelsAndKeepsSelectionWhenCatalogArrives() async {
+        struct PendingFetch: FetchModelsUseCaseProtocol {
+            let gate: TestAsyncGate
+
+            func execute() async throws -> [LLMModel] {
+                await gate.wait()
+                return [LLMModel(id: "server-chat")]
+            }
+        }
+
+        let gate = TestAsyncGate()
+        let device = LLMModel.appleDeviceModel(contextSize: 4_096)
+        let inventory = DeviceInventory()
+        inventory.readyModels = [device]
+        let sut = ModelsViewModel(
+            fetchModelsUseCase: PendingFetch(gate: gate),
+            preferences: .make(settings: MockSettingsManager()),
+            manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: inventory),
+            initialProgressLimit: .zero
+        )
+        let revealed = expectation(description: "Initial progress ends before the server responds")
+        withObservationTracking {
+            XCTAssertTrue(sut.showsInitialProgress)
+        } onChange: {
+            revealed.fulfill()
+        }
+
+        sut.send(.viewAppeared)
+        await fulfillment(of: [revealed], timeout: 2)
+        XCTAssertFalse(sut.showsInitialProgress)
+        XCTAssertEqual(sut.state, .loading)
+        XCTAssertTrue(sut.isLoadingModels)
+        sut.send(.modelTapped(device))
+        XCTAssertEqual(sut.selectedModelID, device.id)
+
+        await gate.open()
+        await sut.refreshAsync()
+        guard case .loaded(let loaded) = sut.state else { return XCTFail("Expected server catalog") }
+        XCTAssertTrue(loaded.models.contains { $0.id == "server-chat" })
+        XCTAssertEqual(loaded.selectedModelId, device.id)
+        XCTAssertFalse(sut.showsInitialProgress)
+    }
+
     func test_refreshAsync_credentialsChangeAtSameURL_discardsOldCatalogAndAudioDefaults() async {
         // Given
         let settings = MockSettingsManager()

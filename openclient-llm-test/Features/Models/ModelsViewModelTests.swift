@@ -81,6 +81,7 @@ final class ModelsViewModelTests: XCTestCase {
 
         guard case .loaded(let state) = sut.state else { return XCTFail("Expected loaded state") }
         XCTAssertFalse(state.isServerConfigured)
+        XCTAssertFalse(sut.showsInitialProgress)
         XCTAssertNil(state.errorMessage)
         XCTAssertEqual(sut.selectedModelID, saved)
         XCTAssertEqual(mockSettingsManager.selectedModelId, saved)
@@ -248,8 +249,10 @@ final class ModelsViewModelTests: XCTestCase {
         mockFetchModels.result = .success([LLMModel(id: "gpt-4")])
         sut.send(.viewAppeared)
         XCTAssertTrue(sut.isLoadingModels)
+        XCTAssertTrue(sut.showsInitialProgress)
         await sut.refreshAsync()
         XCTAssertFalse(sut.isLoadingModels)
+        XCTAssertFalse(sut.showsInitialProgress)
         guard case .loaded(let initial) = sut.state else { return XCTFail("Expected initial catalog") }
 
         let updatedModels = [LLMModel(id: "gpt-4"), LLMModel(id: "claude-3")]
@@ -258,6 +261,7 @@ final class ModelsViewModelTests: XCTestCase {
         // When
         sut.send(.refreshTapped)
         XCTAssertTrue(sut.isLoadingModels)
+        XCTAssertFalse(sut.showsInitialProgress)
         guard case .loaded(let refreshing) = sut.state else { return XCTFail("Expected visible catalog") }
         XCTAssertEqual(refreshing.models, initial.models)
         await sut.refreshAsync()

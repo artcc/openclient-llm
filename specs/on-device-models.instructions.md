@@ -38,7 +38,9 @@ checks below. Never substitute a different model, precision, or source.
   before reset and wait for MLX generation to stop before releasing its reservation, even on cancellation.
 - Keep on-device availability independent of `FetchModelsUseCase` server discovery. Publish local results without
   awaiting `/models`, enrichment, Keychain access, or MCP. Skip server discovery without a configured server.
-  A slow, empty, failed, or stale server refresh must not hide local models or replace a local selection.
+  Models may defer presentation for up to three seconds on initial load, as described in
+  [Models Catalog](design-ui.instructions.md#models-catalog). Once visible, local models remain usable during
+  server refreshes. A late server response must preserve the user's current selection.
 - Model details show source, actual supported capabilities, compatibility, effective limits, and for MLX the license,
   download size, and installed storage. Capabilities are read-only and specific to the engine and validated artifact.
   Do not apply server enrichment, manual server overrides, pricing, or server specialist selection to these entries.

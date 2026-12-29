@@ -78,6 +78,7 @@ final class ModelsViewModel {
     }
 
     private(set) var state: State
+    private(set) var showsInitialProgress: Bool
 
     var deviceEntries: [DeviceModelEntry] { manageDeviceModelsUseCase.entries }
     var deviceInventoryError: String? { manageDeviceModelsUseCase.inventoryError }
@@ -99,10 +100,12 @@ final class ModelsViewModel {
     private let fetchModelsUseCase: FetchModelsUseCaseProtocol
     private let manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol
     private let preferences: ModelPreferenceUseCases
+    private let initialProgressLimit: Duration
     var resets: AnyPublisher<Void, Never> { preferences.catalog.resets }
     private var loadingSelection: String?
     @ObservationIgnored private var loadedCatalogScope: String?
     @ObservationIgnored private var serverTask: Task<Void, Never>?
+    @ObservationIgnored private var initialProgressTask: Task<Void, Never>?
     private var deviceTask: Task<Void, Never>?
     @ObservationIgnored private var configurationChanges: AnyCancellable?
     @ObservationIgnored private var modelRemovals: AnyCancellable?
@@ -115,9 +118,12 @@ final class ModelsViewModel {
         state: State = .loading,
         fetchModelsUseCase: FetchModelsUseCaseProtocol = FetchModelsUseCase(),
         preferences: ModelPreferenceUseCases = .make(),
-        manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol = ManageDeviceModelsUseCase()
+        manageDeviceModelsUseCase: ManageDeviceModelsUseCaseProtocol = ManageDeviceModelsUseCase(),
+        initialProgressLimit: Duration = .seconds(3)
     ) {
         self.state = state
+        showsInitialProgress = state == .loading
+        self.initialProgressLimit = initialProgressLimit
         self.fetchModelsUseCase = fetchModelsUseCase
         self.preferences = preferences
         self.manageDeviceModelsUseCase = manageDeviceModelsUseCase
@@ -140,6 +146,7 @@ final class ModelsViewModel {
 
     isolated deinit {
         serverTask?.cancel()
+        initialProgressTask?.cancel()
         deviceTask?.cancel()
     }
 
@@ -227,6 +234,15 @@ private extension ModelsViewModel {
     }
 
     func refreshServer() {
+        if showsInitialProgress, initialProgressTask == nil {
+            initialProgressTask = Task { [weak self, initialProgressLimit] in
+                do {
+                    try await Task.sleep(for: initialProgressLimit)
+                } catch { return }
+                guard !Task.isCancelled else { return }
+                self?.showsInitialProgress = false
+            }
+        }
         if case .loaded(var loadedState) = state {
             loadedState.isRefreshing = true
             loadedState.errorMessage = nil
@@ -237,6 +253,9 @@ private extension ModelsViewModel {
             guard !Task.isCancelled else { return }
             await self?.performRefresh()
             guard !Task.isCancelled else { return }
+            self?.initialProgressTask?.cancel()
+            self?.initialProgressTask = nil
+            self?.showsInitialProgress = false
             self?.serverTask = nil
         }
     }
