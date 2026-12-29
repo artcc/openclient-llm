@@ -66,7 +66,7 @@ scope is expressible by path. Update this table when adding or removing a spec.
 | File | Read when |
 |---|---|
 | `specs/agent-tool-calling.instructions.md` | Implementing tool calling, tool UI, or the agent loop. |
-| `specs/architecture.instructions.md` | Creating Swift files, features, targets, changing layer boundaries, or updating `ARCHITECTURE.md`. |
+| `specs/architecture.instructions.md` | Creating Swift files, features or targets, changing dependencies or layer boundaries, or updating `ARCHITECTURE.md`. |
 | `specs/changelog.instructions.md` | Updating `CHANGELOG.md`. |
 | `specs/chat-visual-style.instructions.md` | Designing chat-specific SwiftUI. |
 | `specs/code-style.instructions.md` | Writing or reviewing Swift style. |
@@ -94,8 +94,10 @@ scope is expressible by path. Update this table when adding or removing a spec.
 - `ShareExtension` is standalone and does not link the shared feature layer. `WidgetsShared/` is compiled by both widget
   extensions; widget targets likewise do not link the shared feature layer.
 - Cross-target App Group models and stores must retain intentional target membership and compatible persisted formats.
-- The usual flow is View -> ViewModel -> UseCase -> Repository -> APIClient/local storage, with Managers for transversal
-  services. Do not add pass-through layers solely to satisfy the diagram.
+- Follow [Layering](specs/architecture.instructions.md#layering): View → ViewModel → UseCase. Views and ViewModels
+  must not access Managers, Repositories or infrastructure directly. Inject protocol-backed UseCases into ViewModels.
+- Treat legacy direct access as technical debt. Follow [Incremental migration](specs/architecture.instructions.md#incremental-migration)
+  and migrate only the explicitly approved Manager. Update [the tracker](IMPROVEMENTS.md#manager-migration) after verification.
 - ViewModels use `@Observable`, remain explicitly `@MainActor`, own asynchronous state mutation, and generally receive UI
   events through `send(_:)`. Do not introduce `ObservableObject` or `@Published`.
 - `SettingsManager` is the app-facing settings facade: its credential and authorization-scope APIs delegate to

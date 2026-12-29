@@ -146,13 +146,12 @@ extension SettingsViewModel {
 
         Task {
             do {
-                try await appIconManager.setIcon(icon)
+                try await manageAppIconUseCase.select(icon)
                 guard case .loaded(var currentState) = state else { return }
                 currentState.selectedAppIcon = icon
                 currentState.isChangingAppIcon = false
                 state = .loaded(currentState)
             } catch {
-                LogManager.error("Unable to change app icon: \(error.localizedDescription)")
                 guard case .loaded(var currentState) = state else { return }
                 currentState.isChangingAppIcon = false
                 currentState.appIconError = String(localized: "The app icon could not be changed. Please try again.")

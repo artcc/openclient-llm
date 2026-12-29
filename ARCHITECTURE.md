@@ -2,11 +2,16 @@
 
 OpenClient follows **MVVM + UseCase + Repository + Manager** with Swift strict concurrency and `async/await`.
 
+```text
+View → ViewModel → UseCase
+                      ├── Manager
+                      ├── Repository → APIClient / local storage
+                      └── UseCase
 ```
-View → ViewModel → UseCase → Repository → APIClient / LocalStorage
-          │            │          │
-          └────────────┴──────────→ Manager (transversal services)
-```
+
+This diagram shows the [dependency rules for app features](specs/architecture.instructions.md#layering).
+Some existing screens still access services directly. The [migration tracker](IMPROVEMENTS.md#manager-migration)
+records progress by Manager. The platform and data flows below describe the current implementation.
 
 ## Project Structure
 
@@ -137,12 +142,19 @@ offering and delegates purchases and restoration to RevenueCat, which owns trans
 
 | Layer | Responsibility |
 |---|---|
-| **View** | SwiftUI views. Observes ViewModel state, sends events. No business logic. |
-| **ViewModel** | `@Observable @MainActor`. Receives events through `send(_:)`; coordinates UseCases and selected Managers. Most expose a State enum; Home exposes focused observable routing properties. |
-| **UseCase** | Single business operation. Calls Repositories and Managers. |
+| **View** | Renders ViewModel state, sends events and handles native presentation. |
+| **ViewModel** | `@Observable @MainActor`. Receives events through `send(_:)`, owns presentation state and UI tasks, and delegates operations to injected UseCases. |
+| **UseCase** | Owns a business operation or related set of operations. Coordinates Managers, Repositories and other UseCases. |
 | **Repository** | Adapts server APIs, on-device inference engines and local storage to feature protocols. |
-| **Manager** | Transversal storage, device, sync, routing, and SDK coordination used where needed across layers. |
+| **Manager** | Encapsulates shared services such as storage, device access, sync, routing and SDK integration behind the UseCase boundary. |
 | **APIClient** | Sends requests and streams responses from the configured LiteLLM/OpenAI-compatible server using `URLSession`. |
+
+For example, `SettingsViewModel` loads icon options and changes the selected icon through `ManageAppIconUseCase`.
+The UseCase reads device capabilities from `AppIconManager` and resolves the visible icon categories.
+
+Each Home window shares one `ManageAppReviewUseCase` with its non-private chats. Search and menu bar chats
+record usage independently of that window's visit. `AppReviewManager` stores local totals and coordinates process
+limits with the announcement session. SwiftUI presents the StoreKit request on return to active history.
 
 `SettingsManager` exposes preferences from `UserDefaults` and delegates server configuration, credentials and the
 authorization scope shared by MCP and Skills Hub to `KeychainManager`. Remote Config and model downloads use separate

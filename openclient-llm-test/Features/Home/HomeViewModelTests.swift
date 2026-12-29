@@ -42,6 +42,41 @@ final class HomeViewModelTests: XCTestCase {
         try await super.tearDown()
     }
 
+    // MARK: - App reviews
+
+    func test_makeChatViewModel_sharesWindowVisitAndHonorsHistoryInteraction() throws {
+        let suite = "HomeViewModelTests.appReview.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let manager = AppReviewManager(defaults: defaults, session: LaunchAnnouncementSession(), timeZone: .gmt)
+        for day in 1...3 {
+            for _ in 1...3 { manager.recordResponse(at: Date(timeIntervalSince1970: Double(day * 86_400))) }
+        }
+        let reviews = ManageAppReviewUseCase(manager: manager, version: "1.0")
+        sut = HomeViewModel(manageAppReviewUseCase: reviews)
+        let conversation = Conversation(modelId: "chat")
+        let folderID = UUID()
+        let chat = sut.makeChatViewModel(for: conversation, initialFolderID: folderID, skills: SkillCatalog())
+        XCTAssertEqual(chat.initialFolderID, folderID)
+        let visit = try XCTUnwrap(chat.manageAppReviewUseCase)
+        let back = HomeViewModel.ReviewEvent.conversationSelectionChanged(
+            previous: conversation.id, current: nil, showingHistory: true
+        )
+
+        sut.send(.conversationSelectionChanged(previous: nil, current: conversation.id, showingHistory: false))
+        visit.recordSuccessfulResponse(in: conversation.id, attempt: visit.attemptID)
+        sut.send(.chatVisitEnded)
+        sut.send(back)
+        XCTAssertNil(sut.pendingReviewRequestID)
+
+        sut.send(.conversationSelectionChanged(previous: nil, current: conversation.id, showingHistory: false))
+        visit.recordSuccessfulResponse(in: conversation.id, attempt: visit.attemptID)
+        sut.send(back)
+        XCTAssertNotNil(sut.pendingReviewRequestID)
+        sut.send(.cancelPendingReview)
+        XCTAssertNil(sut.pendingReviewRequestID)
+    }
+
     // MARK: - newChatShortcutTriggered
 
     func test_send_newChatShortcutTriggered_setsConversationWithCorrectModelId() {

@@ -60,6 +60,11 @@ applyTo: "**/*.swift"
 
 ## Dependencies
 
+- Follow [Dependency boundaries](architecture.instructions.md#dependency-boundaries). Name the operation, protocol and
+  injected property consistently: `ManageAppIconUseCase`, `ManageAppIconUseCaseProtocol`, `manageAppIconUseCase`.
+- Store injected dependencies as immutable properties with the narrowest access needed by the type and its extensions.
+  A ViewModel initializer may default a UseCase parameter to its concrete implementation, e.g.
+  `manageAppIconUseCase: ManageAppIconUseCaseProtocol = ManageAppIconUseCase()`.
 - Do not add or update packages without explicit user permission.
 - Read the dependency set and versions from the Xcode project or package manifest rather than maintaining a duplicate list
   in documentation.

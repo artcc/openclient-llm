@@ -18,7 +18,6 @@ final class SettingsViewModelTests: XCTestCase {
     private var mockTestConnection: MockTestServerConnectionUseCase!
     private var mockCheckLiteLLMHealth: MockCheckLiteLLMHealthUseCase!
     var mockSettingsManager: MockSettingsManager!
-    var mockCloudSyncManager: MockCloudSyncManager!
     var mockUserProfileManager: MockUserProfileManager!
     private var mockResetUseCase: MockResetAppDataUseCase!
     var mockFetchSearchTools: MockFetchSearchToolsUseCase!
@@ -39,7 +38,6 @@ final class SettingsViewModelTests: XCTestCase {
         mockTestConnection = MockTestServerConnectionUseCase()
         mockCheckLiteLLMHealth = MockCheckLiteLLMHealthUseCase()
         mockSettingsManager = MockSettingsManager()
-        mockCloudSyncManager = MockCloudSyncManager()
         mockUserProfileManager = MockUserProfileManager()
         mockResetUseCase = MockResetAppDataUseCase()
         mockFetchSearchTools = MockFetchSearchToolsUseCase()
@@ -61,14 +59,13 @@ final class SettingsViewModelTests: XCTestCase {
             fetchSearchToolsUseCase: mockFetchSearchTools,
             fetchMCPToolsUseCase: mockFetchMCPTools,
             settingsManager: mockSettingsManager,
-            cloudSyncManager: mockCloudSyncManager,
             synchronizeAppDataUseCase: mockSynchronizeAppData,
             cloudSyncCoordinator: mockEnableCloudSync,
             userProfileManager: mockUserProfileManager,
             cloudSyncRuntimeStore: cloudSyncRuntimeStore,
             cloudAccountAssociation: mockCloudAccountAssociation,
             resetAppUseCase: mockResetUseCase,
-            appIconManager: mockAppIconManager,
+            manageAppIconUseCase: ManageAppIconUseCase(manager: mockAppIconManager),
             remoteConfigManager: mockRemoteConfigManager,
             isTipJarAvailable: isTipJarAvailable
         )
@@ -80,7 +77,6 @@ final class SettingsViewModelTests: XCTestCase {
         mockTestConnection = nil
         mockCheckLiteLLMHealth = nil
         mockSettingsManager = nil
-        mockCloudSyncManager = nil
         mockUserProfileManager = nil
         mockResetUseCase = nil
         mockFetchSearchTools = nil
@@ -233,7 +229,7 @@ extension SettingsViewModelTests {
         // Then
         XCTAssertEqual(cloudSyncRuntimeStore.status, .checkingAvailability)
         XCTAssertEqual(mockEnableCloudSync.startCallCount, 0)
-        XCTAssertEqual(mockCloudSyncManager.checkCloudAvailabilityCallCount, 0)
+        XCTAssertEqual(mockSynchronizeAppData.executeCallCount, 0)
     }
 
     func test_send_viewAppeared_cloudSyncDisabled_keepsRuntimeDisabled() {

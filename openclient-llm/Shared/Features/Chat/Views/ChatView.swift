@@ -45,17 +45,14 @@ struct ChatView: View {
     var onURLSchemeTextProcessed: (() -> Void)?
     var isMenuBarPresentation: Bool
     var presentsMCPAuthorization: Bool
-    private let appReviewManager: AppReviewManagerProtocol
 
     // MARK: - Init
 
     init(
         conversation: Conversation? = nil,
-        initialFolderID: UUID? = nil,
         isPrivateChat: Bool = false,
         shareItem: ShareExtensionItem? = nil,
         urlSchemeText: String? = nil,
-        appReviewManager: AppReviewManagerProtocol = AppReviewManager(),
         isMenuBarPresentation: Bool = false,
         presentsMCPAuthorization: Bool = true,
         viewModel: ChatViewModel? = nil,
@@ -64,17 +61,15 @@ struct ChatView: View {
         onShareItemProcessed: (() -> Void)? = nil,
         onURLSchemeTextProcessed: (() -> Void)? = nil
     ) {
-        _viewModel = State(initialValue: viewModel ?? ChatViewModel(
-            conversation: conversation,
-            initialFolderID: shareItem == nil && urlSchemeText == nil && !isMenuBarPresentation ? initialFolderID : nil,
-            isPrivateChat: isPrivateChat,
-            skills: .shared
+        _viewModel = State(initialValue: viewModel ?? (
+            isPrivateChat
+                ? ChatViewModel(conversation: conversation, isPrivateChat: true, skills: .shared)
+                : .standalone(conversation: conversation, skills: .shared)
         ))
         conversationInput = conversation.map(ChatConversationInput.init)
         self.isPrivateChat = isPrivateChat
         self.shareItem = shareItem
         self.urlSchemeText = urlSchemeText
-        self.appReviewManager = appReviewManager
         self.isMenuBarPresentation = isMenuBarPresentation
         self.presentsMCPAuthorization = presentsMCPAuthorization
         self.onConversationUpdated = onConversationUpdated
@@ -204,7 +199,7 @@ private extension ChatView {
                 viewModel.send(.conversationLoaded(conversation))
             }
         }
-        .onDisappear(perform: handleViewDisappeared)
+        .onDisappear { viewModel.send(.viewDisappeared) }
     }
 #endif
 
@@ -297,7 +292,7 @@ private extension ChatView {
                 viewModel.send(.conversationLoaded(conversation))
             }
         }
-        .onDisappear(perform: handleViewDisappeared)
+        .onDisappear { viewModel.send(.viewDisappeared) }
         .imagePicker(isPresented: $showImagePicker) { images in
             viewModel.send(.imagesSelected(images))
         }
@@ -418,11 +413,6 @@ private extension ChatView {
         let skills = viewModel.skills
         guard !current.isStreaming, !skills.isLoading, skills.errorMessage == nil else { return [] }
         return skills.enabled
-    }
-
-    func handleViewDisappeared() {
-        viewModel.send(.viewDisappeared)
-        appReviewManager.requestReview()
     }
 
     // MARK: - Menu Content

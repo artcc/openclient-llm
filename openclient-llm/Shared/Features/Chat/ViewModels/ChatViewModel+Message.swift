@@ -61,6 +61,7 @@ extension ChatViewModel {
         let text = loadedState.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty || !loadedState.pendingAttachments.isEmpty,
               let model = loadedState.selectedModel else { return }
+        manageAppReviewUseCase?.invalidateLastResponse()
         guard validateImageGenerationInput(
             text: text,
             attachments: loadedState.pendingAttachments,

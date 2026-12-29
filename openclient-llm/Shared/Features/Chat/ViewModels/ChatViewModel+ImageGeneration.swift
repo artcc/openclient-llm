@@ -30,16 +30,7 @@ extension ChatViewModel {
             currentState.isStreaming = false
             state = .loaded(currentState)
             LogManager.success("performImageGeneration completed model=\(context.modelId)")
-            streamingBackgroundUseCase.update(.saving)
-            let didPersist = await persistConversation()
-            guard !Task.isCancelled, isActiveStream(assistantMessageId) else { return }
-            let didComplete = isPrivateChat || didPersist
-            if didComplete, streamingBackgroundUseCase.shouldSendCompletionNotification {
-                notifyStreamingCompletedUseCase.execute()
-            }
-            if !didComplete { scheduleConversationPersistence() }
-            streamingBackgroundUseCase.end(success: didComplete)
-            completeActiveStream(assistantMessageId)
+            await finishSuccessfulResponse(assistantMessageId)
         } catch is CancellationError {
             return
         } catch {

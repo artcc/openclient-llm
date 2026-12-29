@@ -36,19 +36,16 @@ final class MemoryViewModel {
     private(set) var state: State
 
     private let memoryManager: MemoryManagerProtocol
-    private let appReviewManager: AppReviewManagerProtocol
     private var cloudSyncTask: Task<Void, Never>?
 
     // MARK: - Init
 
     init(
         state: State = .loading,
-        memoryManager: MemoryManagerProtocol = MemoryManager(),
-        appReviewManager: AppReviewManagerProtocol = AppReviewManager()
+        memoryManager: MemoryManagerProtocol = MemoryManager()
     ) {
         self.state = state
         self.memoryManager = memoryManager
-        self.appReviewManager = appReviewManager
     }
 
     // MARK: - Input functions
@@ -63,10 +60,7 @@ final class MemoryViewModel {
             let trimmed = content.trimmingCharacters(in: .whitespaces)
             guard !trimmed.isEmpty else { return }
             let item = MemoryItem(content: trimmed, source: .user)
-            performMutation { [memoryManager, appReviewManager] in
-                try await memoryManager.add(item)
-                appReviewManager.requestReview()
-            }
+            performMutation { [memoryManager] in try await memoryManager.add(item) }
         case .editItem(let id, let content):
             let trimmed = content.trimmingCharacters(in: .whitespaces)
             guard !trimmed.isEmpty,

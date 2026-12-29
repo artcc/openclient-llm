@@ -199,7 +199,7 @@ extension SettingsViewModelTests {
 
         // Then
         XCTAssertEqual(mockEnableCloudSync.startCallCount, 1)
-        XCTAssertEqual(mockCloudSyncManager.checkCloudAvailabilityCallCount, 0)
+        XCTAssertEqual(mockSynchronizeAppData.executeCallCount, 0)
     }
 
     func test_send_cloudAvailabilityRefresh_whileSynchronizing_doesNotRestartCoordinator() {

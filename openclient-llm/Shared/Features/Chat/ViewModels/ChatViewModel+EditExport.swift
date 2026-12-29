@@ -41,6 +41,7 @@ extension ChatViewModel {
               let model = loadedState.selectedModel else { return }
 
         guard loadedState.messages.last?.role == .assistant else { return }
+        manageAppReviewUseCase?.invalidateLastResponse()
         guard validateImageEditRegeneration(model: model, loadedState: loadedState) else { return }
         if model.mode == .imageGeneration {
             guard let userMessage = loadedState.messages.last(where: { $0.role == .user }),
@@ -95,6 +96,7 @@ extension ChatViewModel {
         // Find the message index
         guard let messageIndex = loadedState.messages.firstIndex(where: { $0.id == id }),
               loadedState.messages[messageIndex].role == .user else { return }
+        manageAppReviewUseCase?.invalidateLastResponse()
         guard validateImageGenerationInput(
             text: trimmed,
             attachments: loadedState.messages[messageIndex].attachments,

@@ -61,6 +61,8 @@ final class ChatViewModel {
     var onConversationUpdated: (() -> Void)?
     var onForkCreated: ((Conversation) -> Void)?
     let isPrivateChat: Bool
+    let manageAppReviewUseCase: ManageAppReviewUseCaseProtocol?
+    @ObservationIgnored var reviewAttempt: (id: UUID, initialAttachmentCount: Int)?
     let draftStore: ChatDraftStore
     var editingText: String?
     @ObservationIgnored var pendingDrafts: [UUID: PendingDraft] = [:]
@@ -143,10 +145,15 @@ final class ChatViewModel {
 
     // MARK: - Init
 
+    static func standalone(conversation: Conversation? = nil, skills: SkillCatalog) -> ChatViewModel {
+        ChatViewModel(conversation: conversation, manageAppReviewUseCase: ManageAppReviewUseCase(), skills: skills)
+    }
+
     init(
         conversation: Conversation? = nil,
         initialFolderID: UUID? = nil,
         isPrivateChat: Bool = false,
+        manageAppReviewUseCase: ManageAppReviewUseCaseProtocol? = nil,
         skills: SkillCatalog = SkillCatalog(),
         draftStore: ChatDraftStore = .shared,
         state: State = .loading,
@@ -191,6 +198,7 @@ final class ChatViewModel {
             self.persistenceBase = existing
         }
         self.isPrivateChat = isPrivateChat
+        self.manageAppReviewUseCase = isPrivateChat ? nil : manageAppReviewUseCase
         self.skills = skills
         self.draftStore = draftStore
         self.fetchModelsUseCase = fetchModelsUseCase

@@ -47,7 +47,37 @@ extension ChatViewModel {
         cancelActiveStreaming()
     }
 
+    func finishSuccessfulResponse(_ assistantMessageId: UUID) async {
+        streamingBackgroundUseCase.update(.saving)
+        // A completed reply can finish saving after the stream task is cancelled or on the persistence retry.
+        let onSaved = reviewRecorder(for: assistantMessageId)
+        let didPersist = await persistConversation(onSaved: onSaved)
+        guard !Task.isCancelled, isActiveStream(assistantMessageId) else { return }
+        let didComplete = isPrivateChat || didPersist
+        if didComplete, streamingBackgroundUseCase.shouldSendCompletionNotification {
+            notifyStreamingCompletedUseCase.execute()
+        }
+        if !didComplete { scheduleConversationPersistence(onSaved: onSaved) }
+        streamingBackgroundUseCase.end(success: didComplete)
+        completeActiveStream(assistantMessageId)
+    }
+
+    private func reviewRecorder(for assistantMessageId: UUID) -> ((Conversation) -> Void)? {
+        guard let manageAppReviewUseCase, let reviewAttempt else { return nil }
+        return { saved in
+            // Reconciliation can append another device's turn after the local reply.
+            guard let reply = saved.messages.last(where: { $0.id == assistantMessageId }) else { return }
+            let hasNewImage = reply.attachments.count > reviewAttempt.initialAttachmentCount
+            guard hasNewImage || reply.content.contains(where: { !$0.isWhitespace }) else { return }
+            manageAppReviewUseCase.recordSuccessfulResponse(in: saved.id, attempt: reviewAttempt.id)
+        }
+    }
+
     func beginStreamingBackground(for assistantMessageId: UUID) {
+        if let manageAppReviewUseCase, case .loaded(let current) = state {
+            // Regeneration can retain an earlier image without producing any new output.
+            reviewAttempt = (manageAppReviewUseCase.attemptID, current.messages.last?.attachments.count ?? 0)
+        }
         if let turn = deviceTurn, case .loaded(let current) = state {
             deviceTurn?.provisionalIDs = Set(current.messages.suffix(turn.sendingDraft ? 2 : 1).map(\.id))
         }

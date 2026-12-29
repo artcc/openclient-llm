@@ -33,6 +33,11 @@ conformance:
 
 ## Test Doubles
 
+- Follow [Dependency boundaries](architecture.instructions.md#dependency-boundaries). In ViewModel unit tests,
+  substitute UseCases and assert event-to-state transitions. In UseCase tests, substitute the Managers, Repositories
+  or other UseCases involved. Isolate storage, network and SDK dependencies when testing Repositories and Managers.
+- A focused integration test may inject a real UseCase backed by a mock Manager or Repository to verify the complete
+  flow. Keep the service double behind the UseCase, including in test setup.
 - Prefer configurable protocol-backed doubles with explicit defaults that fail clearly when required behavior is not set.
 - Record only the calls and values needed by assertions.
 - Reset or recreate mutable state per test; do not depend on test execution order.
@@ -62,4 +67,6 @@ conformance:
 - Follow `AGENTS.md` for authorization. Implementation requests include local verification unless the user limits it.
 - Run the smallest relevant test class or method first. Broaden validation as required by `xcode-verify` or when
   focused results justify it. Repeat affected checks after fixing confirmed regressions.
+- For each approved Manager migration in shared app code, run focused tests, the full iOS suite and the macOS build.
+  Check SwiftLint diagnostics and confirm the migrated ViewModels no longer access the Manager directly.
 - Report skipped validation and residual coverage risks explicitly.

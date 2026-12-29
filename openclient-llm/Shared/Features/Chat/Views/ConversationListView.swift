@@ -37,7 +37,6 @@ struct ConversationListView: View {
     @State private var isShowingBackupExporter = false
     @State private var backupFileDocument: ConversationBackupFileDocument?
     let settingsManager: SettingsManagerProtocol = SettingsManager()
-    private let appReviewManager: AppReviewManagerProtocol = AppReviewManager()
 
 #if os(macOS)
     @State var isMacSearchExpanded = false
@@ -52,6 +51,7 @@ struct ConversationListView: View {
 #elseif os(macOS)
     var macSearchRequest: Binding<Bool>?
 #endif
+    var onHistoryInteraction: (() -> Void)?
     var onNewConversation: ((Conversation) -> Void)?
     let onConversationSelected: (Conversation?) -> Void
     let onPrivateChatSelected: () -> Void
@@ -71,6 +71,9 @@ struct ConversationListView: View {
             }
         }
         .navigationTitle(historyTitle)
+        .onChange(of: editingTagsConversation != nil || conversationToDelete != nil || renamingConversation != nil
+            || isNamingFolder || isShowingBackupImporter || isShowingBackupExporter || viewModel.moveSelection != nil
+        ) { onHistoryInteraction?() }
 #if os(macOS)
         .task(id: macSearchRequest?.wrappedValue) {
             guard let macSearchRequest, macSearchRequest.wrappedValue else { return }
@@ -208,13 +211,8 @@ struct ConversationListView: View {
             contentType: .json,
             defaultFilename: "OpenClient-backup"
         ) { result in
-            switch result {
-            case .success:
-                appReviewManager.requestReview()
-            case .failure(let error):
-                if !isUserCancellation(error) {
-                    viewModel.send(.backupExportWriteFailed)
-                }
+            if case .failure(let error) = result, !isUserCancellation(error) {
+                viewModel.send(.backupExportWriteFailed)
             }
             backupFileDocument = nil
         }
@@ -233,7 +231,6 @@ private extension ConversationListView {
     func consumeImportResult() {
         guard importResult != nil else { return }
         viewModel.send(.importResultConsumed)
-        appReviewManager.requestReview()
     }
 
     var availableTags: [ConversationTag] {
@@ -301,6 +298,7 @@ private extension ConversationListView {
         .onChange(of: loadedState.conversations.count, initial: true) { _, count in
             updateMemoryTipEligibility(conversationCount: count)
         }
+        .onChange(of: loadedState.activeTagFilter) { onHistoryInteraction?() }
     }
 
     func conversationList(_ loadedState: ConversationListViewModel.LoadedState) -> some View {
@@ -337,6 +335,9 @@ private extension ConversationListView {
             }
         }
         .listStyle(.plain)
+        .onScrollPhaseChange { _, phase in
+            if phase == .interacting || phase == .tracking { onHistoryInteraction?() }
+        }
 #if os(iOS)
         .frame(maxWidth: listLayout.maximumWidth)
 #endif

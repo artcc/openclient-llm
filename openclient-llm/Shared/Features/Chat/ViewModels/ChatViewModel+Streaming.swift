@@ -155,19 +155,7 @@ private extension ChatViewModel {
         )
         state = .loaded(currentState)
         LogManager.success("performStreaming completed model=\(model)")
-        streamingBackgroundUseCase.update(.saving)
-        let didPersist = await persistConversation()
-        guard !Task.isCancelled, isActiveStream(assistantMessageId) else { return }
-        let didComplete = isPrivateChat || didPersist
-        if didComplete {
-            if streamingBackgroundUseCase.shouldSendCompletionNotification {
-                notifyStreamingCompletedUseCase.execute()
-            }
-        } else {
-            scheduleConversationPersistence()
-        }
-        streamingBackgroundUseCase.end(success: didComplete)
-        completeActiveStream(assistantMessageId)
+        await finishSuccessfulResponse(assistantMessageId)
     }
 
     func removeEmptyAssistantMessage(_ assistantMessageId: UUID, from state: inout LoadedState) {

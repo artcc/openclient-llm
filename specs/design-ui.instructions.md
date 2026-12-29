@@ -11,6 +11,11 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 - Use the surrounding feature code for concrete details not specified here, such as exact icons, copy, spacing, navigation,
   and animation values. Those details do not override this contract.
 - Do not use this specification as a reason to redesign unrelated UI.
+- Follow [Layering](architecture.instructions.md#layering). Render presentation state and send user actions and
+  lifecycle events to the ViewModel. Pass values and UI event callbacks to subviews. Keep business services out of
+  view initializers, SwiftUI environments and bindings.
+- Keep native presentation in the View. For example, when integrating StoreKit's `requestReview`, let SwiftUI
+  present in the active window on a ViewModel signal. Assign eligibility, timing and limits to a UseCase.
 - Accessibility, motion, preview, and state-presentation rules apply to new or materially changed surfaces; they do not
   require unrelated retrofits of untouched views.
 
@@ -148,6 +153,20 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   that presented What's New.
 - Show at most one kind of announcement per app process, including across windows. After What's New closes, leave the
   banner eligible for a later launch without recording a banner dismissal.
+
+## Automatic App Store Reviews
+
+- Request only on return to visible history from a non-private chat whose latest turn in that visit completed
+  with a saved, nonempty reply. Discard the opportunity on a new attempt, navigation away or user interaction.
+  Wait 1.5 seconds in active history; cancel on inactivity and recheck eligibility before calling StoreKit.
+- Require 10 successful replies across at least 3 distinct local days. Allow at most one request per process and
+  marketing version, at least 120 days apart. Count calls to StoreKit, which controls actual display. Keep the
+  manual rating link independent of these limits.
+- Count a completed local reply once when saved, including a successful retry or a save that finishes after
+  navigation. Late saves must not restore an invalidated visit. Keep pending requests and input cancellation
+  scoped to the originating window; all windows share usage and request limits.
+- Start from zero without scanning existing chats. Store only response and day counts, the last active day and
+  the last request date and version in local defaults. Clear them on Reset App Data. Exclude Private Chat and DMG.
 
 ## Settings Support
 

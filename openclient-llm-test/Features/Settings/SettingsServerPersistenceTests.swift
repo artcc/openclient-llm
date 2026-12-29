@@ -21,7 +21,6 @@ final class SettingsServerPersistenceTests: XCTestCase {
             fetchSearchToolsUseCase: MockFetchSearchToolsUseCase(),
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
             settingsManager: MockSettingsManager(),
-            cloudSyncManager: MockCloudSyncManager(),
             synchronizeAppDataUseCase: MockSynchronizeAppDataUseCase(),
             cloudSyncCoordinator: MockEnableCloudSyncUseCase(),
             userProfileManager: MockUserProfileManager(),

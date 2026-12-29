@@ -134,7 +134,6 @@ final class SettingsViewModel {
     let fetchMCPToolsUseCase: FetchMCPToolsUseCaseProtocol
     let settingsManager: SettingsManagerProtocol
     let skills: SkillCatalog
-    let cloudSyncManager: CloudSyncManagerProtocol
     let synchronizeAppDataUseCase: SynchronizeAppDataUseCaseProtocol
     let cloudSyncCoordinator: CloudSyncRuntimeCoordinating
     let userProfileManager: UserProfileManagerProtocol
@@ -143,7 +142,7 @@ final class SettingsViewModel {
     private let resetAppUseCase: ResetAppDataUseCaseProtocol
     private let checkNotificationPermissionUseCase: NotificationStatusCheckProtocol
     let notificationPermissionUseCase: NotificationPermissionUseCaseProtocol
-    let appIconManager: AppIconManagerProtocol
+    let manageAppIconUseCase: ManageAppIconUseCaseProtocol
     private let remoteConfigManager: RemoteConfigManagerProtocol
     private let isTipJarAvailable: Bool
     var synchronizationTask: Task<Void, Never>?
@@ -168,7 +167,6 @@ final class SettingsViewModel {
         fetchSearchToolsUseCase: FetchSearchToolsUseCaseProtocol = FetchSearchToolsUseCase(),
         fetchMCPToolsUseCase: FetchMCPToolsUseCaseProtocol = FetchMCPToolsUseCase(),
         settingsManager: SettingsManagerProtocol = SettingsManager(),
-        cloudSyncManager: CloudSyncManagerProtocol = CloudSyncManager(),
         synchronizeAppDataUseCase: SynchronizeAppDataUseCaseProtocol = SynchronizeAppDataUseCase(),
         cloudSyncCoordinator: CloudSyncRuntimeCoordinating = ConversationCloudObserver.shared,
         userProfileManager: UserProfileManagerProtocol = UserProfileManager(),
@@ -177,7 +175,7 @@ final class SettingsViewModel {
         resetAppUseCase: ResetAppDataUseCaseProtocol = ResetAppDataUseCase(),
         checkNotificationPermissionUseCase: NotificationStatusCheckProtocol = CheckNotificationPermissionUseCase(),
         notificationPermissionUseCase: NotificationPermissionUseCaseProtocol = NotificationPermissionUseCase(),
-        appIconManager: AppIconManagerProtocol = AppIconManager(),
+        manageAppIconUseCase: ManageAppIconUseCaseProtocol = ManageAppIconUseCase(),
         remoteConfigManager: RemoteConfigManagerProtocol = RemoteConfigManager.shared,
         isTipJarAvailable: Bool = RevenueCatManager.isConfigured
     ) {
@@ -190,7 +188,6 @@ final class SettingsViewModel {
         self.settingsManager = settingsManager
         self.skills = skills
         self.observedMCPAuthorizationScope = settingsManager.getMCPAuthorizationScope()
-        self.cloudSyncManager = cloudSyncManager
         self.synchronizeAppDataUseCase = synchronizeAppDataUseCase
         self.cloudSyncCoordinator = cloudSyncCoordinator
         self.userProfileManager = userProfileManager
@@ -199,7 +196,7 @@ final class SettingsViewModel {
         self.resetAppUseCase = resetAppUseCase
         self.checkNotificationPermissionUseCase = checkNotificationPermissionUseCase
         self.notificationPermissionUseCase = notificationPermissionUseCase
-        self.appIconManager = appIconManager
+        self.manageAppIconUseCase = manageAppIconUseCase
         self.remoteConfigManager = remoteConfigManager
         self.isTipJarAvailable = isTipJarAvailable
         observeMCPToolSettingsChanges()
@@ -226,6 +223,7 @@ extension SettingsViewModel {
 
     func loadSettings() {
         cancelServerChecks()
+        let iconSettings = manageAppIconUseCase.load(showIconPacks: remoteConfigManager.currentConfig?.showIconPacks)
         let loadedState = LoadedState(
             serverURL: initialServerURL,
             apiKey: settingsManager.getAPIKey(),
@@ -243,11 +241,9 @@ extension SettingsViewModel {
             enabledMCPToolIds: Set(settingsManager.getEnabledMCPToolIds()),
             appTheme: settingsManager.appTheme,
             messageBubbleColor: settingsManager.messageBubbleColor,
-            selectedAppIcon: appIconManager.selectedIcon,
-            canChangeAppIcon: appIconManager.supportsAlternateIcons,
-            visibleAppIconCategories: AppIcon.Category.visibleCategories(
-                showIconPacks: remoteConfigManager.currentConfig?.showIconPacks
-            )
+            selectedAppIcon: iconSettings.selectedIcon,
+            canChangeAppIcon: iconSettings.canChangeIcon,
+            visibleAppIconCategories: iconSettings.visibleCategories
         )
         state = .loaded(loadedState)
         if loadedState.isCloudSyncEnabled {

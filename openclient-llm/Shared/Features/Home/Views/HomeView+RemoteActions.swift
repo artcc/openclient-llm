@@ -16,6 +16,20 @@ extension HomeView {
         var id: URL { url }
     }
 
+    @ViewBuilder
+    var remoteBannerInset: some View {
+        if let remoteBanner {
+            RemoteBannerView(
+                banner: remoteBanner,
+                onDismiss: onRemoteBannerDismiss,
+                onAction: handleRemoteBannerAction
+            )
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+
     func handleRemoteBannerAction() {
         guard let item = remoteBanner?.item else { return }
         onRemoteBannerDismiss()

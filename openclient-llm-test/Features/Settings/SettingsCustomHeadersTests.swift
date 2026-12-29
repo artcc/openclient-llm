@@ -237,14 +237,13 @@ final class SettingsCustomHeadersTests: XCTestCase {
             fetchSearchToolsUseCase: MockFetchSearchToolsUseCase(),
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
             settingsManager: MockSettingsManager(),
-            cloudSyncManager: MockCloudSyncManager(),
             synchronizeAppDataUseCase: MockSynchronizeAppDataUseCase(),
             cloudSyncCoordinator: MockEnableCloudSyncUseCase(),
             userProfileManager: MockUserProfileManager(),
             cloudSyncRuntimeStore: CloudSyncRuntimeStore(),
             cloudAccountAssociation: MockCloudAccountAssociation(),
             resetAppUseCase: MockResetAppDataUseCase(),
-            appIconManager: MockAppIconManager(),
+            manageAppIconUseCase: ManageAppIconUseCase(manager: MockAppIconManager()),
             remoteConfigManager: MockRemoteConfigManager()
         )
     }

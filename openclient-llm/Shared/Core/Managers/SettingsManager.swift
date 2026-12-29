@@ -293,9 +293,7 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         defaults.removeObject(forKey: Keys.publishedMCPDiscoverySequence)
         defaults.removeObject(forKey: Keys.failedMCPServerIds)
         defaults.removeObject(forKey: Keys.mcpDiscoveryFailed)
-        defaults.removeObject(forKey: Keys.dismissedRemoteBannerKey)
-        defaults.removeObject(forKey: Keys.seenWhatsNewIDs)
-        defaults.removeObject(forKey: Keys.freshInstallVersion)
+        resetAnnouncementsAndReviews()
         defaults.removeObject(forKey: LegacyKeys.serverBaseURL)
         defaults.removeObject(forKey: LegacyKeys.apiKey)
         keychainManager.deleteAll()
@@ -306,6 +304,13 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         if wasCloudSyncEnabled {
             NotificationCenter.default.post(name: .cloudSyncIntentDidChange, object: nil)
         }
+    }
+
+    private func resetAnnouncementsAndReviews() {
+        defaults.removeObject(forKey: Keys.dismissedRemoteBannerKey)
+        defaults.removeObject(forKey: Keys.seenWhatsNewIDs)
+        defaults.removeObject(forKey: Keys.freshInstallVersion)
+        AppReviewManager.reset(in: defaults)
     }
 
     func getIsBuiltInToolEnabled(_ tool: BuiltInTool) -> Bool {

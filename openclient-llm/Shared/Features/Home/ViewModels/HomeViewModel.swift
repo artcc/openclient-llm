@@ -27,10 +27,18 @@ final class HomeViewModel {
         case urlSchemeTextConsumed
     }
 
+    enum ReviewEvent {
+        case conversationSelectionChanged(previous: UUID?, current: UUID?, showingHistory: Bool)
+        case chatVisitEnded
+        case cancelPendingReview
+    }
+
     private(set) var pendingConversation: Conversation?
     private(set) var pendingShareItem: ShareExtensionItem?
     private(set) var pendingURLSchemeText: String?
     private(set) var isPrivateChatRequested: Bool = false
+
+    var pendingReviewRequestID: UUID? { manageAppReviewUseCase.pendingRequestID }
 
     var pendingShortcutAction: ShortcutAction? {
         shortcutManager.pendingAction
@@ -46,6 +54,7 @@ final class HomeViewModel {
 
     private let getSelectedModelUseCase: GetSelectedModelUseCaseProtocol
     private let loadConversationsUseCase: LoadConversationsUseCaseProtocol
+    private let manageAppReviewUseCase: ManageAppReviewUseCaseProtocol
     private let shortcutManager: ShortcutManager
     private let shareManager: ShareManager
     private let urlSchemeManager: URLSchemeManager
@@ -57,6 +66,7 @@ final class HomeViewModel {
     init(
         getSelectedModelUseCase: GetSelectedModelUseCaseProtocol = GetSelectedModelUseCase(),
         loadConversationsUseCase: LoadConversationsUseCaseProtocol = LoadConversationsUseCase(),
+        manageAppReviewUseCase: ManageAppReviewUseCaseProtocol = ManageAppReviewUseCase(),
         shortcutManager: ShortcutManager = .shared,
         shareManager: ShareManager = .shared,
         urlSchemeManager: URLSchemeManager = .shared,
@@ -65,6 +75,7 @@ final class HomeViewModel {
     ) {
         self.getSelectedModelUseCase = getSelectedModelUseCase
         self.loadConversationsUseCase = loadConversationsUseCase
+        self.manageAppReviewUseCase = manageAppReviewUseCase
         self.shortcutManager = shortcutManager
         self.shareManager = shareManager
         self.urlSchemeManager = urlSchemeManager
@@ -97,6 +108,34 @@ final class HomeViewModel {
         case .urlSchemeTextConsumed:
             pendingURLSchemeText = nil
         }
+    }
+
+    func send(_ event: ReviewEvent) {
+        switch event {
+        case .conversationSelectionChanged(let previous, let current, let showingHistory):
+            manageAppReviewUseCase.selectionChanged(from: previous, to: current, showingHistory: showingHistory)
+        case .chatVisitEnded:
+            manageAppReviewUseCase.invalidateLastResponse()
+        case .cancelPendingReview:
+            manageAppReviewUseCase.cancelPendingRequest()
+        }
+    }
+
+    func requestReviewIfNeeded(_ id: UUID, request: () -> Void) async {
+        await manageAppReviewUseCase.requestReviewIfNeeded(id, request: request)
+    }
+
+    func makeChatViewModel(
+        for conversation: Conversation,
+        initialFolderID: UUID?,
+        skills: SkillCatalog
+    ) -> ChatViewModel {
+        ChatViewModel(
+            conversation: conversation,
+            initialFolderID: pendingShareItem == nil && pendingURLSchemeText == nil ? initialFolderID : nil,
+            manageAppReviewUseCase: manageAppReviewUseCase,
+            skills: skills
+        )
     }
 }
 

@@ -211,16 +211,16 @@ extension ChatViewModel {
     }
 
     @discardableResult
-    func persistConversation() async -> Bool {
-        guard let snapshot = conversationForPersistence() else { return false }
+    func persistConversation(onSaved: ((Conversation) -> Void)? = nil) async -> Bool {
+        guard let snapshot = conversationForPersistence(onSaved: onSaved) else { return false }
         return await enqueuePersistence(of: snapshot).value.didPersist
     }
 
     @discardableResult
-    func scheduleConversationPersistence() -> Task<PersistenceResult, Never>? {
+    func scheduleConversationPersistence(onSaved: ((Conversation) -> Void)? = nil) -> Task<PersistenceResult, Never>? {
         // A favourite or settings change must not persist a provisional edit or truncated transcript.
         guard deviceTurn == nil else { return nil }
-        guard let snapshot = conversationForPersistence() else { return nil }
+        guard let snapshot = conversationForPersistence(onSaved: onSaved) else { return nil }
         return enqueuePersistence(of: snapshot)
     }
 
@@ -234,9 +234,10 @@ extension ChatViewModel {
         let submittedDraft: SubmittedDraft?
         let expectedBase: Conversation?
         let initialFolderID: UUID?
+        let onSaved: ((Conversation) -> Void)?
     }
 
-    private func conversationForPersistence() -> PersistenceSnapshot? {
+    private func conversationForPersistence(onSaved: ((Conversation) -> Void)?) -> PersistenceSnapshot? {
         guard !isPrivateChat else { return nil }
         guard case .loaded(var loadedState) = state,
               var conversation = loadedState.conversation else { return nil }
@@ -260,7 +261,8 @@ extension ChatViewModel {
             conversation: conversation,
             submittedDraft: loadedState.submittedDraft,
             expectedBase: expectedBase,
-            initialFolderID: initialFolderID
+            initialFolderID: initialFolderID,
+            onSaved: onSaved
         )
     }
 
@@ -325,6 +327,7 @@ extension ChatViewModel {
             guard !Task.isCancelled, resetGeneration == persistenceResetGeneration else {
                 return PersistenceResult(didPersist: false, durableConversation: nil)
             }
+            snapshot.onSaved?(persisted)
             applyPersistedConversation(persisted, submittedConversation: submittedConversation)
             clearSubmittedDraft(snapshot.submittedDraft, afterSaving: persisted)
             NotificationCenter.default.post(name: .conversationDidUpdate, object: nil)

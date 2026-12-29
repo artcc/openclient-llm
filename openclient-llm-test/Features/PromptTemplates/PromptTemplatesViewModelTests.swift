@@ -17,7 +17,6 @@ final class PromptTemplatesViewModelTests: XCTestCase {
     var mockLoadTemplates: MockLoadPromptTemplatesUseCase!
     var mockSaveTemplate: MockSavePromptTemplateUseCase!
     var mockDeleteTemplate: MockDeletePromptTemplateUseCase!
-    var mockAppReviewManager: MockAppReviewManager!
     var notificationCenter: NotificationCenter!
 
     // MARK: - Setup
@@ -28,13 +27,11 @@ final class PromptTemplatesViewModelTests: XCTestCase {
         mockLoadTemplates = MockLoadPromptTemplatesUseCase()
         mockSaveTemplate = MockSavePromptTemplateUseCase()
         mockDeleteTemplate = MockDeletePromptTemplateUseCase()
-        mockAppReviewManager = MockAppReviewManager()
         notificationCenter = NotificationCenter()
         sut = PromptTemplatesViewModel(
             loadTemplatesUseCase: mockLoadTemplates,
             saveTemplateUseCase: mockSaveTemplate,
             deleteTemplateUseCase: mockDeleteTemplate,
-            appReviewManager: mockAppReviewManager,
             notificationCenter: notificationCenter
         )
     }
@@ -44,7 +41,6 @@ final class PromptTemplatesViewModelTests: XCTestCase {
         mockLoadTemplates = nil
         mockSaveTemplate = nil
         mockDeleteTemplate = nil
-        mockAppReviewManager = nil
         notificationCenter = nil
 
         try await super.tearDown()
@@ -157,7 +153,6 @@ final class PromptTemplatesViewModelTests: XCTestCase {
         XCTAssertEqual(mockSaveTemplate.savedTemplates.count, 1)
         XCTAssertEqual(mockSaveTemplate.savedTemplates.first?.title, "New")
         XCTAssertFalse(mockSaveTemplate.savedTemplates.first?.isBuiltIn ?? true)
-        XCTAssertEqual(mockAppReviewManager.requestReviewCallCount, 1)
     }
 
     func test_send_saveTapped_newTemplate_reloadsAfterSave() async {
@@ -188,7 +183,6 @@ final class PromptTemplatesViewModelTests: XCTestCase {
         XCTAssertEqual(mockSaveTemplate.savedTemplates.first?.createdAt, existing.createdAt)
         XCTAssertGreaterThan(mockSaveTemplate.savedTemplates.first?.updatedAt ?? .distantPast, existing.updatedAt)
         XCTAssertEqual(mockSaveTemplate.savedTemplates.first?.title, "Updated")
-        XCTAssertEqual(mockAppReviewManager.requestReviewCallCount, 0)
     }
 
     func test_send_saveTapped_whenSaveFails_setsErrorMessage() async {
@@ -209,7 +203,6 @@ final class PromptTemplatesViewModelTests: XCTestCase {
             return XCTFail("Expected loaded state")
         }
         XCTAssertEqual(loadedState.errorMessage, "Save failed")
-        XCTAssertEqual(mockAppReviewManager.requestReviewCallCount, 0)
     }
 
     // MARK: - Tests — deleteTapped

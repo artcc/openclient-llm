@@ -478,18 +478,6 @@ private extension ChatViewModel {
         )
         state = .loaded(finalState)
         LogManager.success("performAgentStreaming completed model=\(modelId)")
-        streamingBackgroundUseCase.update(.saving)
-        let didPersist = await persistConversation()
-        guard !Task.isCancelled, isActiveStream(assistantId) else { return }
-        let didComplete = isPrivateChat || didPersist
-        if didComplete {
-            if streamingBackgroundUseCase.shouldSendCompletionNotification {
-                notifyStreamingCompletedUseCase.execute()
-            }
-        } else {
-            scheduleConversationPersistence()
-        }
-        streamingBackgroundUseCase.end(success: didComplete)
-        completeActiveStream(assistantId)
+        await finishSuccessfulResponse(assistantId)
     }
 }

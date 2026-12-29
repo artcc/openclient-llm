@@ -6,47 +6,69 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
-import StoreKit
-#if os(iOS)
-import UIKit
-#elseif os(macOS)
-import AppKit
-#endif
-
-// MARK: - AppReviewManagerProtocol
+import Foundation
 
 @MainActor
 protocol AppReviewManagerProtocol {
-    func requestReview()
+    var responseCount: Int { get }
+    var activeDays: Int { get }
+    var lastRequest: Date? { get }
+    var lastVersion: String? { get }
+    var hasRequestedReview: Bool { get }
+    var hasPresentedNews: Bool { get }
+    func recordResponse(at date: Date)
+    func recordRequest(at date: Date, version: String)
 }
 
-// MARK: - AppReviewManager
-
 @MainActor
-struct AppReviewManager: AppReviewManagerProtocol {
-    // MARK: - Public functions
+final class AppReviewManager: AppReviewManagerProtocol {
+    private enum Key: String, CaseIterable {
+        case responses = "appReview.responses"
+        case activeDays = "appReview.activeDays"
+        case lastActiveDay = "appReview.lastActiveDay"
+        case lastRequest = "appReview.lastRequest"
+        case lastVersion = "appReview.lastVersion"
+    }
 
-    func requestReview() {
-        guard !Constants.App.isMacOSDMG else { return }
-        let session = LaunchAnnouncementSession.shared
-        guard session.presentation != .whatsNew else { return }
-#if os(iOS)
-        guard let scene = UIApplication.shared.connectedScenes
-            .compactMap({ $0 as? UIWindowScene })
-            .first(where: { $0.activationState == .foregroundActive }) else {
-            LogManager.warning("App review request skipped: no active window scene")
-            return
+    private let defaults: UserDefaults
+    private let session: LaunchAnnouncementSession
+    private let timeZone: TimeZone
+
+    var responseCount: Int { defaults.integer(forKey: Key.responses.rawValue) }
+    var activeDays: Int { defaults.integer(forKey: Key.activeDays.rawValue) }
+    var lastRequest: Date? { defaults.object(forKey: Key.lastRequest.rawValue) as? Date }
+    var lastVersion: String? { defaults.string(forKey: Key.lastVersion.rawValue) }
+    var hasRequestedReview: Bool { session.hasRequestedReview }
+    var hasPresentedNews: Bool { session.presentation == .whatsNew }
+
+    init(
+        defaults: UserDefaults = .standard,
+        session: LaunchAnnouncementSession = .shared,
+        timeZone: TimeZone = .autoupdatingCurrent
+    ) {
+        self.defaults = defaults
+        self.session = session
+        self.timeZone = timeZone
+    }
+
+    static func reset(in defaults: UserDefaults) {
+        for key in Key.allCases {
+            defaults.removeObject(forKey: key.rawValue)
         }
-        session.hasRequestedReview = true
-        AppStore.requestReview(in: scene)
-#elseif os(macOS)
-        guard let viewController = (NSApplication.shared.keyWindow ?? NSApplication.shared.mainWindow)?
-            .contentViewController else {
-            LogManager.warning("App review request skipped: no active view controller")
-            return
+    }
+
+    func recordResponse(at date: Date) {
+        let today = date.formatted(Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day())
+        if today > (defaults.string(forKey: Key.lastActiveDay.rawValue) ?? "") {
+            defaults.set(activeDays + 1, forKey: Key.activeDays.rawValue)
+            defaults.set(today, forKey: Key.lastActiveDay.rawValue)
         }
+        defaults.set(responseCount + 1, forKey: Key.responses.rawValue)
+    }
+
+    func recordRequest(at date: Date, version: String) {
         session.hasRequestedReview = true
-        AppStore.requestReview(in: viewController)
-#endif
+        defaults.set(date, forKey: Key.lastRequest.rawValue)
+        defaults.set(version, forKey: Key.lastVersion.rawValue)
     }
 }
