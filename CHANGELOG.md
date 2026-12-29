@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.8.15-build-171] - Unreleased
+## [1.8.15-build-173] - 2026-12-30
 
 ### Added
 
@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Appearance shows Theme first and sorts the remaining settings and color options alphabetically in the app’s language, with Custom last in the bubble color menu.
 - Message Bubble Color now uses an outlined speech bubble icon in Settings → Appearance.
+- Appearance now uses standard Settings icon sizes on iOS and iPadOS, with a smaller app icon preview that scales with Dynamic Type.
 - Automatic App Store review requests now appear only on return to chat history after 10 successful replies across at least 3 days, at most once per version and at least 120 days apart.
 - Refactored ViewModels to access 13 Managers through injected UseCases.
 - UseCases now accept protocol-backed services for notification permissions, haptic feedback, audio playback and on-device model resets.
