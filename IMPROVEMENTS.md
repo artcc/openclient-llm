@@ -5,7 +5,7 @@ defines the dependency rules for new code.
 
 ## Manager migration
 
-**3 of 13 complete · 10 pending.** Migrate one explicitly approved Manager at a time. Update its row and the totals
+**6 of 13 complete · 7 pending.** Migrate one explicitly approved Manager at a time. Update its row and the totals
 after verification. The order below is advisory. Wait for explicit approval before starting the next migration.
 
 Counts refer to distinct ViewModels with direct access, including extensions, protocol dependencies and static calls.
@@ -17,9 +17,9 @@ The tracker covers ViewModel dependencies; a completed row does not imply the en
 | 1 | `AppIconManager` | Complete | 0 | — | Settings loads and changes icons through `ManageAppIconUseCase`. |
 | 2 | `CloudSyncManager` | Complete | 0 | — | Removed the unused Settings injection. Existing sync coordination and UseCases are unchanged. |
 | 3 | `AppReviewManager` | Complete | 0 | — | Chat and Home use `ManageAppReviewUseCase` for saved replies and per-window requests with shared limits. |
-| 4 | `ShortcutManager` | Pending · Direct | 1 | Home | Observe and consume pending shortcuts. |
-| 5 | `ShareManager` | Pending · Direct | 1 | Home | Handle incoming shares and copy attachments before clearing the inbox. |
-| 6 | `URLSchemeManager` | Pending · Direct | 1 | Home | Consume deep links and preserve resolved conversations. |
+| 4 | `ShortcutManager` | Complete | 0 | — | Home observes and consumes shortcuts through `ManageShortcutsUseCase`, including search from deep links. |
+| 5 | `ShareManager` | Complete | 0 | — | `ReceiveShareUseCase` delivers content to the destination chat and copies attachments before clearing the inbox. |
+| 6 | `URLSchemeManager` | Complete | 0 | — | `ResolveURLSchemeUseCase` routes deep links, matches resolved conversations and binds prefilled text to its chat. |
 | 7 | `RemoteConfigManager` | Pending · Direct | 2 | Launch, Settings | Load remote configuration and resolve announcements and feature availability. |
 | 8 | `UserProfileManager` | Pending · Mixed | 2 | Settings, UserProfile | Load, save and observe profiles; resolve sync conflicts. |
 | 9 | `MemoryManager` | Pending · Mixed | 2 | Chat, Memory | Manage memory items, synchronization and agent tools. |

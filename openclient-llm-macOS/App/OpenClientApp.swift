@@ -53,9 +53,6 @@ private struct MainWindowContent: View {
                     openWindow(id: "main")
                 }
             }
-            .onOpenURL { url in
-                guard let action = URLSchemeParser.parse(url) else { return }
-                URLSchemeManager.shared.pendingAction = action
-            }
+            .onOpenURL { url in appDelegate.handle(url: url) }
     }
 }

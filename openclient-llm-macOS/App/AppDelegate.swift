@@ -32,6 +32,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func handle(url: URL) {
+        guard let action = URLSchemeParser.parse(url) else { return }
+        URLSchemeManager.shared.pendingAction = action
+    }
+
     func applyTheme(_ theme: AppTheme) {
         NSApp.appearance = switch theme {
         case .system: nil

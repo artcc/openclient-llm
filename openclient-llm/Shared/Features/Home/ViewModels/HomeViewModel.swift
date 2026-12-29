@@ -17,14 +17,11 @@ final class HomeViewModel {
         case viewAppeared
         case newChatShortcutTriggered
         case newPrivateChatShortcutTriggered
-        case shortcutActionConsumed
         case privateChatRequestConsumed
         case spotlightConversationRequested(UUID)
         case pendingConversationConsumed
         case shareItemReceived
-        case shareItemConsumed
         case urlSchemeActionReceived
-        case urlSchemeTextConsumed
     }
 
     enum ReviewEvent {
@@ -34,30 +31,29 @@ final class HomeViewModel {
     }
 
     private(set) var pendingConversation: Conversation?
-    private(set) var pendingShareItem: ShareExtensionItem?
-    private(set) var pendingURLSchemeText: String?
+    @ObservationIgnored private(set) var conversationLookup: Task<Void, Never>?
     private(set) var isPrivateChatRequested: Bool = false
 
     var pendingReviewRequestID: UUID? { manageAppReviewUseCase.pendingRequestID }
 
     var pendingShortcutAction: ShortcutAction? {
-        shortcutManager.pendingAction
+        manageShortcutsUseCase.pendingAction
     }
 
     var hasPendingShare: Bool {
-        shareManager.hasPendingShare
+        receiveShareUseCase.hasPendingShare
     }
 
     var pendingURLSchemeAction: URLSchemeAction? {
-        urlSchemeManager.pendingAction
+        resolveURLSchemeUseCase.pendingAction
     }
 
     private let getSelectedModelUseCase: GetSelectedModelUseCaseProtocol
     private let loadConversationsUseCase: LoadConversationsUseCaseProtocol
     private let manageAppReviewUseCase: ManageAppReviewUseCaseProtocol
-    private let shortcutManager: ShortcutManager
-    private let shareManager: ShareManager
-    private let urlSchemeManager: URLSchemeManager
+    private let manageShortcutsUseCase: ManageShortcutsUseCaseProtocol
+    private let receiveShareUseCase: ReceiveShareUseCaseProtocol
+    private let resolveURLSchemeUseCase: ResolveURLSchemeUseCaseProtocol
     private let checkNotificationPermissionUseCase: NotificationStatusCheckProtocol
     private let notificationPermissionUseCase: NotificationPermissionUseCaseProtocol
 
@@ -67,18 +63,18 @@ final class HomeViewModel {
         getSelectedModelUseCase: GetSelectedModelUseCaseProtocol = GetSelectedModelUseCase(),
         loadConversationsUseCase: LoadConversationsUseCaseProtocol = LoadConversationsUseCase(),
         manageAppReviewUseCase: ManageAppReviewUseCaseProtocol = ManageAppReviewUseCase(),
-        shortcutManager: ShortcutManager = .shared,
-        shareManager: ShareManager = .shared,
-        urlSchemeManager: URLSchemeManager = .shared,
+        manageShortcutsUseCase: ManageShortcutsUseCaseProtocol = ManageShortcutsUseCase(),
+        receiveShareUseCase: ReceiveShareUseCaseProtocol = ReceiveShareUseCase(),
+        resolveURLSchemeUseCase: ResolveURLSchemeUseCaseProtocol = ResolveURLSchemeUseCase(),
         checkNotificationPermissionUseCase: NotificationStatusCheckProtocol = CheckNotificationPermissionUseCase(),
         notificationPermissionUseCase: NotificationPermissionUseCaseProtocol = NotificationPermissionUseCase()
     ) {
         self.getSelectedModelUseCase = getSelectedModelUseCase
         self.loadConversationsUseCase = loadConversationsUseCase
         self.manageAppReviewUseCase = manageAppReviewUseCase
-        self.shortcutManager = shortcutManager
-        self.shareManager = shareManager
-        self.urlSchemeManager = urlSchemeManager
+        self.manageShortcutsUseCase = manageShortcutsUseCase
+        self.receiveShareUseCase = receiveShareUseCase
+        self.resolveURLSchemeUseCase = resolveURLSchemeUseCase
         self.checkNotificationPermissionUseCase = checkNotificationPermissionUseCase
         self.notificationPermissionUseCase = notificationPermissionUseCase
     }
@@ -91,23 +87,23 @@ final class HomeViewModel {
             checkNotificationPermissionIfNeeded()
         case .newChatShortcutTriggered, .newPrivateChatShortcutTriggered:
             handleChatShortcut(event)
-        case .shortcutActionConsumed:
-            shortcutManager.pendingAction = nil
         case .privateChatRequestConsumed:
             isPrivateChatRequested = false
         case .spotlightConversationRequested(let id):
-            resolveSpotlightConversation(id: id)
+            lookupConversation(id: id)
         case .pendingConversationConsumed:
             pendingConversation = nil
         case .shareItemReceived:
             resolveShareItem()
-        case .shareItemConsumed:
-            pendingShareItem = nil
         case .urlSchemeActionReceived:
             resolveURLSchemeAction()
-        case .urlSchemeTextConsumed:
-            pendingURLSchemeText = nil
         }
+    }
+
+    func consumeShortcut() -> ShortcutAction? {
+        guard let action = manageShortcutsUseCase.consume() else { return nil }
+        conversationLookup?.cancel()
+        return action
     }
 
     func send(_ event: ReviewEvent) {
@@ -130,10 +126,13 @@ final class HomeViewModel {
         initialFolderID: UUID?,
         skills: SkillCatalog
     ) -> ChatViewModel {
-        ChatViewModel(
+        let inputs: [ConsumeChatInputUseCaseProtocol] = [receiveShareUseCase, resolveURLSchemeUseCase]
+        let input = inputs.first { $0.destinationID == conversation.id }
+        return ChatViewModel(
             conversation: conversation,
-            initialFolderID: pendingShareItem == nil && pendingURLSchemeText == nil ? initialFolderID : nil,
+            initialFolderID: input == nil ? initialFolderID : nil,
             manageAppReviewUseCase: manageAppReviewUseCase,
+            consumeChatInputUseCase: input,
             skills: skills
         )
     }
@@ -159,42 +158,36 @@ private extension HomeViewModel {
         }
     }
 
-    func resolveSpotlightConversation(id: UUID) {
-        Task {
-            guard let conversations = try? await loadConversationsUseCase.execute(),
-                  let conversation = conversations.first(where: { $0.id == id }) else { return }
-            pendingConversation = conversation
+    func lookupConversation(id: UUID) {
+        conversationLookup?.cancel()
+        conversationLookup = Task { [weak self, loadConversationsUseCase] in
+            guard !Task.isCancelled,
+                  let conversation = try? await loadConversationsUseCase.conversation(id: id),
+                  !Task.isCancelled else { return }
+            self?.pendingConversation = conversation
         }
     }
 
     func resolveShareItem() {
-        shareManager.hasPendingShare = false
-        let modelId = getSelectedModelUseCase.execute()
-        pendingShareItem = try? ShareExtensionStore.load()
-        pendingConversation = Conversation(modelId: modelId)
+        guard hasPendingShare else { return }
+        conversationLookup?.cancel()
+        let conversation = Conversation(modelId: getSelectedModelUseCase.execute())
+        receiveShareUseCase.receive(for: conversation.id)
+        pendingConversation = conversation
     }
 
     func resolveURLSchemeAction() {
-        guard let action = urlSchemeManager.pendingAction else { return }
-        urlSchemeManager.pendingAction = nil
-        let resolvedConversation = urlSchemeManager.pendingResolvedConversation
-        urlSchemeManager.pendingResolvedConversation = nil
-        let modelId = getSelectedModelUseCase.execute()
-        switch action {
-        case .newChat:
-            pendingConversation = Conversation(modelId: modelId)
+        guard let destination = resolveURLSchemeUseCase.consumeAction() else { return }
+        conversationLookup?.cancel()
+        switch destination {
+        case .newChat(let id):
+            pendingConversation = Conversation(id: id, modelId: getSelectedModelUseCase.execute())
         case .search:
-            shortcutManager.pendingAction = .search
-        case .chat(let text, let url):
-            let parts = [text, url].compactMap { $0 }.filter { !$0.isEmpty }
-            pendingURLSchemeText = parts.isEmpty ? nil : parts.joined(separator: "\n")
-            pendingConversation = Conversation(modelId: modelId)
-        case .conversation(let id):
-            if let resolvedConversation, resolvedConversation.id == id {
-                pendingConversation = resolvedConversation
-            } else {
-                resolveSpotlightConversation(id: id)
-            }
+            manageShortcutsUseCase.requestSearch()
+        case .conversation(let conversation):
+            pendingConversation = conversation
+        case .lookup(let id):
+            lookupConversation(id: id)
         }
     }
 }

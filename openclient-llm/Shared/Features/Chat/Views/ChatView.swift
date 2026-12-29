@@ -37,12 +37,8 @@ struct ChatView: View {
 
     private let conversationInput: ChatConversationInput?
     var isPrivateChat: Bool
-    var shareItem: ShareExtensionItem?
-    var urlSchemeText: String?
     var onConversationUpdated: (() -> Void)?
     var onForkCreated: ((Conversation) -> Void)?
-    var onShareItemProcessed: (() -> Void)?
-    var onURLSchemeTextProcessed: (() -> Void)?
     var isMenuBarPresentation: Bool
     var presentsMCPAuthorization: Bool
 
@@ -51,15 +47,11 @@ struct ChatView: View {
     init(
         conversation: Conversation? = nil,
         isPrivateChat: Bool = false,
-        shareItem: ShareExtensionItem? = nil,
-        urlSchemeText: String? = nil,
         isMenuBarPresentation: Bool = false,
         presentsMCPAuthorization: Bool = true,
         viewModel: ChatViewModel? = nil,
         onConversationUpdated: (() -> Void)? = nil,
-        onForkCreated: ((Conversation) -> Void)? = nil,
-        onShareItemProcessed: (() -> Void)? = nil,
-        onURLSchemeTextProcessed: (() -> Void)? = nil
+        onForkCreated: ((Conversation) -> Void)? = nil
     ) {
         _viewModel = State(initialValue: viewModel ?? (
             isPrivateChat
@@ -68,14 +60,10 @@ struct ChatView: View {
         ))
         conversationInput = conversation.map(ChatConversationInput.init)
         self.isPrivateChat = isPrivateChat
-        self.shareItem = shareItem
-        self.urlSchemeText = urlSchemeText
         self.isMenuBarPresentation = isMenuBarPresentation
         self.presentsMCPAuthorization = presentsMCPAuthorization
         self.onConversationUpdated = onConversationUpdated
         self.onForkCreated = onForkCreated
-        self.onShareItemProcessed = onShareItemProcessed
-        self.onURLSchemeTextProcessed = onURLSchemeTextProcessed
     }
 
     // MARK: - View
@@ -183,16 +171,6 @@ private extension ChatView {
             viewModel.onConversationUpdated = onConversationUpdated
             viewModel.onForkCreated = onForkCreated
             viewModel.send(.viewAppeared)
-            await processShareItemIfNeeded(
-                viewModel: viewModel,
-                shareItem: shareItem,
-                onShareItemProcessed: onShareItemProcessed
-            )
-            await processURLSchemeTextIfNeeded(
-                viewModel: viewModel,
-                urlSchemeText: urlSchemeText,
-                onURLSchemeTextProcessed: onURLSchemeTextProcessed
-            )
         }
         .onChange(of: conversationInput?.revision) {
             if let conversation = conversationInput?.conversation {
@@ -276,16 +254,6 @@ private extension ChatView {
             viewModel.onConversationUpdated = onConversationUpdated
             viewModel.onForkCreated = onForkCreated
             viewModel.send(.viewAppeared)
-            await processShareItemIfNeeded(
-                viewModel: viewModel,
-                shareItem: shareItem,
-                onShareItemProcessed: onShareItemProcessed
-            )
-            await processURLSchemeTextIfNeeded(
-                viewModel: viewModel,
-                urlSchemeText: urlSchemeText,
-                onURLSchemeTextProcessed: onURLSchemeTextProcessed
-            )
         }
         .onChange(of: conversationInput?.revision) {
             if let conversation = conversationInput?.conversation {

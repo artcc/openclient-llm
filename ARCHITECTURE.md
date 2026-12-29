@@ -268,6 +268,17 @@ profile, memories and custom prompt templates. On-device inference uses the same
 Conversation backups and sync carry the model ID, never downloaded weights, runtime caches or tool consent.
 Opening restored history does not trigger a model download.
 
+## Home Navigation
+
+Platform delegates and App Intents publish shortcuts to `ShortcutManager`. Home observes and consumes each pending
+action through `ManageShortcutsUseCase`. SwiftUI handles the platform-specific search presentation.
+
+`ResolveURLSchemeUseCase` consumes deep links from `URLSchemeManager`, including conversations handed off by
+the macOS menu bar. Home reuses a matching conversation or looks it up by ID through `LoadConversationsUseCase`,
+as it does for Spotlight. Search uses the shortcut flow. For prefilled chats and shares, Home passes the matching
+`ConsumeChatInputUseCaseProtocol` implementation to Chat. Only the destination chat consumes the input when its
+composer is ready. Neither flow sends a message automatically.
+
 ## Share Extension Data Flow
 
 ```text
@@ -282,17 +293,14 @@ openclient://share → SceneDelegate.handle(url:)
 
 HomeView.onChange(hasPendingShare)
     └── HomeViewModel.send(.shareItemReceived)
-            ├── ShareExtensionStore.load()   → reads JSON
-            ├── pendingShareItem = item
-            └── pendingConversation = Conversation(modelId: ...)
+            ├── Create a conversation with the selected model
+            ├── ReceiveShareUseCase → ShareManager → ShareExtensionStore.load()
+            └── Bind the item to the new conversation ID and publish pendingConversation
 
 HomeView.onChange(pendingConversation)
-    └── ChatView(shareItem: item)
-            └── .task → processShareItemIfNeeded()
-                    ├── viewModel.send(.inputChanged(text/url))
-                    ├── viewModel.prepareSharedAttachments(...) → copies bytes before clearing the inbox
-                    ├── ShareExtensionStore.clear()
-                    └── HomeViewModel.send(.shareItemConsumed)
+    └── HomeViewModel.makeChatViewModel → ChatViewModel.publishInitialState
+            ├── ReceiveShareUseCase.consume(for:) → copy attachment bytes and clear the matching item
+            └── Apply text or URL and prepare attachments in the destination composer
 ```
 
 On iOS and iPadOS, `SendFileToChatIntent` writes the same App Group payload and sets `hasPendingShare` directly.

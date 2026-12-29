@@ -129,9 +129,8 @@ struct HomeView: View {
             viewModel.send(.pendingConversationConsumed)
         }
         .onChange(of: viewModel.pendingShortcutAction, initial: true) {
-            guard let action = viewModel.pendingShortcutAction else { return }
+            guard let action = viewModel.consumeShortcut() else { return }
             handleShortcutAction(action)
-            viewModel.send(.shortcutActionConsumed)
         }
 #if os(iOS)
         .onChange(of: viewModel.hasPendingShare, initial: true) {
@@ -407,8 +406,6 @@ private extension HomeView {
         let folderID = newChatPlacement?.conversationID == conversation.id ? newChatPlacement?.folderID : nil
         return ChatView(
             conversation: conversation,
-            shareItem: viewModel.pendingShareItem,
-            urlSchemeText: viewModel.pendingURLSchemeText,
             viewModel: viewModel.makeChatViewModel(for: conversation, initialFolderID: folderID, skills: .shared),
             onForkCreated: { fork in
                 guard selectedConversation?.id == conversation.id, !isPrivateChatActive else { return }
@@ -416,9 +413,7 @@ private extension HomeView {
                 guard selectedTab == .chats, !isSidebarSearchActive else { return }
 #endif
                 openConversation(fork)
-            },
-            onShareItemProcessed: { viewModel.send(.shareItemConsumed) },
-            onURLSchemeTextProcessed: { viewModel.send(.urlSchemeTextConsumed) }
+            }
         )
         .id(conversation.id)
     }

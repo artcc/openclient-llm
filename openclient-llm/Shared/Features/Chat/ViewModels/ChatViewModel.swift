@@ -62,6 +62,7 @@ final class ChatViewModel {
     var onForkCreated: ((Conversation) -> Void)?
     let isPrivateChat: Bool
     let manageAppReviewUseCase: ManageAppReviewUseCaseProtocol?
+    let consumeChatInputUseCase: ConsumeChatInputUseCaseProtocol?
     @ObservationIgnored var reviewAttempt: (id: UUID, initialAttachmentCount: Int)?
     let draftStore: ChatDraftStore
     var editingText: String?
@@ -154,6 +155,7 @@ final class ChatViewModel {
         initialFolderID: UUID? = nil,
         isPrivateChat: Bool = false,
         manageAppReviewUseCase: ManageAppReviewUseCaseProtocol? = nil,
+        consumeChatInputUseCase: ConsumeChatInputUseCaseProtocol? = nil,
         skills: SkillCatalog = SkillCatalog(),
         draftStore: ChatDraftStore = .shared,
         state: State = .loading,
@@ -199,6 +201,7 @@ final class ChatViewModel {
         }
         self.isPrivateChat = isPrivateChat
         self.manageAppReviewUseCase = isPrivateChat ? nil : manageAppReviewUseCase
+        self.consumeChatInputUseCase = isPrivateChat ? nil : consumeChatInputUseCase
         self.skills = skills
         self.draftStore = draftStore
         self.fetchModelsUseCase = fetchModelsUseCase

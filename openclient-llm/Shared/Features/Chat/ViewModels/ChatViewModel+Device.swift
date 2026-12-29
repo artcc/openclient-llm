@@ -103,6 +103,9 @@ extension ChatViewModel {
         pendingConversation = nil
         restoreDraft(in: &current)
         state = .loaded(current)
+        if let input = consumeChatInputUseCase?.consume(for: current.chatID) {
+            applySharedInput(input)
+        }
         if error != nil { scheduleErrorDismiss() }
     }
 
