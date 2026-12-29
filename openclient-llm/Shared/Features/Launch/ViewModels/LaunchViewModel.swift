@@ -69,7 +69,7 @@ final class LaunchViewModel {
         attachmentMigrationUseCase: AttachmentMigrationUseCaseProtocol = AttachmentMigrationUseCase(),
         loadRemoteConfigUseCase: LoadRemoteConfigUseCaseProtocol = LoadRemoteConfigUseCase(),
         isMacOSDMG: Bool = Constants.App.isMacOSDMG,
-        isTipJarAvailable: Bool = RevenueCatManager.isConfigured,
+        manageSupporterUseCase: ManageSupporterUseCaseProtocol = ManageSupporterUseCase(),
         settingsManager: SettingsManagerProtocol = SettingsManager(),
         announcementSession: LaunchAnnouncementSession = .shared,
         currentVersion: String? = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
@@ -84,7 +84,7 @@ final class LaunchViewModel {
         self.attachmentMigrationUseCase = attachmentMigrationUseCase
         self.loadRemoteConfigUseCase = loadRemoteConfigUseCase
         self.isMacOSDMG = isMacOSDMG
-        self.isTipJarAvailable = isTipJarAvailable
+        self.isTipJarAvailable = manageSupporterUseCase.isTipJarAvailable
         self.settingsManager = settingsManager
         self.announcementSession = announcementSession
         self.currentVersion = currentVersion

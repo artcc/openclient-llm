@@ -179,11 +179,11 @@ final class SettingsViewModel {
         notificationPermissionUseCase: NotificationPermissionUseCaseProtocol = NotificationPermissionUseCase(),
         manageAppIconUseCase: ManageAppIconUseCaseProtocol = ManageAppIconUseCase(),
         loadRemoteConfigUseCase: LoadRemoteConfigUseCaseProtocol = LoadRemoteConfigUseCase(),
-        isTipJarAvailable: Bool = RevenueCatManager.isConfigured
+        manageSupporterUseCase: ManageSupporterUseCaseProtocol = ManageSupporterUseCase()
     ) {
         self.state = state
         self.logUseCase = logUseCase
-        self.supporter = SupporterViewModel(logUseCase: logUseCase)
+        self.supporter = SupporterViewModel(logUseCase: logUseCase, manageSupporterUseCase: manageSupporterUseCase)
         self.saveServerConfigurationUseCase = saveServerConfigurationUseCase
         self.testServerConnectionUseCase = testServerConnectionUseCase
         self.checkLiteLLMHealthUseCase = checkLiteLLMHealthUseCase
@@ -202,7 +202,7 @@ final class SettingsViewModel {
         self.notificationPermissionUseCase = notificationPermissionUseCase
         self.manageAppIconUseCase = manageAppIconUseCase
         self.loadRemoteConfigUseCase = loadRemoteConfigUseCase
-        self.isTipJarAvailable = isTipJarAvailable
+        self.isTipJarAvailable = manageSupporterUseCase.isTipJarAvailable
         observeMCPToolSettingsChanges()
     }
 

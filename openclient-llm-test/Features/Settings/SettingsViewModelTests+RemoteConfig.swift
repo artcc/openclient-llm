@@ -35,6 +35,28 @@ extension SettingsViewModelTests {
         XCTAssertEqual(mockRemoteConfigManager.loadCallCount, 1)
     }
 
+    func test_send_tipJarEnabled_observesLatestSupporterPlan() async {
+        let monthly = SupporterStatus(
+            requestDate: .distantPast,
+            activeProductID: "com.artcc.openclient.support.monthly",
+            expirationDate: .distantFuture
+        )
+        let annual = SupporterStatus(
+            requestDate: .now,
+            activeProductID: "com.artcc.openclient.support.annual",
+            expirationDate: .distantFuture
+        )
+        mockRemoteConfigManager.currentConfig = .stub(isTipJarEnabled: true)
+        sut = makeSettingsViewModel(isTipJarAvailable: true, observedStatuses: [monthly, annual])
+
+        sut.send(.viewAppeared)
+        await sut.supporter.observe()
+
+        guard case .loaded(let state) = sut.state else { return XCTFail("Expected loaded settings") }
+        XCTAssertTrue(state.isTipJarEnabled)
+        XCTAssertEqual(sut.supporter.plan, .annual)
+    }
+
     func test_send_tipJarUnavailableLocally_remoteConfigCannotEnableIt() {
         mockRemoteConfigManager.currentConfig = .stub(isTipJarEnabled: true)
         sut = makeSettingsViewModel(isTipJarAvailable: false)

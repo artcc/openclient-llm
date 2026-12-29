@@ -150,6 +150,10 @@ offering and delegates purchases and restoration to RevenueCat, which owns trans
 | **Manager** | Encapsulates shared services such as storage, device access, sync, routing and SDK integration behind the UseCase boundary. |
 | **APIClient** | Sends requests and streams responses from the configured LiteLLM/OpenAI-compatible server using `URLSession`. |
 
+Launch and Settings check local Tip Jar availability through `ManageSupporterUseCase`. Settings and the Tip Jar
+share a `SupporterViewModel` that refreshes and observes subscription status through this UseCase.
+`PurchaseTipUseCase` handles the catalog, purchases and restoration through `TipJarManager`.
+
 `LaunchViewModel` loads Remote Config through `LoadRemoteConfigUseCase`. `SettingsViewModel` uses the same
 UseCase to read the latest Tip Jar, feedback and icon pack options without triggering a fetch. It passes the
 icon packs to `ManageAppIconUseCase`, which resolves visible categories and handles icon changes through `AppIconManager`.

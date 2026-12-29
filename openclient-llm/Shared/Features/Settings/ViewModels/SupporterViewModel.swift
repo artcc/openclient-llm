@@ -25,7 +25,7 @@ final class SupporterViewModel {
     private var lastOfflineRequestDate: Date?
     private(set) var state: State = .checking
     private let logUseCase: LogUseCaseProtocol
-    private let fetch: @MainActor (Bool) async throws -> SupporterStatus
+    private let manageSupporterUseCase: ManageSupporterUseCaseProtocol
 
     var expirationDate: Date? { status?.expirationDate }
     var plan: SupporterStatus.Plan? {
@@ -37,16 +37,16 @@ final class SupporterViewModel {
 
     init(
         logUseCase: LogUseCaseProtocol = LogUseCase(),
-        fetch: @escaping @MainActor (Bool) async throws -> SupporterStatus = RevenueCatManager.fetchSupporterStatus
+        manageSupporterUseCase: ManageSupporterUseCaseProtocol = ManageSupporterUseCase()
     ) {
         self.logUseCase = logUseCase
-        self.fetch = fetch
+        self.manageSupporterUseCase = manageSupporterUseCase
     }
 
     // MARK: - Input functions
 
     func observe() async {
-        await RevenueCatManager.observeSupporterStatus { update in
+        await manageSupporterUseCase.observe { update in
             apply(update, fromObservation: true)
         }
     }
@@ -57,10 +57,10 @@ final class SupporterViewModel {
         if expired || plan == nil { state = .checking }
         do {
             let needsFreshData = forceRefresh || expired
-            var latest = try await fetch(needsFreshData)
+            var latest = try await manageSupporterUseCase.fetch(forceRefresh: needsFreshData)
             if !needsFreshData, let expiration = latest.expirationDate, expiration <= .now {
                 try Task.checkCancellation()
-                latest = try await fetch(true)
+                latest = try await manageSupporterUseCase.fetch(forceRefresh: true)
             }
             guard !Task.isCancelled, !latest.isOffline || status == initialStatus else { return }
             if state == .checking, !latest.isOffline, let lastServerStatus,

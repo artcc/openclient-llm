@@ -51,7 +51,10 @@ final class SettingsViewModelTests: XCTestCase {
         sut = makeSettingsViewModel(isTipJarAvailable: true)
     }
 
-    func makeSettingsViewModel(isTipJarAvailable: Bool) -> SettingsViewModel {
+    func makeSettingsViewModel(
+        isTipJarAvailable: Bool,
+        observedStatuses: [SupporterStatus] = []
+    ) -> SettingsViewModel {
         SettingsViewModel(
             saveServerConfigurationUseCase: mockSaveServerConfig,
             testServerConnectionUseCase: mockTestConnection,
@@ -67,7 +70,9 @@ final class SettingsViewModelTests: XCTestCase {
             resetAppUseCase: mockResetUseCase,
             manageAppIconUseCase: ManageAppIconUseCase(manager: mockAppIconManager),
             loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
-            isTipJarAvailable: isTipJarAvailable
+            manageSupporterUseCase: MockManageSupporterUseCase(
+                isTipJarAvailable: isTipJarAvailable, observedStatuses: observedStatuses
+            )
         )
     }
 

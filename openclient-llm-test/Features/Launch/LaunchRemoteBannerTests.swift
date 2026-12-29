@@ -24,15 +24,19 @@ final class LaunchRemoteBannerTests: XCTestCase {
 
         mockRemoteConfigManager = MockRemoteConfigManager()
         mockSettingsManager = MockSettingsManager()
+        sut = makeViewModel(isTipJarAvailable: false)
+    }
+
+    private func makeViewModel(isTipJarAvailable: Bool) -> LaunchViewModel {
         let mockCheckOnboardingUseCase = MockCheckOnboardingUseCase()
         mockCheckOnboardingUseCase.result = true
-        sut = LaunchViewModel(
+        return LaunchViewModel(
             checkOnboardingUseCase: mockCheckOnboardingUseCase,
             resetAppDataUseCase: MockResetAppDataUseCase(),
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: MockAttachmentMigrationUseCase(),
             loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
-            isTipJarAvailable: false,
+            manageSupporterUseCase: MockManageSupporterUseCase(isTipJarAvailable: isTipJarAvailable),
             settingsManager: mockSettingsManager,
             announcementSession: LaunchAnnouncementSession(),
             currentVersion: "1.0.0",
@@ -55,6 +59,14 @@ final class LaunchRemoteBannerTests: XCTestCase {
         let banner = makeBanner(items: ["en": makeItem(title: "Support", action: .tip)])
 
         XCTAssertNil(sut.availableBanner(from: .stub(banner: banner)))
+    }
+
+    func test_availableBanner_tipJarAvailable_respectsRemoteSetting() {
+        sut = makeViewModel(isTipJarAvailable: true)
+        let banner = makeBanner(items: ["en": makeItem(title: "Support", action: .tip)])
+
+        XCTAssertEqual(sut.availableBanner(from: .stub(banner: banner))?.item.action, .tip)
+        XCTAssertNil(sut.availableBanner(from: .stub(banner: banner, isTipJarEnabled: false)))
     }
 
     func test_send_viewAppeared_activeBanner_usesCurrentLanguage() async {
