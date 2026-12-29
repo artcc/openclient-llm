@@ -83,7 +83,7 @@ private extension SettingsView {
             }
         }
         .sheet(isPresented: $isShowingVotice) {
-            Votice.feedbackView(theme: VoticeManager.feedbackTheme)
+            Votice.feedbackView(theme: .openClient)
         }
         .sheet(isPresented: $isShowingUserProfile) {
             UserProfileView()
@@ -459,6 +459,33 @@ private extension SettingsView {
         guard case .loaded(let loadedState) = viewModel.state else { return nil }
         return loadedState
     }
+}
+
+private extension VoticeTheme {
+    @MainActor static let openClient = VoticeTheme(
+        colors: Votice.createAdvancedTheme(
+            primaryColor: .appAccent,
+            secondaryColor: .secondary,
+            accentColor: .appAccent,
+            destructiveColor: .red,
+            successColor: .green,
+            warningColor: .orange,
+            inProgressColor: .indigo
+        ).colors,
+        typography: VoticeTypography(
+            largeTitle: .largeTitle,
+            title: .title,
+            title2: .title2,
+            title3: .poppins(.semiBold, size: 20, relativeTo: .title3),
+            headline: .headline,
+            subheadline: .subheadline,
+            body: .body,
+            callout: .callout,
+            footnote: .footnote,
+            caption: .caption,
+            caption2: .caption2
+        )
+    )
 }
 
 #Preview { SettingsView(viewModel: SettingsViewModel()) }
