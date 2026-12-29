@@ -28,8 +28,7 @@ then update both in the same change. If intent remains unclear, stop and ask for
 - Preserve the architecture, conventions, and nearby implementation patterns unless the task explicitly changes them.
 - Keep applicable specs synchronized whenever behavior, compatibility, architecture, or a documented invariant changes.
   Do not leave a known mismatch for a later documentation pass.
-- Keep pending improvements and technical debt in `IMPROVEMENTS.md`, not in specifications. Specs contain only current
-  contracts and guidance.
+- Keep specifications focused on current contracts and guidance. Exclude pending improvements and technical debt.
 - Do not discard, overwrite, or reformat unrelated user changes. Limit edits to the requested scope.
 - Do not add or update dependencies without explicit permission. Read package declarations from the Xcode project rather
   than duplicating their inventory here.
@@ -96,21 +95,31 @@ scope is expressible by path. Update this table when adding or removing a spec.
 - Cross-target App Group models and stores must retain intentional target membership and compatible persisted formats.
 - Follow [Layering](specs/architecture.instructions.md#layering): View → ViewModel → UseCase. Views and ViewModels
   must not access Managers, Repositories or infrastructure directly. Inject protocol-backed UseCases into ViewModels.
-- Treat legacy direct access as technical debt. Follow [Incremental migration](specs/architecture.instructions.md#incremental-migration)
-  and migrate only the explicitly approved Manager. Update [the tracker](IMPROVEMENTS.md#manager-migration) after verification.
+- Follow [Incremental migration](specs/architecture.instructions.md#incremental-migration) for legacy dependencies.
+  Keep migrations within the explicitly approved scope.
 - ViewModels use `@Observable`, remain explicitly `@MainActor`, own asynchronous state mutation, and generally receive UI
   events through `send(_:)`. Do not introduce `ObservableObject` or `@Published`.
 - `SettingsManager` is the app-facing settings facade: its credential and authorization-scope APIs delegate to
   `KeychainManager`, while non-sensitive preferences use `UserDefaults`. Preserve that storage boundary.
 
+## Code Review
+
+- Check the agreed scope for regressions, unintended behavior changes, and verifiable bugs, including pre-existing
+  defects. Distinguish new defects from existing ones and intentional changes.
+- For each finding, identify the trigger, expected behavior and actual impact. Verify it with a failing test,
+  reproducible steps or a concrete code path that demonstrates the failure. Prioritize realistic user flows and
+  high-impact risks such as data loss, privacy breaches or unintended charges.
+- When fixes are authorized, correct confirmed defects in scope, rerun affected checks and review the result.
+  Stop when a pass finds no further verifiable defects in scope. Speculative scenarios, optional improvements
+  and unrelated issues do not justify another review cycle.
+
 ## Change Completion
 
-- For implementation work, review the complete change, including new files, against the request, applicable specs,
-  affected platforms, and realistic failure paths. Add or update focused regression tests for changed behavior.
+- For implementation work, apply [Code Review](#code-review) to the complete change, including new files, against
+  the request, applicable specs and affected platforms. Add or update focused regression tests for changed behavior.
 - Run the smallest relevant local tests first, then the affected builds and required broader checks per `xcode-verify`.
-  Inspect compiler and SwiftLint diagnostics. Fix confirmed defects introduced by the change, rerun affected checks,
-  and review the resulting change again until a pass finds no further verifiable bugs or regressions. If blocked,
-  report the blocker and remaining gaps. Keep unrelated findings separate.
+  Inspect compiler and SwiftLint diagnostics. If blocked, report the blocker and remaining gaps. Keep unrelated
+  findings separate.
 - Keep user-facing source strings in English. Translate and verify every new or changed `Localizable.xcstrings`
   entry in all supported project languages in the same change, following
   [Accessibility And Localization](specs/design-ui.instructions.md#accessibility-and-localization).

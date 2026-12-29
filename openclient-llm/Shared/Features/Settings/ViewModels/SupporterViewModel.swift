@@ -94,13 +94,13 @@ final class SupporterViewModel {
         if update.isOffline, status?.isOffline == false, status?.plan(at: .now) != nil { return }
         let lastRequestDate = update.isOffline ? lastOfflineRequestDate : lastServerStatus?.requestDate
         if let lastRequestDate {
-            if update.requestDate < lastRequestDate {
+            let replayedAcrossClocks = update.requestDate == lastRequestDate && status.map {
+                $0.isOffline != update.isOffline && (update.isOffline || $0.plan(at: .now) != nil)
+            } == true
+            if update.requestDate < lastRequestDate || replayedAcrossClocks {
                 if state == .checking && !fromObservation { state = .unavailable }
                 return
             }
-            // Replaying the same snapshot must not undo a result from the other clock.
-            if update.requestDate == lastRequestDate, let status, status.isOffline != update.isOffline,
-               update.isOffline || status.plan(at: .now) != nil { return }
         }
         if update.isOffline {
             lastOfflineRequestDate = update.requestDate

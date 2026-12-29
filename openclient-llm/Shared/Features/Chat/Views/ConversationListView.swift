@@ -173,30 +173,15 @@ struct ConversationListView: View {
             Text(String(localized: "Are you sure you want to delete this conversation? This action cannot be undone."))
         }
         .alert(
-            String(localized: "Import Complete"),
+            importResult == nil ? String(localized: "Backup Error") : String(localized: "Import Complete"),
             isPresented: Binding(
-                get: { importResult != nil },
-                set: { if !$0 { consumeImportResult() } }
+                get: { importResult != nil || errorMessage != nil },
+                set: { if !$0 { consumeBackupAlert() } }
             )
         ) {
-            Button(String(localized: "OK")) {
-                consumeImportResult()
-            }
+            Button(String(localized: "OK"), action: consumeBackupAlert)
         } message: {
-            Text(importResultMessage)
-        }
-        .alert(
-            String(localized: "Backup Error"),
-            isPresented: Binding(
-                get: { errorMessage != nil },
-                set: { if !$0 { viewModel.send(.errorMessageConsumed) } }
-            )
-        ) {
-            Button(String(localized: "OK")) {
-                viewModel.send(.errorMessageConsumed)
-            }
-        } message: {
-            Text(errorMessage ?? "")
+            Text([importResultMessage, errorMessage ?? ""].filter { !$0.isEmpty }.joined(separator: "\n"))
         }
         .fileImporter(
             isPresented: $isShowingBackupImporter,
@@ -227,9 +212,9 @@ struct ConversationListView: View {
 // MARK: - Private
 
 private extension ConversationListView {
-    func consumeImportResult() {
-        guard importResult != nil else { return }
-        viewModel.send(.importResultConsumed)
+    func consumeBackupAlert() {
+        if importResult != nil { viewModel.send(.importResultConsumed) }
+        if errorMessage != nil { viewModel.send(.errorMessageConsumed) }
     }
 
     var availableTags: [ConversationTag] {
@@ -375,10 +360,8 @@ private extension ConversationListView {
             Label(String(localized: "Edit Tags"), systemImage: "tag")
         }
 
-        if let url = exportURL(for: conversation) {
-            ShareLink(item: url) {
-                Label(String(localized: "Export"), systemImage: "square.and.arrow.up")
-            }
+        ShareLink(item: transfer(for: conversation), preview: SharePreview(conversationTitle(conversation))) {
+            Label(String(localized: "Export"), systemImage: "square.and.arrow.up")
         }
 
         Divider()

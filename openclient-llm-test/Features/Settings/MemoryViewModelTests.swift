@@ -80,14 +80,14 @@ final class MemoryViewModelTests: XCTestCase {
         sut.send(.viewAppeared)
         await waitUntil {
             guard case .loaded(let loadedState) = self.sut.state else { return false }
-            return loadedState.errorMessage != nil
+            return loadedState.synchronizationError != nil
         }
 
         // Then
         guard case .loaded(let loadedState) = sut.state else {
             return XCTFail("Expected loaded state")
         }
-        XCTAssertNotNil(loadedState.errorMessage)
+        XCTAssertNotNil(loadedState.synchronizationError)
     }
 
     func test_send_viewAppeared_immediateExternalUpdate_refreshesWithoutStartingAnotherSync() async {
@@ -126,10 +126,7 @@ final class MemoryViewModelTests: XCTestCase {
         mockMemoryManager.items = [item]
         mockMemoryManager.synchronizeError = CancellationError()
 
-        sut.send(.viewAppeared)
-        let finished = expectation(description: "Cancelled sync ended")
-        withObservationTracking { _ = sut.state } onChange: { finished.fulfill() }
-        await fulfillment(of: [finished], timeout: 2)
+        await sendAndWaitForReload(.viewAppeared)
 
         XCTAssertEqual(sut.state, .loaded(.init(items: [item])))
     }
@@ -138,20 +135,14 @@ final class MemoryViewModelTests: XCTestCase {
         let item = MemoryItem(content: "Local")
         mockMemoryManager.items = [item]
         mockMemoryManager.synchronizeError = CloudSyncError.requiredDownloadPending
-        sut.send(.viewAppeared)
-        let failed = expectation(description: "Initial sync failed")
-        withObservationTracking { _ = sut.state } onChange: { failed.fulfill() }
-        await fulfillment(of: [failed], timeout: 2)
+        await sendAndWaitForReload(.viewAppeared)
         guard case .loaded(let state) = sut.state else { return XCTFail("Expected local items") }
         XCTAssertEqual(state.items, [item])
-        XCTAssertNotNil(state.errorMessage)
+        XCTAssertNotNil(state.synchronizationError)
         XCTAssertFalse(state.isSynchronizing)
 
         mockMemoryManager.synchronizeError = nil
-        sut.send(.retrySynchronization)
-        let retried = expectation(description: "Retry completed")
-        withObservationTracking { _ = sut.state } onChange: { retried.fulfill() }
-        await fulfillment(of: [retried], timeout: 2)
+        await sendAndWaitForReload(.retrySynchronization)
 
         XCTAssertEqual(mockMemoryManager.synchronizeCallCount, 2)
         XCTAssertEqual(sut.state, .loaded(.init(items: [item])))
@@ -160,10 +151,7 @@ final class MemoryViewModelTests: XCTestCase {
     func test_externalChanges_memoryTools_refreshOpenEditorAfterSaveAndDeletion() async throws {
         let tools = ManageMemoryUseCase(manager: mockMemoryManager, notificationCenter: notificationCenter)
         let arguments = #"{"content":"Shared item"}"#
-        sut.send(.viewAppeared)
-        let ready = expectation(description: "Initial sync completed")
-        withObservationTracking { _ = sut.state } onChange: { ready.fulfill() }
-        await fulfillment(of: [ready], timeout: 2)
+        await sendAndWaitForReload(.viewAppeared)
 
         let added = expectation(description: "Tool save observed")
         withObservationTracking { _ = sut.state } onChange: { added.fulfill() }
@@ -179,21 +167,32 @@ final class MemoryViewModelTests: XCTestCase {
         XCTAssertEqual(sut.state, .loaded(.init()))
         XCTAssertEqual(mockMemoryManager.synchronizeCallCount, 1)
     }
+}
 
-    // MARK: - Tests — addItem
+// MARK: - Tests — addItem
 
-    func test_send_addItem_savesItemWithUserSource() async {
+extension MemoryViewModelTests {
+    func test_send_saveItem_newDraft_datesUserItemAtSave() async throws {
         // Given
-        sut.send(.viewAppeared)
+        await sendAndWaitForReload(.viewAppeared)
+        sut.send(.openEditor(nil))
+        let editor = try XCTUnwrap(sut.editor)
+        editor.content = "Prefers dark mode"
 
         // When
-        sut.send(.addItem(content: "Prefers dark mode"))
-        await waitUntil { self.mockMemoryManager.addedItem != nil }
+        let saveStarted = Date()
+        sut.send(.saveItem)
+        await waitForSave(editor)
 
         // Then
-        XCTAssertEqual(mockMemoryManager.addedItem?.content, "Prefers dark mode")
-        XCTAssertEqual(mockMemoryManager.addedItem?.source, .user)
-        XCTAssertTrue(mockMemoryManager.addedItem?.isEnabled ?? false)
+        let item = try XCTUnwrap(mockMemoryManager.addedItem)
+        XCTAssertEqual(item.id, editor.itemID)
+        XCTAssertGreaterThanOrEqual(item.createdAt, saveStarted)
+        XCTAssertEqual(item.updatedAt, item.createdAt)
+        XCTAssertEqual(item.content, "Prefers dark mode")
+        XCTAssertEqual(item.source, .user)
+        XCTAssertTrue(item.isEnabled)
+        XCTAssertEqual(sut.state, .loaded(.init(items: [item])))
     }
 
     func test_send_addItem_withEmptyContent_doesNotSave() {
@@ -201,7 +200,7 @@ final class MemoryViewModelTests: XCTestCase {
         sut.send(.viewAppeared)
 
         // When
-        sut.send(.addItem(content: "   "))
+        submitDraft("   ")
 
         // Then
         XCTAssertNil(mockMemoryManager.addedItem)
@@ -212,49 +211,69 @@ final class MemoryViewModelTests: XCTestCase {
         sut.send(.viewAppeared)
 
         // When
-        sut.send(.addItem(content: "  Swift developer  "))
+        submitDraft("  Swift developer  ")
         await waitUntil { self.mockMemoryManager.addedItem != nil }
 
         // Then
         XCTAssertEqual(mockMemoryManager.addedItem?.content, "Swift developer")
     }
 
-    func test_send_addItem_updatesLoadedState() async {
+    func test_send_saveItem_locallyCommittedAddWithCloudFailure_offersSyncRetry() async throws {
         // Given
-        sut.send(.viewAppeared)
+        await sendAndWaitForReload(.viewAppeared)
+        sut.send(.openEditor(nil))
+        let editor = try XCTUnwrap(sut.editor)
+        editor.content = "New item"
+        mockMemoryManager.mutationError = CloudSyncError.requiredDownloadPending
 
         // When
-        sut.send(.addItem(content: "New item"))
-        await waitUntil {
-            guard case .loaded(let state) = self.sut.state else { return false }
-            return state.items.count == 1
-        }
+        sut.send(.saveItem)
+        let local = MemoryItem(id: editor.itemID, content: editor.content)
+        mockMemoryManager.items = [local]
+        await waitForSave(editor)
 
         // Then
-        guard case .loaded(let loadedState) = sut.state else {
-            XCTFail("Expected loaded state")
-            return
-        }
-        XCTAssertEqual(loadedState.items.count, 1)
+        guard case .loaded(let state) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertEqual(state.items, [local])
+        XCTAssertNotNil(state.synchronizationError)
+        XCTAssertNil(sut.editor)
     }
 
-    func test_send_addItem_persistenceFails_retainsVisibleError() async {
+    func test_send_saveItem_failedAdd_keepsDraftAndRetriesWithSameIdentity() async throws {
         // Given
+        let gate = TestAsyncGate()
+        mockMemoryManager.synchronizeGate = gate
         mockMemoryManager.mutationError = NSError(domain: "MemoryViewModelTests", code: 1)
         sut.send(.viewAppeared)
+        submitDraft("  New item  ")
+        let editor = try XCTUnwrap(sut.editor)
+        XCTAssertTrue(editor.isSaving)
+        sut.send(.cancelEditing)
+        await waitForSave(editor)
+        XCTAssertTrue(sut.editor === editor)
+        XCTAssertEqual(editor.content, "  New item  ")
+        XCTAssertNotNil(editor.errorMessage)
+        XCTAssertTrue(editor.canSave)
 
         // When
-        sut.send(.addItem(content: "New item"))
-        await waitUntil {
-            guard case .loaded(let loadedState) = self.sut.state else { return false }
-            return loadedState.errorMessage != nil
-        }
+        let finished = expectation(description: "Initial sync completed")
+        withObservationTracking { _ = sut.state } onChange: { finished.fulfill() }
+        await gate.open()
+        await fulfillment(of: [finished], timeout: 2)
+        XCTAssertNotNil(editor.errorMessage)
+        XCTAssertEqual(sut.state, .loaded(.init()))
+        sut.send(.retrySynchronization)
+        XCTAssertEqual(sut.state, .loaded(.init()))
+        mockMemoryManager.mutationError = nil
+        sut.send(.saveItem)
+        sut.send(.saveItem)
+        await waitForSave(editor)
 
         // Then
-        guard case .loaded(let loadedState) = sut.state else {
-            return XCTFail("Expected loaded state")
-        }
-        XCTAssertNotNil(loadedState.errorMessage)
+        XCTAssertNil(sut.editor)
+        XCTAssertEqual(mockMemoryManager.items.map(\.id), [editor.itemID])
+        XCTAssertEqual(mockMemoryManager.addedItem?.content, "New item")
+        XCTAssertEqual(mockMemoryManager.synchronizeCallCount, 1)
     }
 
     // MARK: - Tests — editItem
@@ -266,7 +285,7 @@ final class MemoryViewModelTests: XCTestCase {
         sut.send(.viewAppeared)
 
         // When
-        sut.send(.editItem(id: item.id, content: "Updated"))
+        submitDraft("Updated", editing: item)
         await waitUntil { self.mockMemoryManager.updatedItem != nil }
 
         // Then
@@ -281,7 +300,7 @@ final class MemoryViewModelTests: XCTestCase {
         sut.send(.viewAppeared)
 
         // When
-        sut.send(.editItem(id: item.id, content: "  "))
+        submitDraft("  ", editing: item)
 
         // Then
         XCTAssertNil(mockMemoryManager.updatedItem)
@@ -341,11 +360,139 @@ final class MemoryViewModelTests: XCTestCase {
         XCTAssertTrue(loadedState.items.isEmpty)
     }
 
+    // MARK: - Helpers
+
+    private func sendAndWaitForReload(_ event: MemoryViewModel.Event) async {
+        sut.send(event)
+        let ready = expectation(description: "Memory items reloaded")
+        withObservationTracking { _ = sut.state } onChange: { ready.fulfill() }
+        await fulfillment(of: [ready], timeout: 2)
+    }
+
+    private func submitDraft(_ content: String, editing original: MemoryItem? = nil) {
+        sut.send(.openEditor(original))
+        sut.editor?.content = content
+        sut.send(.saveItem)
+    }
+
+    private func waitForSave(_ editor: MemoryViewModel.Editor) async {
+        guard editor.isSaving else { return }
+        let finished = expectation(description: "Save attempt completed")
+        withObservationTracking { _ = editor.isSaving } onChange: { finished.fulfill() }
+        await fulfillment(of: [finished], timeout: 2)
+    }
+
     private func waitUntil(_ condition: @MainActor () -> Bool) async {
         for _ in 0..<100 {
             if condition() { return }
             await Task.yield()
         }
         XCTFail("Condition was not satisfied")
+    }
+}
+
+// MARK: - Tests — mutation failures
+
+extension MemoryViewModelTests {
+    func test_send_saveItem_externalEditDuringRetry_preservesBothVersions() async throws {
+        // Given
+        let original = MemoryItem(content: "Original")
+        mockMemoryManager.items = [original]
+        mockMemoryManager.mutationError = CloudSyncError.requiredDownloadPending
+        await sendAndWaitForReload(.viewAppeared)
+        submitDraft("Draft", editing: original)
+        let editor = try XCTUnwrap(sut.editor)
+        await waitForSave(editor)
+        XCTAssertNotNil(editor.errorMessage)
+        XCTAssertTrue(editor.canSave)
+
+        // When
+        var changed = original
+        changed.content = "External"
+        mockMemoryManager.beforeUpdate = { $0.items = [changed] }
+        mockMemoryManager.mutationError = nil
+        sut.send(.saveItem)
+        await waitForSave(editor)
+
+        // Then
+        XCTAssertEqual(mockMemoryManager.items, [changed])
+        XCTAssertNil(mockMemoryManager.updatedItem)
+        XCTAssertEqual(sut.editor?.content, "Draft")
+        XCTAssertFalse(editor.canSave)
+        XCTAssertEqual(sut.state, .loaded(.init(items: [changed])))
+    }
+
+    func test_send_saveItem_failedAddObservedThenDeleted_cannotRecreateItem() async throws {
+        // Given
+        mockMemoryManager.mutationError = CloudSyncError.requiredDownloadPending
+        await sendAndWaitForReload(.viewAppeared)
+        submitDraft("Draft")
+        let editor = try XCTUnwrap(sut.editor)
+        await waitForSave(editor)
+        let committed = MemoryItem(id: editor.itemID, content: editor.content)
+
+        // When
+        let observed = expectation(description: "Local write observed")
+        withObservationTracking { _ = editor.canSave } onChange: { observed.fulfill() }
+        mockMemoryManager.items = [committed]
+        notificationCenter.post(name: MemoryManager.memoryDidChangeExternallyNotification, object: nil)
+        await fulfillment(of: [observed], timeout: 2)
+        let deleted = expectation(description: "External deletion observed")
+        withObservationTracking { _ = sut.state } onChange: { deleted.fulfill() }
+        mockMemoryManager.items = []
+        notificationCenter.post(name: MemoryManager.memoryDidChangeExternallyNotification, object: nil)
+        await fulfillment(of: [deleted], timeout: 2)
+        mockMemoryManager.mutationError = nil
+        sut.send(.saveItem)
+
+        // Then
+        XCTAssertFalse(editor.canSave)
+        XCTAssertFalse(editor.isSaving)
+        XCTAssertEqual(sut.editor?.content, "Draft")
+        XCTAssertEqual(sut.state, .loaded(.init()))
+        XCTAssertNil(mockMemoryManager.addedItem)
+    }
+
+    func test_send_failedToggle_doesNotOfferSynchronizationRetry() async {
+        // Given
+        let item = MemoryItem(content: "Original")
+        mockMemoryManager.items = [item]
+        mockMemoryManager.mutationError = CloudSyncError.requiredDownloadPending
+        await sendAndWaitForReload(.viewAppeared)
+
+        // When
+        await sendAndWaitForReload(.toggleItem(id: item.id))
+        sut.send(.retrySynchronization)
+
+        // Then
+        guard case .loaded(let state) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertNotNil(state.mutationError)
+        XCTAssertNil(state.synchronizationError)
+        XCTAssertFalse(state.isSynchronizing)
+        XCTAssertEqual(state.items, [item])
+    }
+
+    func test_send_deleteAppliedBeforeCloudFailure_retriesOnlySynchronization() async {
+        // Given
+        let item = MemoryItem(content: "Local")
+        mockMemoryManager.items = [item]
+        mockMemoryManager.mutationError = CloudSyncError.requiredDownloadPending
+        await sendAndWaitForReload(.viewAppeared)
+
+        // When
+        // The local tombstone hides the row even though the cloud operation throws.
+        mockMemoryManager.items = []
+        await sendAndWaitForReload(.deleteItem(id: item.id))
+
+        // Then
+        guard case .loaded(let state) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertTrue(state.items.isEmpty)
+        XCTAssertNotNil(state.synchronizationError)
+        XCTAssertNil(state.mutationError)
+        mockMemoryManager.mutationError = nil
+        await sendAndWaitForReload(.retrySynchronization)
+        XCTAssertEqual(mockMemoryManager.synchronizeCallCount, 2)
+        XCTAssertNil(mockMemoryManager.deletedId)
+        XCTAssertEqual(sut.state, .loaded(.init()))
     }
 }

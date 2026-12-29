@@ -65,6 +65,19 @@ final class ModelsViewModelImageAndVisionTests: XCTestCase {
 // MARK: - Tests - Loading
 
 extension ModelsViewModelImageAndVisionTests {
+    func test_specialistsChangedInAnotherWindow_updatesBothSelectionsWithoutRefreshingCatalog() async {
+        mockSettings.selectedVisionModelId = "vision"
+        mockSettings.selectedImageGenerationModelId = "images"
+        NotificationCenter.default.post(name: .builtInToolSettingsDidChange, object: nil)
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+
+        XCTAssertEqual(loadedState?.selectedVisionModelId, "vision")
+        XCTAssertEqual(loadedState?.selectedImageGenerationModelId, "images")
+        XCTAssertEqual(loadedState?.models, models)
+    }
+
     func test_viewAppeared_noSavedSelections_doesNotChooseDefaults() async throws {
         // Given
         XCTAssertNil(mockSettings.selectedVisionModelId)

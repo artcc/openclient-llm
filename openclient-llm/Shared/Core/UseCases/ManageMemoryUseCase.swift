@@ -14,9 +14,15 @@ protocol ManageMemoryUseCaseProtocol: Sendable {
     func externalChanges() -> any AsyncSequence<Void, Never>
     func synchronize() async throws
     func add(_ item: MemoryItem) async throws
-    func update(_ item: MemoryItem) async throws
+    func update(_ item: MemoryItem, ifUnchangedFrom original: MemoryItem?) async throws
     func delete(id: UUID) async throws
     func delete(matching query: String) async throws -> MemoryItem?
+}
+
+extension ManageMemoryUseCaseProtocol {
+    func update(_ item: MemoryItem) async throws {
+        try await update(item, ifUnchangedFrom: nil)
+    }
 }
 
 @MainActor
@@ -50,8 +56,8 @@ struct ManageMemoryUseCase: ManageMemoryUseCaseProtocol {
         if item.source == .model { notifyExternalChange() }
     }
 
-    func update(_ item: MemoryItem) async throws {
-        try await manager.update(item)
+    func update(_ item: MemoryItem, ifUnchangedFrom original: MemoryItem?) async throws {
+        try await manager.update(item, ifUnchangedFrom: original)
     }
 
     func delete(id: UUID) async throws {

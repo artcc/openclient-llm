@@ -60,27 +60,26 @@ extension SettingsViewModel {
         }
     }
 
-    func toggleMCPTools(toolIds: [String], enabled: Bool, scope: String?) {
-        guard case .loaded(var loadedState) = state, loadedState.mcpDiscoveryScope == scope else { return }
-        guard let updated = preferences.permissions.setEnabled(
-            enabled, for: loadedState.mcpSelection(toolIds), current: loadedState.enabledMCPToolIds
-        ) else { return }
+    func toggleMCPTools(toolIds: [String], enabled: Bool, catalog: MCPToolEditCatalog) {
+        guard case .loaded(var loadedState) = state, loadedState.mcpEditCatalog == catalog,
+              let updated = preferences.permissions.setEnabled(enabled, for: toolIds, in: catalog) else { return }
         loadedState.enabledMCPToolIds = updated
         state = .loaded(loadedState)
     }
 
-    func updateMCPToolPermissions(toolIds: [String], permission: MCPToolPermission, scope: String?) {
-        guard case .loaded(var loadedState) = state, loadedState.mcpDiscoveryScope == scope else { return }
-        let updated = preferences.permissions.setPermission(permission, for: loadedState.mcpSelection(toolIds))
+    func updateMCPToolPermissions(toolIds: [String], permission: MCPToolPermission, catalog: MCPToolEditCatalog) {
+        guard case .loaded(var loadedState) = state, loadedState.mcpEditCatalog == catalog else { return }
+        let updated = preferences.permissions.setPermission(permission, for: toolIds, in: catalog)
         guard !updated.isEmpty else { return }
         for id in updated { loadedState.mcpToolPermissions[id] = permission }
         state = .loaded(loadedState)
     }
 }
 
-private extension SettingsViewModel.LoadedState {
-    func mcpSelection(_ ids: [String]) -> MCPToolEditSelection {
-        .init(ids: ids, scope: mcpDiscoveryScope, tools: availableMCPTools, failedServers: failedMCPServerIds)
+extension SettingsViewModel.LoadedState {
+    var mcpEditCatalog: MCPToolEditCatalog {
+        .init(scope: mcpDiscoveryScope, revision: mcpDiscoveryRevision,
+              tools: availableMCPTools, failedServers: failedMCPServerIds)
     }
 }
 
@@ -89,12 +88,13 @@ extension SettingsViewModel {
         _ result: MCPDiscoveryResult,
         scope: String,
         discoveryRevision: Int,
+        alreadyPublished: Bool = false,
         to state: inout LoadedState
     ) -> Bool {
         let canRetainPreviousTools = state.mcpDiscoveryScope == scope
         if result.errorMessage != nil && result.servers.isEmpty {
-            let didPublishFailure = preferences.discovery.publishFailure(revision: discoveryRevision)
-            guard didPublishFailure else { return false }
+            guard alreadyPublished || preferences.discovery.publishFailure(result, revision: discoveryRevision)
+            else { return false }
             state.isLoadingMCPTools = false
             state.mcpToolsError = result.errorMessage
             if canRetainPreviousTools {
@@ -105,8 +105,9 @@ extension SettingsViewModel {
             state.mcpDiscoveryRevision = discoveryRevision
             return true
         }
-        guard let published = preferences.discovery.publish(
-            result, previous: canRetainPreviousTools ? state.availableMCPTools : [], revision: discoveryRevision
+        guard let published = preferences.discovery.resolve(
+            result, previous: canRetainPreviousTools ? state.availableMCPTools : [],
+            revision: discoveryRevision, alreadyPublished: alreadyPublished
         ) else {
             state.isLoadingMCPTools = false
             return false
@@ -135,13 +136,28 @@ extension SettingsViewModel {
 
     func observeMCPToolSettingsChanges() {
         mcpSettingsObservationTask?.cancel()
+        let notifications = preferences.discovery.changes()
         mcpSettingsObservationTask = Task { [weak self] in
-            guard let notifications = self?.preferences.discovery.changes() else { return }
-            for await _ in notifications {
+            for await update in notifications {
                 guard let self else { return }
                 let currentScope = preferences.discovery.scope
                 let scopeChanged = currentScope != observedMCPAuthorizationScope
                 observedMCPAuthorizationScope = currentScope
+                if scopeChanged, case .loaded(var current) = state {
+                    reloadSearchCatalog(in: &current)
+                    state = .loaded(current)
+                }
+                if let update, !scopeChanged {
+                    guard case .loaded(var current) = state, !current.isLoadingMCPTools,
+                          update.revision > current.mcpDiscoveryRevision, preferences.discovery.isCurrent(update)
+                    else { continue }
+                    _ = applyMCPDiscovery(
+                        update.result, scope: currentScope, discoveryRevision: update.revision,
+                        alreadyPublished: true, to: &current
+                    )
+                    state = .loaded(current)
+                    continue
+                }
                 let needsRefresh = scopeChanged || mcpConfigurationNeedsRefresh()
                 if needsRefresh {
                     fetchMCPTools(replacingCurrent: true)

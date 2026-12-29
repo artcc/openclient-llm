@@ -116,6 +116,26 @@ extension ChatViewModelTests {
         XCTAssertNil(sut.streamTask)
     }
 
+    func test_send_missingServerScope_keepsLocalAgentAvailableWithoutRemoteTools() async throws {
+        let device = DeviceInventory()
+        let local = LLMModel.appleDeviceModel(contextSize: 4_096)
+        device.readyModels = [local]
+        let settings = MockSettingsManager()
+        settings.mcpAuthorizationScope = ""
+        let agent = MockAgentStreamUseCase()
+        agent.events = [.token("local"), .completed]
+        let sut = try makeDeviceChat(device, settings: settings, agent: agent)
+        sut.state = .loaded(.init(inputText: "hello", selectedModel: local, modelCatalogScope: ""))
+
+        sut.send(.sendTapped)
+        await sut.streamTask?.value
+
+        guard case .loaded(let state) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertEqual(state.messages.last?.content, "local")
+        XCTAssertNil(state.errorMessage)
+        XCTAssertEqual(agent.receivedToolNames, ["get_current_datetime"])
+    }
+
     func test_send_privateDeviceChat_capsContextAndReleasesModelAfterGeneration() async throws {
         let device = DeviceInventory()
         let local = LLMModel.appleDeviceModel(contextSize: 4_096)

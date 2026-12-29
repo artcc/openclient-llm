@@ -6,6 +6,7 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
 import XCTest
 @testable import openclient_llm
 
@@ -71,6 +72,7 @@ final class SettingsViewModelTests: XCTestCase {
             cloudAccountAssociation: mockCloudAccountAssociation,
             resetAppUseCase: mockResetUseCase,
             resetEvents: resetEvents,
+            checkNotificationPermissionUseCase: NotificationStatusStub(),
             manageAppIconUseCase: ManageAppIconUseCase(manager: mockAppIconManager),
             loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
             manageSupporterUseCase: MockManageSupporterUseCase(
@@ -407,32 +409,53 @@ extension SettingsViewModelTests {
         XCTAssertFalse(sut.canShowMemoryTip)
     }
 
-    func test_send_resetConfirmed_reloadsSettingsFromManager() async {
+    func test_send_resetConfirmed_reloadsOnceBeforeClearingOtherWindowDrafts() async {
         // Given
-        mockSettingsManager.serverBaseURL = "https://example.com"
+        let other = makeSettingsViewModel(isTipJarAvailable: true)
+        let unopened = makeSettingsViewModel(isTipJarAvailable: true)
+        mockSettingsManager.serverBaseURL = "https://previous.example"
+        mockSettingsManager.apiKey = "previous"
+        mockSettingsManager.customHeaders = [.init(name: "X-Test", value: "previous")]
+        mockSettingsManager.chatIDHeaderName = "X-Chat"
+        mockSettingsManager.hasEnoughConversationsForMemoryTip = true
+        mockSettingsManager.isCloudSyncEnabled = true
         sut.send(.viewAppeared)
-        // Simulate that after reset the manager returns a different non-empty URL.
-        // Using a non-empty value avoids the #if DEBUG fallback to Constants.URLs.serverUrl.
-        mockSettingsManager.serverBaseURL = "https://after-reset.local"
-        resetEvents.onPublish = { [weak sut] in
-            guard case .loaded(let state) = sut?.state else { return XCTFail("Expected reloaded settings") }
-            XCTAssertEqual(state.serverURL, "https://after-reset.local")
-        }
+        other.send(.viewAppeared)
+        other.send(.apiKeyChanged("unsaved"))
+        other.send(.advancedServerSettingsOpened)
 
         // When
-        sut.send(.resetConfirmed)
-        await waitUntil {
-            guard case .loaded(let loadedState) = self.sut.state else { return false }
-            return loadedState.serverURL == "https://after-reset.local"
+        mockSettingsManager.serverBaseURL = "https://reset.example"
+        mockSettingsManager.apiKey = ""
+        mockSettingsManager.customHeaders = []
+        mockSettingsManager.chatIDHeaderName = nil
+        mockSettingsManager.isCloudSyncEnabled = false
+        let published = expectation(description: "Reset published after the sender reloaded")
+        resetEvents.onPublish = { [weak sut] in
+            guard case .loaded(let state) = sut?.state else { return XCTFail("Expected reloaded settings") }
+            XCTAssertEqual(state.serverURL, "https://reset.example")
+            sut?.send(.apiKeyChanged("new draft"))
+            published.fulfill()
         }
+        sut.send(.resetConfirmed)
+        await fulfillment(of: [published], timeout: 2)
 
         // Then
-        guard case .loaded(let loadedState) = sut.state else {
-            XCTFail("Expected loaded state")
-            return
+        guard case .loaded(let sender) = sut.state, case .loaded(let receiver) = other.state else {
+            return XCTFail("Expected both open windows to be loaded")
         }
-        XCTAssertEqual(loadedState.serverURL, "https://after-reset.local")
         XCTAssertEqual(resetEvents.publications, 1)
+        XCTAssertEqual(sender.apiKey, "new draft")
+        XCTAssertEqual(unopened.state, .loading)
+        XCTAssertFalse(other.canShowMemoryTip)
+        XCTAssertFalse(receiver.isCloudSyncEnabled)
+        XCTAssertNil(receiver.customHeaderDraft)
+        XCTAssertNil(receiver.chatIDHeaderNameDraft)
+        other.send(.saveTapped)
+        XCTAssertEqual(mockSaveServerConfig.savedServerURL, "https://reset.example")
+        XCTAssertEqual(mockSaveServerConfig.savedAPIKey, "")
+        XCTAssertEqual(mockSaveServerConfig.savedCustomHeaders, [])
+        XCTAssertNil(mockSaveServerConfig.savedChatIDHeaderName)
     }
 
     func test_send_resetConfirmed_failure_retainsVisibleError() async {
@@ -456,16 +479,19 @@ extension SettingsViewModelTests {
 }
 
 @MainActor
-private final class ResetEvents: AppDataResetEventsUseCaseProtocol {
+private final class ResetEvents: PublishAppDataResetUseCaseProtocol {
+    private let events = AppDataResetEventsUseCase(center: NotificationCenter())
+    var resetSources: AnyPublisher<UUID?, Never> { events.resetSources }
     var publications = 0
     var onPublish: (() -> Void)?
 
-    func publish() {
+    func publish(from source: UUID?) {
         publications += 1
         onPublish?()
+        events.publish(from: source)
     }
+}
 
-    func resets() -> any AsyncSequence<Void, Never> {
-        AsyncStream<Void> { $0.finish() }
-    }
+private struct NotificationStatusStub: NotificationStatusCheckProtocol {
+    func execute() async -> NotificationPermissionStatus { .notDetermined }
 }

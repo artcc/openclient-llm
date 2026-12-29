@@ -23,17 +23,24 @@ final class ReceiveShareUseCase: ReceiveShareUseCaseProtocol {
         self.manager = manager
     }
 
+    isolated deinit {
+        if let pending { manager.release(pending.item) }
+    }
+
     var hasPendingShare: Bool { manager.hasPendingShare }
     var destinationID: UUID? { pending?.chatID }
 
     func receive(for chatID: UUID) {
         manager.hasPendingShare = false
         do {
-            let item = try manager.load()
-            if let previous = pending?.item, previous.createdAt != item?.createdAt {
+            guard let item = try manager.load() else { return }
+            // Each load reserves its files, even when the same delivery is opened twice.
+            if pending?.item == item {
+                manager.release(item)
+            } else if let previous = pending?.item {
                 manager.clear(previous)
             }
-            pending = item.map { (chatID, $0) }
+            pending = (chatID, item)
         } catch {
             LogManager.error("Could not read the pending share")
         }

@@ -33,17 +33,27 @@ nonisolated struct MemoryCloudSyncSnapshot: Sendable {
     }
 }
 
+enum MemoryUpdateError: Error {
+    case conflict
+}
+
 protocol MemoryManagerProtocol: Sendable {
     func getItems() -> [MemoryItem]
     func synchronize() async throws
     func add(_ item: MemoryItem) async throws
-    func update(_ item: MemoryItem) async throws
+    func update(_ item: MemoryItem, ifUnchangedFrom original: MemoryItem?) async throws
     func delete(id: UUID) async throws
     func deleteSynchronized(id: UUID) async throws
     func deleteAll() async throws
     func deleteLocalData() throws
     func purgeLocalData(through marker: CloudPurgeMarker) throws
     func validateLocalReset() throws
+}
+
+extension MemoryManagerProtocol {
+    func update(_ item: MemoryItem) async throws {
+        try await update(item, ifUnchangedFrom: nil)
+    }
 }
 
 /// Manages the persistent memory list with optional iCloud sync.
@@ -122,10 +132,10 @@ final class MemoryManager: MemoryManagerProtocol, @unchecked Sendable {
         }
     }
 
-    func update(_ item: MemoryItem) async throws {
+    func update(_ item: MemoryItem, ifUnchangedFrom original: MemoryItem?) async throws {
         let requiredCloudIntent = settingsManager.getIsCloudSyncEnabled()
         try await performSerializedIfNeeded(requiredCloudIntent: requiredCloudIntent) { [self] in
-            try await updateItem(item, requiredCloudIntent: requiredCloudIntent)
+            try await updateItem(item, original: original, requiredCloudIntent: requiredCloudIntent)
         }
     }
 
@@ -209,11 +219,15 @@ private extension MemoryManager {
         try await persist(items, requiredCloudIntent: requiredCloudIntent)
     }
 
-    func updateItem(_ item: MemoryItem, requiredCloudIntent: Bool) async throws {
+    func updateItem(_ item: MemoryItem, original: MemoryItem?, requiredCloudIntent: Bool) async throws {
         try migrateFromUserDefaultsIfNeeded()
         let markers = try loadDeletionMarkers()
         var items = applying(markers, to: try loadFromLocal())
-        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else {
+            if original != nil { throw MemoryUpdateError.conflict }
+            return
+        }
+        if let original, items[index] != original { throw MemoryUpdateError.conflict }
         var revisedItem = item
         revisedItem.updatedAt = nextRevision(after: items[index].updatedAt)
         items[index] = revisedItem

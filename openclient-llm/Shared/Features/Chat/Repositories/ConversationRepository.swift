@@ -22,7 +22,7 @@ protocol ConversationRepositoryProtocol: Sendable {
     func importBatch(
         _ conversations: [Conversation],
         organization: ConversationFolderSnapshot
-    ) async throws -> [Conversation]
+    ) async throws -> CommittedConversationBatch
     func setPinned(_ isPinned: Bool, conversationId: UUID) async throws -> Conversation?
     func rename(_ conversationId: UUID, title: String) async throws -> Conversation?
     func updateTags(_ conversationId: UUID, tags: [ConversationTag]) async throws -> Conversation?
@@ -33,7 +33,7 @@ protocol ConversationRepositoryProtocol: Sendable {
     func synchronize() async -> ConversationSyncResult
     func cancelSynchronization() async
     func cancelSynchronizationAndDeleteAll() async throws
-    func purgeLocalData(through marker: CloudPurgeMarker) async throws
+    func purgeLocalData(through marker: CloudPurgeMarker, onCommit: @Sendable ([UUID]) -> Void) async throws
     func validateLocalReset() async throws
 }
 
@@ -54,6 +54,7 @@ struct ConversationRepository: ConversationRepositoryProtocol {
     private let storage: ConversationStorage
     private let syncCoordinator: ConversationSyncCoordinator
     private let mutationGate: CloudSynchronizationMutationGate
+    private let categoryOperationGate: CloudCategoryOperationGate
 
     // MARK: - Init
 
@@ -64,10 +65,12 @@ struct ConversationRepository: ConversationRepositoryProtocol {
         baseDirectory: URL? = nil,
         storage: ConversationStorage? = nil,
         syncCoordinator: ConversationSyncCoordinator? = nil,
-        mutationGate: CloudSynchronizationMutationGate = .shared
+        mutationGate: CloudSynchronizationMutationGate = .shared,
+        categoryOperationGate: CloudCategoryOperationGate = .shared
     ) {
         self.settingsManager = settingsManager
         self.mutationGate = mutationGate
+        self.categoryOperationGate = categoryOperationGate
         if let storage {
             self.storage = storage
             self.syncCoordinator = syncCoordinator ?? ConversationSyncCoordinator(storage: storage)
@@ -152,9 +155,15 @@ struct ConversationRepository: ConversationRepositoryProtocol {
     func importBatch(
         _ conversations: [Conversation],
         organization: ConversationFolderSnapshot
-    ) async throws -> [Conversation] {
+    ) async throws -> CommittedConversationBatch {
         try await performMutation { synchronize in
-            try await importBatchSerialized(conversations, organization: organization, synchronize: synchronize)
+            if synchronize {
+                return try await importBatchSerialized(conversations, organization: organization, synchronize: true)
+            }
+            // Local-only imports bypass the cloud mutation gate but must still respect the reset fence.
+            return try await categoryOperationGate.perform {
+                try await importBatchSerialized(conversations, organization: organization, synchronize: false)
+            }
         }
     }
 
@@ -162,19 +171,18 @@ struct ConversationRepository: ConversationRepositoryProtocol {
         _ conversations: [Conversation],
         organization: ConversationFolderSnapshot,
         synchronize: Bool
-    ) async throws -> [Conversation] {
+    ) async throws -> CommittedConversationBatch {
         if synchronize {
-            try requireSuccessfulSynchronization(await syncCoordinator.synchronize())
+            try requireSuccessfulImportSync(await syncCoordinator.synchronize())
             try checkCloudIntent(true)
         }
         let saved = try await storage.importBatch(conversations, organization: organization)
-        if synchronize {
-            try requireSuccessfulSynchronization(await syncCoordinator.synchronize())
-        }
+        // A retry after this point would import another copy with new identifiers.
+        let result = synchronize ? await syncCoordinator.synchronize() : nil
         if !saved.isEmpty, let localConversations = try? await storage.loadLocal() {
             updateWidgetSnapshot(conversations: localConversations)
         }
-        return saved
+        return CommittedConversationBatch(conversations: saved, synchronization: result)
     }
 
     func setPinned(_ isPinned: Bool, conversationId: UUID) async throws -> Conversation? {
@@ -312,9 +320,12 @@ struct ConversationRepository: ConversationRepositoryProtocol {
         clearWidgetSnapshot()
     }
 
-    func purgeLocalData(through marker: CloudPurgeMarker) async throws {
+    func purgeLocalData(
+        through marker: CloudPurgeMarker,
+        onCommit: @Sendable ([UUID]) -> Void = { _ in }
+    ) async throws {
         await syncCoordinator.cancel()
-        try await storage.purgeLocalData(through: marker)
+        try await storage.purgeLocalData(through: marker, onCommit: onCommit)
         updateWidgetSnapshot(conversations: try await storage.loadLocal())
     }
 
@@ -358,14 +369,14 @@ private extension ConversationRepository {
         }
     }
 
-    func requireSuccessfulSynchronization(_ result: ConversationSyncResult) throws {
+    func requireSuccessfulImportSync(_ result: ConversationSyncResult) throws {
         switch result {
         case .synchronized:
             return
         case .pendingDownload:
-            throw ConversationSyncOperationError.pendingDownload
+            throw CloudSyncError.requiredDownloadPending
         case .unavailable:
-            throw ConversationSyncOperationError.unavailable
+            throw CloudSyncError.containerUnavailable
         case .failed:
             throw CloudSyncError.cloudContentChanged
         }

@@ -92,14 +92,13 @@ extension SettingsViewModel {
             serverURL: loadedState.serverURL, apiKey: loadedState.apiKey,
             customHeaders: loadedState.customHeaders, chatIDHeaderName: loadedState.chatIDHeaderName
         ))
-        let previousScope = searchToolsTask == nil ? nil : preferences.discovery.scope
+        let previousScope = preferences.discovery.scope
         let saved = saveServerConfigurationUseCase.execute(
             serverURL: loadedState.serverURL, apiKey: loadedState.apiKey,
             customHeaders: loadedState.customHeaders, chatIDHeaderName: loadedState.chatIDHeaderName
         )
-        if let previousScope, previousScope != preferences.discovery.scope {
-            cancelSearchDiscovery()
-            loadedState.isLoadingSearchTools = false
+        if previousScope != preferences.discovery.scope {
+            reloadSearchCatalog(in: &loadedState)
         }
         guard saved else {
             loadedState.isSaved = false

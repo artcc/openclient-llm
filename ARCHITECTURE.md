@@ -10,8 +10,7 @@ View → ViewModel → UseCase
 ```
 
 This diagram shows the [dependency rules for app features](specs/architecture.instructions.md#layering).
-Some existing screens still access services directly. The [migration tracker](IMPROVEMENTS.md#manager-migration)
-records progress by Manager. The platform and data flows below describe the current implementation.
+ViewModels access Managers through injected UseCases. The platform and data flows below describe the current implementation.
 
 ## Project Structure
 
@@ -170,7 +169,8 @@ Remote Config and model downloads use separate network clients that do not inher
 credentials, custom headers or chat ID.
 
 After a successful reset, Settings reloads its state before publishing through `AppDataResetEventsUseCase`.
-Open chats and conversation lists observe that event. Launch handles initial cleanup separately.
+Open chats, conversation lists and other Settings windows invalidate pending work synchronously. The publishing
+window ignores its own event. Launch handles initial cleanup separately.
 
 ## Platform Strategy
 
@@ -245,8 +245,8 @@ one generation at a time across windows. `ManageDeviceModelsUseCase` waits for t
 releasing the model reservation, including on cancellation.
 
 `PrepareChatMediaUseCase` assembles speech and image operations. Each remote chat client captures the server
-configuration and chat ID when created. Tool authorization is rechecked at execution time.
-During local preparation, the chat keeps a checkpoint so a rejected prompt can restore the draft or prior response.
+configuration and chat ID when created. Chat revalidates the turn's authorization scope around compaction and
+dispatch. A checkpoint protects edits and regenerations until dispatch, and local turns until engine acceptance.
 
 Models with `.functionCalling` use `AgentStreamUseCase` and `ToolRegistry`; dedicated image models use the separate
 image generation flow. Foundation Models uses guided generation to choose an answer or a tool call. MLX requires
@@ -255,6 +255,10 @@ registry controls offline date, time and memory tools. Server tools require expl
 model and server authorization scope. Speech actions require separate confirmation.
 
 ### Tool Discovery and Skills Hub
+
+`ManageMCPDiscoveryUseCase` publishes each accepted revision to eligible Chat and Settings windows. They apply the
+result locally, including partial and total failures. `ManageMCPPermissionsUseCase` checks the displayed definitions
+against the published configuration and merges edits with the current preferences.
 
 `ToolRegistry` exposes eligible built-ins directly. For MCP, `search_mcp_tools` searches the discovered catalog
 locally. `AgentStreamUseCase` adds matching schemas to later rounds as context allows. Each round authorizes only
@@ -282,18 +286,28 @@ tool transcripts, backups and iCloud.
 shares a `ConversationStorage` actor for local JSON and a `ConversationSyncCoordinator` that coalesces sync requests.
 `AttachmentRepository` stores attachment files separately, and `ChatDraftStore` saves unsent text for existing chats.
 Private Chat keeps its transcript and draft in memory.
+`SpotlightManager` serializes index writes and removals. Reset clears the conversation domain. A purge queues
+removal of the affected IDs as soon as the local transaction commits, preserving later revisions.
+
+History shares a selected conversation through a JSON `Transferable`. The ViewModel checks the selected revision
+before exporting. A backup import reports the committed batch separately from subsequent iCloud and refresh errors.
 
 When enabled, `CloudSyncManager` uses private iCloud Documents for conversations, drafts, attachments, folders,
 profile, memories and custom prompt templates. On-device inference uses the same sync preference as server chat.
 Conversation backups and sync carry the model ID, never downloaded weights, runtime caches or tool consent.
 Opening restored history does not trigger a model download.
+The Settings window changing sync intent coordinates the transition once. Other windows observe the preference
+through `ManageCloudSyncSettingsUseCase` and cancel obsolete work.
+The prompt template editor keeps the draft on failure. If the cloud write fails after the local save, the
+repository reports the saved revision so the list can display it while the editor offers a retry.
 
 The Personal Context editor loads, saves and observes the profile through `ManageUserProfileUseCase`.
 Settings uses the same UseCase to apply the user's choice in a profile conflict. `UserProfileManager`
 owns persistence and reconciliation. Chat reads the profile through `GetUserProfileContextUseCase`.
 
 The Memory editor and the agent's `save_memory` and `delete_memory` tools use `ManageMemoryUseCase`.
-It forwards successful tool changes to open editors and delegates storage and synchronization to `MemoryManager`.
+It forwards successful tool changes to open editors and delegates storage and synchronization to `MemoryManager`,
+which checks the original item during the serialized write to prevent conflicting edits.
 `GetMemoryContextUseCase` supplies only enabled items to chat. Private Chat excludes both memory UseCases.
 
 ## Home Navigation
@@ -333,6 +347,9 @@ HomeView.onChange(pendingConversation)
 
 On iOS and iPadOS, `SendFileToChatIntent` writes the same App Group payload and sets `hasPendingShare` directly.
 Both paths populate the composer without sending a message.
+Writers and readers coordinate access to the single pending JSON file. New deliveries include an optional UUID
+for matching; older payloads remain readable. Windows reserve attachment files until consumption so clearing one
+delivery cannot remove files still in use by another window.
 
 ## Widget Data Flow
 

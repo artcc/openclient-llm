@@ -28,8 +28,7 @@ extension ChatViewModel {
             if !requestContext.effectiveSystemPrompt.isEmpty {
                 allMessages.insert(ChatMessage(role: .system, content: requestContext.effectiveSystemPrompt), at: 0)
             }
-            try Task.checkCancellation()
-            try activeSkillRun?.validate()
+            try validateTurnForDispatch(sendContext)
             let stream = useCase.execute(
                 messages: allMessages,
                 model: sendContext.modelId,
@@ -90,7 +89,7 @@ private extension ChatViewModel {
         flushStreamingTextUpdates(for: assistantMessageId)
         guard case .loaded(var currentState) = state else { return }
         log(.init(.error, "performStreaming failed type=\(type(of: error))"))
-        restoreRejectedDeviceTurn(in: &currentState)
+        restoreRejectedTurn(in: &currentState)
         if let index = currentState.messages.firstIndex(where: { $0.id == assistantMessageId }),
            currentState.messages[index].content.isEmpty,
            (currentState.messages[index].reasoningContent ?? "").isEmpty,
@@ -111,7 +110,7 @@ private extension ChatViewModel {
     }
 
     func processStreamingChunk(_ chunk: StreamChunk, assistantMessageId: UUID) async -> Bool {
-        deviceTurn = nil
+        provisionalTurn = nil
         switch chunk {
         case .token(let text):
             streamingBackgroundUseCase.update(.responding)

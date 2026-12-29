@@ -32,7 +32,8 @@ extension ChatViewModel {
     ) {
         guard let principal = loadedState.selectedModel,
               principal.capabilities.contains(.functionCalling),
-              loadedState.modelCatalogScope == preferences.identity.scope else { return }
+              let scope = loadedState.modelCatalogScope, !scope.isEmpty,
+              scope == preferences.identity.scope else { return }
         let imageTools = preferences.media.imageTools(chatID: loadedState.chatID)
         let attachments = messages.map { $0.flatMap(\.attachments) }
             ?? (loadedState.messages.flatMap(\.attachments) + loadedState.pendingAttachments)
@@ -149,7 +150,8 @@ extension ChatViewModel {
             self.state = .loaded(current)
             await self.persistConversation()
             try Task.checkCancellation()
-            guard isAvailable(), case .loaded(let latest) = self.state,
+            let tool: BuiltInTool = operation == .editing ? .editImage : .generateImage
+            guard isAvailable(), self.preferences.builtIns.isEnabled(tool), case .loaded(let latest) = self.state,
                   (latest.conversation?.id ?? latest.pendingSessionId) == conversationId,
                   let user = latest.messages.last(where: { $0.role == .user }),
                    user.id == userId, user.imageGenerationAttempted == true,

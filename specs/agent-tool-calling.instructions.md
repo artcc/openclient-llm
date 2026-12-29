@@ -57,8 +57,11 @@ description: "Use when changing automatic agent routing, tool registration, tool
 - A presentable response may contain text, reasoning, or native images. Emit `.completed` only after such a final response.
 - The agent has a bounded active-time budget, extended only for image generation or editing. Pause it while MCP approval is
   pending. Cancellation must terminate model requests, authorization, tool work, and stale event publication.
-- Capture the endpoint/credential authorization scope, including custom server headers, for a run. Revalidate it around
-  every model or tool request and cancel the run when server configuration changes.
+- Require a nonempty authorization scope for remote agents and delegated image tools. Capture it before changing the
+  transcript, revalidate it around compaction and every model or tool request, and cancel affected runs when the
+  endpoint, credentials or headers change. Local-only agents remain available without a server scope.
+- Recheck image tool enablement and specialist eligibility after saving a billable attempt, including for chat-based
+  specialists. Revocation blocks dispatch and preserves the reservation.
 - Capture the existing chat UUID for model and server-backed tool requests, including delegated work. The optional automatic
   chat-ID header follows `litellm-api.instructions.md`; discovery omits it and per-chat values do not change authorization.
 
@@ -83,6 +86,8 @@ description: "Use when changing automatic agent routing, tool registration, tool
 
 - Discover servers and tools through the LiteLLM endpoints defined in `litellm-api.instructions.md`, using one captured
   endpoint/credential/header configuration. Discovery failure must not affect ordinary chat.
+- Share accepted discovery results, including failures, with eligible windows in the same scope. Apply only the current
+  published revision. Receiving that result must not trigger another discovery or republish it.
 - Advertise only selected, enabled, non-denied tools from a successful, current discovery scope whose decoded input
   schema has an object root.
   Preserve the raw schema in the definition and validate the constraints represented by the local schema model before
@@ -93,7 +98,8 @@ description: "Use when changing automatic agent routing, tool registration, tool
   before starting any call. Dismissal denies the batch; cancellation abandons it.
 - For individual and bulk enablement or permission edits in Chat and Settings, require the nonempty scope from the
   displayed catalog to match both the loaded catalog and the live server authorization scope. Discard stale edits
-  without changing preferences or local state, even if a replacement server uses the same tool IDs.
+  without changing preferences or local state, even if a replacement server uses the same tool IDs. Check each published
+  definition and server status, and merge changes into the latest saved selection, preserving unrelated and hidden IDs.
 - Persist permanent decisions only when the user submits the completed review. Permission identity includes normalized
   endpoint, credential authorization scope, server/tool identity, description, and canonical input schema; any change
   invalidates the old decision.

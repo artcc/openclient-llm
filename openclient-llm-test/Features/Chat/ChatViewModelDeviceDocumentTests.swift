@@ -172,7 +172,8 @@ final class ChatViewModelDeviceDocumentTests: XCTestCase {
         )
         sut.activeAssistantMessageId = assistant.id
         let request = ChatViewModel.SendMessageContext(
-            chatID: conversation.id, text: "", messages: messages, modelId: model.id, assistantId: assistant.id,
+            chatID: conversation.id, serverScope: nil, text: "", messages: messages, modelId: model.id,
+            assistantId: assistant.id,
             systemPrompt: "", parameters: .default, webSearchEnabled: false, modelCapabilities: model.capabilities,
             selectedModel: model, contextWindowTokens: nil, contextSummary: conversation.contextSummary,
             contextSummaryCursorMessageId: cursor, conversationConfiguration: .default

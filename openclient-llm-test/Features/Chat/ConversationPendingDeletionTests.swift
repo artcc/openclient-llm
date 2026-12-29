@@ -176,12 +176,34 @@ final class ConversationPendingDeletionTests: XCTestCase {
         let marker = CloudPurgeMarker(id: UUID(), deletedAt: base.updatedAt.addingTimeInterval(1))
 
         // When
-        try await restartedRepository.purgeLocalData(through: marker)
+        let index = MockConversationIndex()
+        try await restartedRepository.purgeLocalData(through: marker) { index.remove(ids: $0) }
+        XCTAssertEqual(index.removedIDs, [base.id])
 
         // Then
         let conversations = try await restartedRepository.loadLocal()
         XCTAssertTrue(conversations.isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: pendingMutationURL(for: base.id).path))
+    }
+
+    func test_purgeLocalData_corruptRecoveryAfterCommit_stillRemovesDeletedIDFromIndex() async throws {
+        // Given
+        let chat = try await saveLocalConversation()
+        let marker = CloudPurgeMarker(id: UUID(), deletedAt: chat.updatedAt)
+        let index = MockConversationIndex()
+        let recovery = await makeStorage().recoveryDirectoryURL
+        try FileManager.default.createDirectory(at: recovery, withIntermediateDirectories: true)
+        try Data("invalid".utf8).write(to: recovery.appendingPathComponent("invalid.json"))
+
+        // When
+        do {
+            try await sut.purgeLocalData(through: marker) { index.remove(ids: $0) }
+            XCTFail("Expected recovery cleanup to fail")
+        } catch is DecodingError {
+            // Then
+            XCTAssertFalse(FileManager.default.fileExists(atPath: payloadURL(for: chat.id).path))
+            XCTAssertEqual(index.removedIDs, [chat.id])
+        }
     }
 
     func test_purgeLocalData_cloudOnlyPendingDeletion_removesStaleMetadataWithoutCloudMutation() async throws {
@@ -234,7 +256,9 @@ final class ConversationPendingDeletionTests: XCTestCase {
         let marker = CloudPurgeMarker(id: UUID(), deletedAt: markerDate)
 
         // When
-        try await sut.purgeLocalData(through: marker)
+        let index = MockConversationIndex()
+        try await sut.purgeLocalData(through: marker) { index.remove(ids: $0) }
+        XCTAssertTrue(index.removedIDs.isEmpty)
 
         // Then
         XCTAssertTrue(FileManager.default.fileExists(atPath: payloadURL(for: conversation.id).path))

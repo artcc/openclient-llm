@@ -22,7 +22,10 @@ extension ChatViewModel {
         var inputRevision = 0
         var submittedDraft: SubmittedDraft?
         var rejectedEdit: RejectedEdit?
-        var isStreaming: Bool = false
+        var isStreaming: Bool = false {
+            didSet { if !isStreaming { provisionalAgentReplyID = nil } }
+        }
+        var provisionalAgentReplyID: UUID?
         var responseRevision = 0
         var streamingRevision = 0
         var selectedModel: LLMModel?
@@ -49,7 +52,7 @@ extension ChatViewModel {
         var speakingMessageId: UUID? { speechPlayback.messageID }
         var isRecording: Bool = false
         var isStartingRecording: Bool = false
-        var recordingConsent: VoiceConsent?
+        var recordingContext: RecordingContext?
         var recordingDuration: TimeInterval = 0
         var isTranscribing: Bool = false
         var showTokenUsage: Bool = true
@@ -79,6 +82,15 @@ extension ChatViewModel {
             selectedModel != nil && !isStreaming && !isPreparingAttachment
                 && !isStartingRecording && !isRecording && !isTranscribing
         }
+
+        mutating func beginResponse(_ message: ChatMessage, model: LLMModel) {
+            messages.append(message)
+            isStreaming = true
+            responseRevision += 1
+            // A merge can append another device's messages after this provisional reply.
+            let usesAgent = model.mode != .imageGeneration && model.capabilities.contains(.functionCalling)
+            provisionalAgentReplyID = usesAgent ? message.id : nil
+        }
     }
 
     func loadConversation(_ conversation: Conversation) {
@@ -94,9 +106,8 @@ extension ChatViewModel {
         }
         persistenceBase = conversation
         let refreshingDeviceChat = loadedState.isDeviceChat && loadedState.chatID == conversation.id
-        if loadedState.chatID != conversation.id {
-            cancelSpeech(in: &loadedState)
-        }
+        if loadedState.chatID != conversation.id { cancelSpeech(in: &loadedState) }
+        loadedState.exportedData = nil
         loadedState.conversation = conversation
         loadedState.messages = conversation.messages
         cancelSpeechIfSourceChanged(in: &loadedState)

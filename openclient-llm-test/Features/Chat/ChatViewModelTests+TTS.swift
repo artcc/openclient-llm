@@ -13,6 +13,16 @@ import XCTest
 
 @MainActor
 extension ChatViewModelTests {
+    func test_speakMessage_serverChangedBeforeDispatch_doesNotSendText() async {
+        let message = ChatMessage(role: .assistant, content: "Read this aloud")
+        let synthesis = configureSpeech(messages: [message], settings: chatSettings)
+        sut.send(.speakMessageTapped(message))
+        chatSettings.setAPIKey("replacement")
+        await sut.speechTask?.value
+        XCTAssertTrue(synthesis.texts.isEmpty)
+        assertSpeechIdle()
+    }
+
     func test_send_playerConfirmsStart_transitionsFromPreparingToPlayingUntilFinished() async {
         let message = ChatMessage(role: .assistant, content: "Read this aloud")
         let synthesize = configureSpeech(messages: [message])

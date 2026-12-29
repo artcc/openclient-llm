@@ -400,6 +400,7 @@ extension MockSettingsManager {
         if endpointChanged || self.apiKey != apiKey || headersChanged
             || self.chatIDHeaderName?.lowercased() != chatIDHeaderName?.lowercased() {
             mcpAuthorizationScope = UUID().uuidString
+            availableSearchTools = []
         }
         self.serverBaseURL = serverBaseURL
         self.apiKey = apiKey

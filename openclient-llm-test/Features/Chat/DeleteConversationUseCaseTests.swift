@@ -15,6 +15,7 @@ final class DeleteConversationUseCaseTests: XCTestCase {
 
     private var sut: DeleteConversationUseCase!
     private var mockRepository: MockConversationRepository!
+    private let index = MockConversationIndex()
 
     // MARK: - Setup
 
@@ -22,7 +23,7 @@ final class DeleteConversationUseCaseTests: XCTestCase {
         try await super.setUp()
 
         mockRepository = MockConversationRepository()
-        sut = DeleteConversationUseCase(repository: mockRepository)
+        sut = DeleteConversationUseCase(repository: mockRepository, index: index)
     }
 
     override func tearDown() async throws {
@@ -43,12 +44,15 @@ final class DeleteConversationUseCaseTests: XCTestCase {
             messages: []
         )
         mockRepository.conversations = [conversation]
+        let changed = expectation(forNotification: .conversationDidUpdate, object: nil)
 
         // When
         try await sut.execute(conversationId)
+        await fulfillment(of: [changed], timeout: 2)
 
         // Then
         XCTAssertEqual(mockRepository.deletedIds, [conversationId])
+        XCTAssertEqual(index.removedIDs, [conversationId])
         XCTAssertTrue(mockRepository.conversations.isEmpty)
     }
 

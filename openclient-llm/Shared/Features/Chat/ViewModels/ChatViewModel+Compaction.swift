@@ -141,7 +141,9 @@ private extension ChatViewModel {
         summary: (text: String?, cursorMessageId: UUID?)
     ) async throws -> CompactedConversation {
         try Task.checkCancellation()
-        guard isActiveStream(sendContext.assistantId) else { throw CancellationError() }
+        guard isActiveStream(sendContext.assistantId), isTurnServerCurrent(sendContext) else {
+            throw CancellationError()
+        }
         let configuration = makeCompactionConfiguration(
             summary: summary,
             model: sendContext.selectedModel,
@@ -163,6 +165,7 @@ private extension ChatViewModel {
             throw ChatContextError.automaticCompactionFailed
         }
         try Task.checkCancellation()
+        guard isTurnServerCurrent(sendContext) else { throw CancellationError() }
         try await persistPreflightCompaction(
             compacted,
             expectedSummary: summary.text,
@@ -249,8 +252,8 @@ private extension ChatViewModel {
         currentState.conversation?.contextSummaryCursorMessageId = compacted.cursorMessageId
         refreshContextUsage(in: &currentState)
         state = .loaded(currentState)
-        // The local checkpoint rolls back both the summary and the turn if the engine rejects the prompt.
-        guard deviceTurn == nil else { return }
+        // Saving a provisional replacement could delete attachments needed to restore the prior transcript.
+        guard provisionalTurn == nil else { return }
         try await savePendingSummary(pending)
         guard case .loaded(let persistedState) = state,
               isActiveStream(sendContext.assistantId),

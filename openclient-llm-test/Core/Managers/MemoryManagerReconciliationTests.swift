@@ -13,6 +13,51 @@ import XCTest
 final class MemoryManagerReconciliationTests: XCTestCase {
     // MARK: - Tests
 
+    func test_update_staleOriginal_preservesOtherEditorsRevision() async throws {
+        try await withHarness { harness in
+            // Given
+            let original = MemoryItem(content: "Original", createdAt: revision(1_000))
+            try await harness.manager.add(original)
+            var otherEdit = original
+            otherEdit.content = "Other window"
+            try await harness.manager.update(otherEdit, ifUnchangedFrom: original)
+            let saved = try XCTUnwrap(harness.manager.getItems().first)
+            XCTAssertEqual(saved.content, otherEdit.content)
+            XCTAssertGreaterThan(saved.updatedAt, original.updatedAt)
+
+            // When
+            var retry = original
+            retry.content = "Draft"
+            do {
+                try await harness.manager.update(retry, ifUnchangedFrom: original)
+                XCTFail("Expected a stale edit conflict")
+            } catch MemoryUpdateError.conflict {
+                // Then
+                XCTAssertEqual(harness.manager.getItems(), [saved])
+            }
+        }
+    }
+
+    func test_update_deletedOriginal_rejectsEditWithoutRecreatingItem() async throws {
+        try await withHarness { harness in
+            // Given
+            let original = MemoryItem(content: "Original", createdAt: revision(1_000))
+            try await harness.manager.add(original)
+            try await harness.manager.delete(id: original.id)
+
+            // When
+            var edit = original
+            edit.content = "Draft"
+            do {
+                try await harness.manager.update(edit, ifUnchangedFrom: original)
+                XCTFail("Expected a deleted item conflict")
+            } catch MemoryUpdateError.conflict {
+                // Then
+                XCTAssertTrue(harness.manager.getItems().isEmpty)
+            }
+        }
+    }
+
     func test_synchronize_localOnly_preservesItemLocallyAndUploadsToCloud() async throws {
         try await withHarness { harness in
             // Given

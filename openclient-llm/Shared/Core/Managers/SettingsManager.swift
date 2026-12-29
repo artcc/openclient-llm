@@ -8,6 +8,11 @@
 
 import Foundation
 
+nonisolated enum CloudSyncIntentSource {
+    case settings
+    case reset
+}
+
 // Safety: UserDefaults is thread-safe per Apple documentation.
 // All stored properties are immutable (`let`).
 final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
@@ -89,7 +94,7 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     func setIsCloudSyncEnabled(_ value: Bool) {
         guard defaults.bool(forKey: Keys.isCloudSyncEnabled) != value else { return }
         defaults.set(value, forKey: Keys.isCloudSyncEnabled)
-        NotificationCenter.default.post(name: .cloudSyncIntentDidChange, object: nil)
+        NotificationCenter.default.post(name: .cloudSyncIntentDidChange, object: CloudSyncIntentSource.settings)
     }
 
     func getLastSuccessfulCloudSyncDate() -> Date? {
@@ -302,7 +307,7 @@ final class SettingsManager: SettingsManagerProtocol, @unchecked Sendable {
         NotificationCenter.default.post(name: .builtInToolSettingsDidChange, object: nil)
         NotificationCenter.default.post(name: .serverConfigurationDidChange, object: nil)
         if wasCloudSyncEnabled {
-            NotificationCenter.default.post(name: .cloudSyncIntentDidChange, object: nil)
+            NotificationCenter.default.post(name: .cloudSyncIntentDidChange, object: CloudSyncIntentSource.reset)
         }
     }
 
@@ -397,12 +402,8 @@ extension SettingsManager {
     func publishMCPToolDiscoveryFailure(revision: Int) -> Bool {
         let publishedRevision = defaults.integer(forKey: Keys.publishedMCPDiscoverySequence)
         guard revision > publishedRevision else { return false }
-        let failureChanged = !defaults.bool(forKey: Keys.mcpDiscoveryFailed)
         defaults.set(true, forKey: Keys.mcpDiscoveryFailed)
         defaults.set(revision, forKey: Keys.publishedMCPDiscoverySequence)
-        if failureChanged {
-            NotificationCenter.default.post(name: .mcpToolSettingsDidChange, object: nil)
-        }
         return true
     }
 
@@ -422,17 +423,11 @@ extension SettingsManager {
             discoveredEnabledToolIds: enabledToolIds,
             serverState: MCPDiscoveryServerState(servers: servers, failedServerIds: failedServerIds)
         )
-        let configurationChanged = updateMCPToolConfigurationKeys(publication.configurationKeys)
-        let enabledToolsChanged = updateEnabledMCPToolIds(publication.enabledToolIds)
-        let previousFailedServerIds = getFailedMCPServerIds()
-        let failedServersChanged = previousFailedServerIds != failedServerIds
-            || defaults.bool(forKey: Keys.mcpDiscoveryFailed)
+        _ = updateMCPToolConfigurationKeys(publication.configurationKeys)
+        _ = updateEnabledMCPToolIds(publication.enabledToolIds)
         defaults.set(failedServerIds.sorted(), forKey: Keys.failedMCPServerIds)
         defaults.set(false, forKey: Keys.mcpDiscoveryFailed)
         defaults.set(revision, forKey: Keys.publishedMCPDiscoverySequence)
-        if configurationChanged || enabledToolsChanged || failedServersChanged {
-            NotificationCenter.default.post(name: .mcpToolSettingsDidChange, object: nil)
-        }
         return true
     }
 }

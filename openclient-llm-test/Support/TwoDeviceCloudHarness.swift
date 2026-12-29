@@ -275,7 +275,8 @@ private enum TwoDeviceCloudHarnessBuilder {
             cloudSyncManager: cloudStack.cloud,
             attachmentRepository: AttachmentRepository(baseURL: storage.documentsURL),
             baseDirectory: storage.documentsURL,
-            mutationGate: cloudStack.mutationGate
+            mutationGate: cloudStack.mutationGate,
+            categoryOperationGate: cloudStack.categoryGate
         )
         let profile = UserProfileManager(
             settingsManager: storage.settings,
@@ -337,6 +338,7 @@ private enum TwoDeviceCloudHarnessBuilder {
         let cloudDataManagement = CloudDataManagementUseCase(
             cloudSyncManager: cloudStack.cloud,
             conversationRepository: repositories.conversations,
+            index: MockConversationIndex(),
             userProfileManager: repositories.profile,
             memoryManager: repositories.memory,
             promptTemplateRepository: repositories.templates,

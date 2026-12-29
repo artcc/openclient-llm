@@ -11,6 +11,63 @@ import XCTest
 
 @MainActor
 final class ChatViewModelCompactionTests: XCTestCase {
+    private let settings = MockSettingsManager()
+
+    func test_send_credentialsChangeDuringCompaction_discardsSummaryAndStopsTurn() async throws {
+        let model = LLMModel(id: "chat", maxInputTokens: 1_024)
+        let history = overflowingHistory(turnCount: 4)
+        let stream = MockStreamMessageUseCase()
+        let compaction = MockCompactConversationUseCase()
+        compaction.results = [.init(summary: "Obsolete", cursorMessageId: history[1].id)]
+        compaction.onExecute = { [settings] _, _ in settings.setAPIKey("replacement") }
+        let save = MockSaveConversationUseCase()
+        let sut = makeViewModel(
+            model: model, conversation: Conversation(modelId: model.id, messages: history),
+            streamMessageUseCase: stream, saveConversationUseCase: save, compactConversationUseCase: compaction
+        )
+
+        sut.send(.inputChanged("Next question"))
+        sut.send(.sendTapped)
+        await sut.streamTask?.value
+
+        XCTAssertEqual(compaction.callCount, 1)
+        XCTAssertTrue(stream.receivedMessages.isEmpty)
+        XCTAssertFalse(save.savedConversations.contains { $0.contextSummary != nil })
+        guard case .loaded(let current) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertNil(current.conversation?.contextSummary)
+        XCTAssertFalse(current.isStreaming)
+    }
+
+    func test_edit_cancelledDuringSecondCompaction_neverPersistsTruncatedHistory() async {
+        let model = LLMModel(id: "chat", maxInputTokens: 1_024)
+        var history = overflowingHistory(turnCount: 6)
+        history[11].attachments = [.init(
+            type: .pdf, fileName: "retained.pdf", mimeType: "application/pdf", fileRelativePath: "retained.pdf"
+        )]
+        let stream = MockStreamMessageUseCase()
+        let compaction = MockCompactConversationUseCase()
+        compaction.results = [
+            .init(summary: "Provisional", cursorMessageId: history[1].id),
+            .init(summary: "Obsolete", cursorMessageId: history[3].id)
+        ]
+        compaction.onExecute = { [settings] call, _ in
+            if call == 2 { settings.setAPIKey("replacement") }
+        }
+        let save = MockSaveConversationUseCase()
+        let sut = makeViewModel(
+            model: model, conversation: Conversation(modelId: model.id, messages: history),
+            streamMessageUseCase: stream, saveConversationUseCase: save, compactConversationUseCase: compaction
+        )
+        sut.editAndResend(id: history[10].id, newContent: "Edited")
+        await sut.streamTask?.value
+        _ = await sut.persistenceTask?.value
+
+        XCTAssertEqual(compaction.callCount, 2)
+        XCTAssertTrue(stream.receivedMessages.isEmpty)
+        XCTAssertEqual(save.savedConversations.map(\.messages), [history])
+        XCTAssertNil(save.savedConversations.last?.contextSummary)
+    }
+
     func test_send_firstOverflow_compactsAndPersistsBeforeRegularRequest() async throws {
         // Given
         let model = LLMModel(id: "gpt-4", maxInputTokens: 1_024)
@@ -201,6 +258,7 @@ private extension ChatViewModelCompactionTests {
             agentStreamUseCase: agentStreamUseCase,
             saveConversationUseCase: saveConversationUseCase,
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
+            preferences: .make(settings: settings, attachments: MockAttachmentRepository()),
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
             getMemoryContextUseCase: MockGetMemoryContextUseCase(),
             streamingBackgroundUseCase: MockStreamingBackgroundUseCase(),

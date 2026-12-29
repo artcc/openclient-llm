@@ -16,7 +16,7 @@ extension SettingsView {
         AppearanceSettingsSection(
             loadedState: loadedState,
             theme: Binding(
-                get: { loadedState.appTheme },
+                get: { viewModel.storedTheme },
                 set: { viewModel.send(.appThemeSelected($0)) }
             ),
             bubbleSelection: Binding(

@@ -20,6 +20,7 @@ enum ShareExtensionStore {
 
     private static let pendingItemFileName = "share_pending.json"
     private static let attachmentsFolderName = "SharePending"
+    private static let inbox = Inbox()
 
     // MARK: - Private
 
@@ -32,10 +33,41 @@ enum ShareExtensionStore {
     /// Deserialises and returns the pending `ShareExtensionItem`, or `nil` if none exists.
     static func load(in container: URL? = containerURL) throws -> ShareExtensionItem? {
         guard let container else { return nil }
-        let fileURL = container.appendingPathComponent(pendingItemFileName)
-        guard FileManager.default.fileExists(atPath: fileURL.path) else { return nil }
-        let data = try Data(contentsOf: fileURL)
-        return try JSONDecoder().decode(ShareExtensionItem.self, from: data)
+        return try inbox.load(in: container)
+    }
+
+    // All windows share one inbox. Each load reserves its files until the receiver releases or consumes them.
+    final class Inbox {
+        private var activeFiles: [String: Int] = [:]
+        private var lastCleanup = Date.distantPast
+
+        func load(in container: URL, now: Date = Date()) throws -> ShareExtensionItem? {
+            let fileURL = container.appendingPathComponent(pendingItemFileName)
+            return try CloudFileCoordinator().read(at: fileURL) { url in
+                let item = try readItem(at: url)
+                for attachment in item?.attachments ?? [] {
+                    activeFiles[attachment.relativePath, default: 0] += 1
+                }
+                if now < lastCleanup || now.timeIntervalSince(lastCleanup) >= 3_600 {
+                    removeOrphans(in: container, keeping: Set(activeFiles.keys), now: now)
+                    lastCleanup = now
+                }
+                return item
+            }
+        }
+
+        func release(_ item: ShareExtensionItem) {
+            for attachment in item.attachments {
+                let path = attachment.relativePath
+                guard let count = activeFiles[path] else { continue }
+                activeFiles[path] = count > 1 ? count - 1 : nil
+            }
+        }
+
+        func clear(_ item: ShareExtensionItem, in container: URL) {
+            release(item)
+            ShareExtensionStore.removeItem(item, in: container, keeping: Set(activeFiles.keys))
+        }
     }
 
     /// Returns the raw bytes for a given `attachment` from the App Group container.
@@ -47,30 +79,54 @@ enum ShareExtensionStore {
         return try? Data(contentsOf: fileURL)
     }
 
+    static func release(_ item: ShareExtensionItem) {
+        inbox.release(item)
+    }
+
     /// Another share may have arrived while the destination chat was loading.
     static func clear(_ item: ShareExtensionItem, in container: URL? = containerURL) {
         guard let container else { return }
-        if let current = try? load(in: container), current.createdAt == item.createdAt {
-            try? FileManager.default.removeItem(at: container.appendingPathComponent(pendingItemFileName))
-            removeOlderAttachments(in: container, before: item.createdAt)
-        }
-        for attachment in item.attachments {
-            guard let url = attachmentURL(attachment, in: container) else { continue }
-            try? FileManager.default.removeItem(at: url)
+        inbox.clear(item, in: container)
+    }
+
+    private static func removeItem(_ item: ShareExtensionItem, in container: URL, keeping active: Set<String>) {
+        let fileURL = container.appendingPathComponent(pendingItemFileName)
+        do {
+            try CloudFileCoordinator().write(at: fileURL, options: []) { url in
+                let current = try readItem(at: url)
+                let matches = current == item
+                if matches { try FileManager.default.removeItem(at: url) }
+                let retained = matches ? active : active.union(current?.attachments.map(\.relativePath) ?? [])
+                for attachment in item.attachments where !retained.contains(attachment.relativePath) {
+                    guard let file = attachmentURL(attachment, in: container) else { continue }
+                    try? FileManager.default.removeItem(at: file)
+                }
+            }
+        } catch {
+            LogManager.error("Could not clear the pending share")
         }
     }
 
-    // A previous process may have exited before consuming its share. Leave later writes alone, even
-    // when the extension has not yet published their JSON.
-    private static func removeOlderAttachments(in container: URL, before date: Date) {
+    private static func readItem(at url: URL) throws -> ShareExtensionItem? {
+        do {
+            return try JSONDecoder().decode(ShareExtensionItem.self, from: Data(contentsOf: url))
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return nil
+        }
+    }
+
+    private static func removeOrphans(in container: URL, keeping retained: Set<String>, now: Date) {
+        // The extension writes files before publishing the JSON. Give unpublished files a day of grace.
+        let cutoff = now.addingTimeInterval(-86_400)
         let folder = container.appendingPathComponent(attachmentsFolderName, isDirectory: true)
         guard let files = try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: [.contentModificationDateKey]
         ) else { return }
         for file in files {
-            guard let attributes = try? file.resourceValues(forKeys: [.contentModificationDateKey]),
+            guard !retained.contains("\(attachmentsFolderName)/\(file.lastPathComponent)"),
+                  let attributes = try? file.resourceValues(forKeys: [.contentModificationDateKey]),
                   let modified = attributes.contentModificationDate,
-                  modified < date,
+                  modified < cutoff,
                   let url = attachmentURL(named: file.lastPathComponent, in: container) else { continue }
             try? FileManager.default.removeItem(at: url)
         }
@@ -95,17 +151,23 @@ enum ShareExtensionStore {
 
     /// Serialises `item` as JSON and writes it atomically to the App Group container.
     /// Used by AppIntents that run inside the main app process (e.g. `SendFileToChatIntent`).
-    static func save(_ item: ShareExtensionItem) throws {
-        guard let container = containerURL else { return }
+    static func save(_ item: ShareExtensionItem, in container: URL? = containerURL) throws {
+        guard let container else { return }
         let data = try JSONEncoder().encode(item)
-        try data.write(to: container.appendingPathComponent(pendingItemFileName), options: .atomic)
+        try CloudFileCoordinator().write(at: container.appendingPathComponent(pendingItemFileName)) { url in
+            try data.write(to: url, options: .atomic)
+        }
     }
 
     /// Copies raw attachment bytes to the `SharePending/` folder inside the App Group container.
     /// - Returns: The relative path stored in `ShareExtensionItem.Attachment.relativePath`.
     @discardableResult
-    static func writeAttachmentData(_ data: Data, fileName: String) throws -> String {
-        guard let container = containerURL else { return "" }
+    static func writeAttachmentData(
+        _ data: Data,
+        fileName: String,
+        in container: URL? = containerURL
+    ) throws -> String {
+        guard let container else { return "" }
         let folderURL = container.appendingPathComponent(attachmentsFolderName)
         if !FileManager.default.fileExists(atPath: folderURL.path) {
             try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)

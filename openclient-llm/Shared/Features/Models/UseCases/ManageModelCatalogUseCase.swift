@@ -12,6 +12,7 @@ import Foundation
 @MainActor
 protocol ManageModelCatalogUseCaseProtocol {
     var serverURL: String { get }
+    var authorizationScope: String { get }
     var isConfigured: Bool { get }
     var selectionChanges: AnyPublisher<Void, Never> { get }
     var serverChanges: AnyPublisher<Void, Never> { get }
@@ -27,8 +28,11 @@ struct ManageModelCatalogUseCase: ManageModelCatalogUseCaseProtocol {
     }
 
     var serverURL: String { settings.getServerBaseURL() }
+    var authorizationScope: String { settings.getMCPAuthorizationScope() }
     var isConfigured: Bool { settings.hasValidServerConfiguration() }
-    var selectionChanges: AnyPublisher<Void, Never> { events(.selectedModelDidChange) }
+    var selectionChanges: AnyPublisher<Void, Never> {
+        events(.selectedModelDidChange).merge(with: events(.builtInToolSettingsDidChange)).eraseToAnyPublisher()
+    }
     var serverChanges: AnyPublisher<Void, Never> { events(.serverConfigurationDidChange) }
     var resets: AnyPublisher<Void, Never> { events(.appDataDidReset) }
 

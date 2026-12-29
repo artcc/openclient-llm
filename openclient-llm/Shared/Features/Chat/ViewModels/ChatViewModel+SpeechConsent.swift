@@ -50,7 +50,13 @@ extension ChatViewModel {
 
     func allowsVoice(_ action: VoiceAction, consent: VoiceConsent?) -> Bool {
         guard case .loaded(let current) = state else { return false }
-        guard let consent else { return !current.isDeviceChat }
+        guard let consent else {
+            guard !current.isDeviceChat else { return false }
+            if action == .record, current.transcriptionModelId == LLMModel.appleSpeechRecognition.id { return true }
+            // A server change may already be committed while its catalog notification is still queued.
+            guard let scope = current.modelCatalogScope else { return true }
+            return !scope.isEmpty && scope == preferences.identity.scope
+        }
         return consent == voiceOffer(for: action, in: current)
     }
 }

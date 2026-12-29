@@ -12,8 +12,6 @@ struct MemoryView: View {
     // MARK: - Properties
 
     @State private var viewModel = MemoryViewModel()
-    @State private var isShowingAddSheet = false
-    @State private var editingItem: MemoryItem?
 
     // MARK: - View
 
@@ -32,24 +30,19 @@ struct MemoryView: View {
             .toolbar {
                 ToolbarItem(placement: .sheetAction) {
                     Button {
-                        isShowingAddSheet = true
+                        viewModel.send(.openEditor(nil))
                     } label: {
                         Image(systemName: "plus")
                     }
                     .accessibilityLabel(String(localized: "New Memory"))
                 }
             }
-            .sheet(isPresented: $isShowingAddSheet) {
-                MemoryItemEditorView { content in
-                    viewModel.send(.addItem(content: content))
-                }
-#if os(macOS)
-                .frame(width: 700, height: 500)
-#endif
-            }
-            .sheet(item: $editingItem) { item in
-                MemoryItemEditorView(initialContent: item.content) { content in
-                    viewModel.send(.editItem(id: item.id, content: content))
+            .sheet(item: Binding(
+                get: { viewModel.editor },
+                set: { if $0 == nil { viewModel.send(.cancelEditing) } }
+            )) { editor in
+                MemoryItemEditorView(editor: editor) {
+                    viewModel.send(.saveItem)
                 }
 #if os(macOS)
                 .frame(width: 700, height: 500)
@@ -67,7 +60,13 @@ struct MemoryView: View {
 private extension MemoryView {
     func loadedView(_ loadedState: MemoryViewModel.LoadedState) -> some View {
         VStack(spacing: 0) {
-            if let errorMessage = loadedState.errorMessage {
+            if let errorMessage = loadedState.mutationError {
+                Label(errorMessage, systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .padding()
+            }
+            if let errorMessage = loadedState.synchronizationError {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Label(errorMessage, systemImage: "exclamationmark.triangle")
                         .font(.caption)
@@ -149,7 +148,7 @@ private extension MemoryView {
         .contentShape(Rectangle())
         .contextMenu {
             Button {
-                editingItem = item
+                viewModel.send(.openEditor(item))
             } label: {
                 Label(String(localized: "Edit"), systemImage: "pencil")
             }
@@ -173,7 +172,7 @@ private extension MemoryView {
                 Spacer()
 
                 Button {
-                    editingItem = item
+                    viewModel.send(.openEditor(item))
                 } label: {
                     Image(systemName: "pencil")
                 }
@@ -258,10 +257,9 @@ private extension MemoryView {
 private struct MemoryItemEditorView: View {
     // MARK: - Properties
 
-    var initialContent: String = ""
-    var onSave: (String) -> Void
+    @Bindable var editor: MemoryViewModel.Editor
+    var onSave: () -> Void
 
-    @State private var content: String = ""
     @Environment(\.dismiss) private var dismiss
 
     // MARK: - View
@@ -276,7 +274,7 @@ private struct MemoryItemEditorView: View {
                     Section {
                         TextField(
                             String(localized: "e.g. User prefers concise answers"),
-                            text: $content,
+                            text: $editor.content,
                             axis: .vertical
                         )
                         .accessibilityLabel(String(localized: "Memory Content"))
@@ -291,8 +289,16 @@ private struct MemoryItemEditorView: View {
                 }
 #endif
             }
+            .disabled(editor.isSaving)
+            .safeAreaInset(edge: .bottom) {
+                if let message = editor.errorMessage {
+                    Label(message, systemImage: "exclamationmark.triangle")
+                        .font(.callout)
+                        .padding()
+                }
+            }
             .navigationTitle(
-                initialContent.isEmpty
+                editor.original == nil
                 ? String(localized: "New Memory")
                 : String(localized: "Edit Memory")
             )
@@ -304,19 +310,15 @@ private struct MemoryItemEditorView: View {
                     Button(String(localized: "Cancel")) {
                         dismiss()
                     }
+                    .disabled(editor.isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "Save")) {
-                        onSave(content)
-                        dismiss()
-                    }
-                    .disabled(content.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button(String(localized: "Save"), action: onSave)
+                        .disabled(!editor.canSave)
                 }
             }
         }
-        .task {
-            content = initialContent
-        }
+        .interactiveDismissDisabled(editor.isSaving)
     }
 
 #if os(macOS)
@@ -336,7 +338,7 @@ private struct MemoryItemEditorView: View {
         ) {
             TextField(
                 String(localized: "e.g. User prefers concise answers"),
-                text: $content,
+                text: $editor.content,
                 axis: .vertical
             )
             .textFieldStyle(.roundedBorder)

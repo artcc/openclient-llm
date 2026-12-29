@@ -113,6 +113,12 @@ extension ChatViewModelImageToolsTests {
         await assertUnavailable(context.toolRegistry, analyze: analyze, generate: generate)
     }
 
+    func test_agentToolDefinitions_emptyCatalogAndServerScopes_doNotAuthorizeSpecialists() throws {
+        settings.mcpAuthorizationScope = ""
+        let sut = makeViewModel(pending: [imageAttachment()])
+        XCTAssertTrue(try visualToolNames(sut).isEmpty)
+    }
+
     func test_agentToolDefinitions_missingOrStaleCatalogScope_doesNotAdvertiseSpecialists() throws {
         // Given
         let sut = makeViewModel(pending: [imageAttachment()])

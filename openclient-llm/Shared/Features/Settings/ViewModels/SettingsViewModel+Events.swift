@@ -117,10 +117,10 @@ extension SettingsViewModel {
         switch event {
         case .fetchMCPToolsTapped:
             fetchMCPTools()
-        case .mcpToolsToggled(let toolIds, let enabled, let scope):
-            toggleMCPTools(toolIds: toolIds, enabled: enabled, scope: scope)
-        case .mcpToolsPermissionChanged(let toolIds, let permission, let scope):
-            updateMCPToolPermissions(toolIds: toolIds, permission: permission, scope: scope)
+        case .mcpToolsToggled(let toolIds, let enabled, let catalog):
+            toggleMCPTools(toolIds: toolIds, enabled: enabled, catalog: catalog)
+        case .mcpToolsPermissionChanged(let toolIds, let permission, let catalog):
+            updateMCPToolPermissions(toolIds: toolIds, permission: permission, catalog: catalog)
         default:
             break
         }

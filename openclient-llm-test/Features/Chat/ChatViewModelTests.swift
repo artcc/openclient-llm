@@ -115,7 +115,9 @@ final class ChatViewModelTests: XCTestCase {
 
         try await super.tearDown()
     }
+}
 
+extension ChatViewModelTests {
     // MARK: - Tests — Init
 
     func test_init_defaultState_isLoading() {
@@ -143,6 +145,54 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(loadedState.selectedModel?.id, "gpt-4")
         XCTAssertTrue(loadedState.messages.isEmpty)
         XCTAssertEqual(loadedState.conversationStarters.count, 4)
+    }
+
+    func test_viewAppeared_unsentServerDraft_preservesTextAttachmentsAndChatID() async throws {
+        let model = LLMModel(id: "chat")
+        mockFetchModels.result = .success([model])
+        let attachment = ChatMessage.Attachment(
+            type: .pdf, fileName: "draft.pdf", mimeType: "application/pdf", fileRelativePath: "",
+            transientData: Data([1])
+        )
+        let original = ChatViewModel.LoadedState(
+            inputText: "Unsent", selectedModel: model, availableModels: [model],
+            modelCatalogScope: chatSettings.mcpAuthorizationScope, pendingAttachments: [attachment]
+        )
+        sut.state = .loaded(original)
+        sut.send(.viewDisappeared)
+        sut.send(.viewAppeared)
+        await sut.loadTask?.value
+
+        guard case .loaded(let current) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertEqual(current.inputText, original.inputText)
+        XCTAssertEqual(current.pendingAttachments, [attachment])
+        XCTAssertEqual(current.chatID, original.chatID)
+    }
+
+    func test_serverChange_openRemoteChat_invalidatesOldCatalogAndPreservesDraft() async {
+        let first = LLMModel(id: "first")
+        let next = LLMModel(id: "new")
+        mockFetchModels.result = .success([first])
+        sut.send(.viewAppeared)
+        await sut.loadTask?.value
+        await sut.mcpDiscoveryTask?.value
+        sut.send(.inputChanged("Unsent"))
+
+        mockFetchModels.result = .success([next])
+        chatSettings.setAPIKey("replacement")
+        // A discovery retry can observe the new credentials before the configuration event arrives.
+        sut.refreshMCPTools()
+        NotificationCenter.default.post(name: .mcpToolSettingsDidChange, object: nil)
+        await waitUntil {
+            guard case .loaded(let current) = self.sut.state else { return false }
+            return current.modelCatalogScope == self.chatSettings.mcpAuthorizationScope
+        }
+
+        guard case .loaded(let current) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertEqual(current.selectedModel, next)
+        XCTAssertFalse(current.availableModels.contains(first))
+        XCTAssertEqual(current.inputText, "Unsent")
+        XCTAssertTrue(mockStreamMessage.receivedMessages.isEmpty)
     }
 
     func test_makeLoadedState_withImageGenerationModel_includesItInSelectableModels() {

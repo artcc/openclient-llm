@@ -6,24 +6,31 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
 import Foundation
 
 @MainActor
-protocol AppDataResetEventsUseCaseProtocol {
-    func publish()
-    func resets() -> any AsyncSequence<Void, Never>
+protocol ObserveAppDataResetUseCaseProtocol {
+    // Delivered synchronously on the main actor, before another window can act on its old state.
+    var resetSources: AnyPublisher<UUID?, Never> { get }
 }
 
-struct AppDataResetEventsUseCase: AppDataResetEventsUseCaseProtocol {
+@MainActor
+protocol PublishAppDataResetUseCaseProtocol: ObserveAppDataResetUseCaseProtocol {
+    func publish(from source: UUID?)
+}
+
+struct AppDataResetEventsUseCase: PublishAppDataResetUseCaseProtocol {
     private let center: NotificationCenter
 
     init(center: NotificationCenter = .default) {
         self.center = center
     }
 
-    func publish() { center.post(name: .appDataDidReset, object: nil) }
-
-    func resets() -> any AsyncSequence<Void, Never> {
-        center.notifications(named: .appDataDidReset).map { _ in () }
+    var resetSources: AnyPublisher<UUID?, Never> {
+        center.publisher(for: .appDataDidReset).map { $0.object as? UUID }.eraseToAnyPublisher()
     }
+
+    func publish(from source: UUID? = nil) { center.post(name: .appDataDidReset, object: source) }
+
 }

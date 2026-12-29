@@ -23,6 +23,7 @@ final class MockSaveConversationUseCase: SaveConversationUseCaseProtocol, @unche
     var asyncExecuteHandler: ((Conversation, Conversation?, Int) async throws -> Conversation)?
     var executeCallCount = 0
     var importBatches: [[Conversation]] = []
+    var importSynchronization: ConversationSyncResult?
     var importedOrganizations: [ConversationFolderSnapshot] = []
 
     // MARK: - Execute
@@ -53,11 +54,11 @@ final class MockSaveConversationUseCase: SaveConversationUseCaseProtocol, @unche
     func executeImportBatch(
         _ conversations: [Conversation],
         organization: ConversationFolderSnapshot
-    ) async throws -> [Conversation] {
+    ) async throws -> CommittedConversationBatch {
         if let error { throw error }
         importBatches.append(conversations)
         importedOrganizations.append(organization)
         savedConversations.append(contentsOf: conversations)
-        return conversations
+        return CommittedConversationBatch(conversations: conversations, synchronization: importSynchronization)
     }
 }

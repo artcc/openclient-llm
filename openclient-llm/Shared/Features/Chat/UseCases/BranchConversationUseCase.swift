@@ -20,7 +20,7 @@ enum BranchConversationError: LocalizedError {
 }
 
 protocol BranchConversationUseCaseProtocol: Sendable {
-    func execute(conversation: Conversation, fromMessageId: UUID) async throws -> Conversation
+    func execute(conversation: Conversation, fromMessageId: UUID, initialFolderID: UUID?) async throws -> Conversation
 }
 
 struct BranchConversationUseCase: BranchConversationUseCaseProtocol {
@@ -41,7 +41,9 @@ struct BranchConversationUseCase: BranchConversationUseCaseProtocol {
 
     // MARK: - Execute
 
-    func execute(conversation: Conversation, fromMessageId: UUID) async throws -> Conversation {
+    func execute(
+        conversation: Conversation, fromMessageId: UUID, initialFolderID: UUID? = nil
+    ) async throws -> Conversation {
         guard let messageIndex = conversation.messages.firstIndex(where: { $0.id == fromMessageId }) else {
             throw BranchConversationError.messageNotFound
         }
@@ -75,7 +77,8 @@ struct BranchConversationUseCase: BranchConversationUseCaseProtocol {
         return try await saveConversationUseCase.execute(
             fork,
             expectedBase: nil,
-            creationPlacement: .inheritFrom(conversation.id)
+            creationPlacement: initialFolderID.map(ConversationCreationPlacement.folder)
+                ?? .inheritFrom(conversation.id)
         )
     }
 }

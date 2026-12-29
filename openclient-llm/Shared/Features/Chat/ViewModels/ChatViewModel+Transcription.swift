@@ -11,6 +11,14 @@ import Foundation
 // MARK: - Audio Recording & Transcription
 
 extension ChatViewModel {
+    struct RecordingContext: Equatable {
+        let chatID: UUID
+        let modelID: String
+        let audioModelID: String
+        let consent: VoiceConsent?
+        let serverScope: String?
+    }
+
     /// Minimum recording duration in seconds required to attempt transcription.
     private static let minimumRecordingDuration: TimeInterval = 0.3
 
@@ -21,9 +29,20 @@ extension ChatViewModel {
               !loadedState.isStartingRecording, !loadedState.isRecording,
               !loadedState.isTranscribing, !loadedState.isStreaming,
               !loadedState.isPreparingAttachment,
-              loadedState.selectedModel != nil, loadedState.transcriptionModelId != nil else { return }
+              let modelID = loadedState.selectedModel?.id,
+              let audioModelID = loadedState.transcriptionModelId else { return }
+        // Device chats already bind the destination through explicit consent.
+        let needsScope = consent == nil && audioModelID != LLMModel.appleSpeechRecognition.id
+        let context = RecordingContext(
+            chatID: loadedState.chatID, modelID: modelID, audioModelID: audioModelID,
+            consent: consent, serverScope: needsScope ? preferences.identity.scope : nil
+        )
+        guard context.serverScope?.isEmpty != true else {
+            showAudioErrorMessage(String(localized: "Voice settings changed. Please record again."))
+            return
+        }
         loadedState.isStartingRecording = true
-        loadedState.recordingConsent = consent
+        loadedState.recordingContext = context
         loadedState.errorMessage = nil
         state = .loaded(loadedState)
         let generation = audioGeneration
@@ -31,11 +50,11 @@ extension ChatViewModel {
         recordingStartTask = Task { [weak self] in
             do {
                 try Task.checkCancellation()
-                guard self?.allowsActiveRecording(consent) == true else { throw CancellationError() }
+                guard self?.allowsActiveRecording(context) == true else { throw CancellationError() }
                 try await useCase.startRecording()
                 guard !Task.isCancelled, let self, audioGeneration == generation else { return }
                 recordingStartTask = nil
-                guard case .loaded(var currentState) = state, allowsActiveRecording(consent) else {
+                guard case .loaded(var currentState) = state, allowsActiveRecording(context) else {
                     cancelRecording()
                     return
                 }
@@ -61,15 +80,15 @@ extension ChatViewModel {
         guard loadedState.isRecording else { return }
         durationTrackingTask?.cancel()
         durationTrackingTask = nil
-        let consent = loadedState.recordingConsent
-        loadedState.recordingConsent = nil
+        let context = loadedState.recordingContext
+        loadedState.recordingContext = nil
         loadedState.isRecording = false
         loadedState.recordingDuration = 0
         state = .loaded(loadedState)
         do {
             let result = try recordAudioUseCase.stopRecording()
             guard let data = result.data else { throw AudioRecordingError.readFailed }
-            transcribeAudio(data: data, duration: result.duration, consent: consent)
+            transcribeAudio(data: data, duration: result.duration, context: context)
         } catch {
             recordAudioUseCase.cancelRecording()
             showAudioError(error)
@@ -87,7 +106,7 @@ extension ChatViewModel {
         durationTrackingTask = nil
         recordAudioUseCase.cancelRecording()
         guard case .loaded(var loadedState) = state else { return }
-        loadedState.recordingConsent = nil
+        loadedState.recordingContext = nil
         loadedState.isStartingRecording = false
         loadedState.isRecording = false
         loadedState.recordingDuration = 0
@@ -95,40 +114,42 @@ extension ChatViewModel {
         state = .loaded(loadedState)
     }
 
-    private func transcribeAudio(data: Data, duration: TimeInterval, consent: VoiceConsent?) {
+    private func transcribeAudio(data: Data, duration: TimeInterval, context: RecordingContext?) {
         guard case .loaded(var loadedState) = state, !loadedState.isTranscribing else { return }
         guard duration >= Self.minimumRecordingDuration, !data.isEmpty else { return }
-        guard allowsActiveRecording(consent) else {
-            showAudioErrorMessage(String(localized: "Voice settings changed. Please record again."))
-            return
-        }
-        guard let modelId = consent?.audioModelID ?? loadedState.transcriptionModelId else {
+        guard let context else {
             showAudioErrorMessage(String(localized: "No speech-to-text model is available."))
             return
         }
+        guard allowsActiveRecording(context) else {
+            showAudioErrorMessage(String(localized: "Voice settings changed. Please record again."))
+            return
+        }
         loadedState.isTranscribing = true
+        loadedState.recordingContext = context
         state = .loaded(loadedState)
         let generation = audioGeneration
         let inputText = loadedState.inputText
         let inputRevision = loadedState.inputRevision
-        let useCase = transcriptionUseCase(modelID: modelId, chatID: loadedState.chatID)
+        let useCase = transcriptionUseCase(modelID: context.audioModelID, chatID: context.chatID)
         transcriptionTask = Task { [weak self] in
             do {
                 try Task.checkCancellation()
-                guard self?.allowsActiveRecording(consent) == true else { throw CancellationError() }
+                guard self?.allowsActiveRecording(context) == true else { throw CancellationError() }
                 let text = try await useCase.execute(
-                    audioData: data, model: modelId, language: nil, fileName: "recording.m4a"
+                    audioData: data, model: context.audioModelID, language: nil, fileName: "recording.m4a"
                 )
                 guard !Task.isCancelled, let self, audioGeneration == generation else { return }
-                guard allowsActiveRecording(consent) else { throw CancellationError() }
+                guard allowsActiveRecording(context) else { throw CancellationError() }
                 finishTranscription(text, inputText: inputText, inputRevision: inputRevision)
             } catch {
                 guard !Task.isCancelled, let self, audioGeneration == generation,
                       case .loaded(var currentState) = state else { return }
                 transcriptionTask = nil
                 currentState.isTranscribing = false
+                currentState.recordingContext = nil
                 state = .loaded(currentState)
-                if !(error is CancellationError) {
+                if !(error is CancellationError), allowsActiveRecording(context) {
                     let message = (error as? AppleSpeechError)?.localizedDescription
                         ?? String(localized: "Audio transcription failed. Please try again.")
                     showAudioErrorMessage(message)
@@ -161,20 +182,29 @@ extension ChatViewModel {
 // MARK: - Private
 
 private extension ChatViewModel {
-    func allowsActiveRecording(_ consent: VoiceConsent?) -> Bool {
-        // A late server catalog can change the next offer, never redirect an accepted Apple recording.
-        guard let consent, consent.destination == .appleSpeech else {
-            return allowsVoice(.record, consent: consent)
+    func allowsActiveRecording(_ context: RecordingContext) -> Bool {
+        guard case .loaded(var current) = state, current.chatID == context.chatID else { return false }
+        if let consent = context.consent {
+            // A late server catalog can change the next offer, never redirect an accepted Apple recording.
+            if consent.destination == .appleSpeech {
+                current.transcriptionModelId = LLMModel.appleSpeechRecognition.id
+            }
+            return consent == voiceOffer(for: .record, in: current)
         }
-        guard case .loaded(var current) = state else { return false }
-        current.transcriptionModelId = LLMModel.appleSpeechRecognition.id
-        return consent == voiceOffer(for: .record, in: current)
+        guard !current.isDeviceChat else { return false }
+        if context.audioModelID == LLMModel.appleSpeechRecognition.id {
+            // A server refresh temporarily clears the selection. Apple Speech never uses that server.
+            return current.selectedModel?.id == context.modelID || (current.selectedModel == nil && loadTask != nil)
+        }
+        guard current.selectedModel?.id == context.modelID else { return false }
+        return current.transcriptionModelId == context.audioModelID && context.serverScope == preferences.identity.scope
     }
 
     func finishTranscription(_ text: String, inputText: String, inputRevision: Int) {
         guard case .loaded(var current) = state else { return }
         transcriptionTask = nil
         current.isTranscribing = false
+        current.recordingContext = nil
         state = .loaded(current)
         guard editingText == nil, current.inputText == inputText, current.inputRevision == inputRevision else {
             showAudioErrorMessage(String(localized: "The draft changed during transcription. Please record again."))

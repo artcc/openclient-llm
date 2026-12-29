@@ -93,13 +93,14 @@ extension ChatViewModel {
         if error != nil { scheduleErrorDismiss() }
     }
 
-    func resumeDeviceDraft() -> Bool {
-        guard case .loaded(let current) = state, current.isDeviceChat, current.messages.isEmpty,
-              !composerText.isEmpty || !current.pendingAttachments.isEmpty else { return false }
-        // A new chat has no durable draft yet. Refresh availability without replacing its composer or route.
+    func resumeDraft() -> Bool {
+        guard case .loaded(let current) = state,
+              (current.messages.isEmpty && !composerText.isEmpty) || !current.pendingAttachments.isEmpty
+        else { return false }
+        // New chats and pending attachments have no durable draft yet.
         Task { [manageDeviceModelsUseCase] in await manageDeviceModelsUseCase.refresh() }
         updateDeviceModels()
-        reloadServerCatalogForDeviceChat()
+        reloadServerCatalog()
         return true
     }
 
@@ -108,19 +109,31 @@ extension ChatViewModel {
             refreshMCPTools()
         } else if loadTask == nil, current.modelCatalogScope != nil || fetchModelsUseCase.isConfigured,
                   current.modelCatalogScope != preferences.identity.scope {
-            reloadServerCatalogForDeviceChat()
+            reloadServerCatalog()
         }
     }
 
-    func reloadServerCatalogForDeviceChat() {
-        setServerTools(nil)
+    func reloadServerCatalog() {
+        guard case .loaded(let previous) = state else { return }
+        if previous.isDeviceChat {
+            setServerTools(nil)
+        } else {
+            cancelActiveStreaming()
+            resetSkillSelection()
+        }
+        cancelMCPDiscovery()
         stopSpeaking()
-        cancelRecording()
-        guard case .loaded(var current) = state, current.isDeviceChat else { return }
+        if previous.recordingContext?.audioModelID != LLMModel.appleSpeechRecognition.id {
+            cancelRecording()
+        }
+        guard case .loaded(var current) = state else { return }
+        if !current.isDeviceChat { current.selectedModel = nil }
         current.availableModels.removeAll { !$0.isOnDevice }
         current.modelCatalogScope = nil
         current.ttsModelId = nil
         current.transcriptionModelId = resolveAudioModelIdsUseCase.execute(from: []).transcriptionModelId
+        current.mcpToolsError = nil
+        clearMCPTools(scope: "", in: &current)
         state = .loaded(current)
         loadTask?.cancel()
         loadTask = Task { await fetchAndBuildServerCatalog() }
@@ -233,9 +246,30 @@ extension ChatViewModel {
         return false
     }
 
+    struct ReservedModel {
+        let model: LLMModel
+        let serverScope: String?
+    }
+
     // Reserve the engine synchronously, before mutating drafts or replacing a previous response.
-    func reserveModel(_ model: LLMModel, in current: LoadedState, sendingDraft: Bool = false) -> Bool {
-        guard model.isOnDevice else { return !LLMModel.isDeviceID(model.id) }
+    func reserveModel(_ model: LLMModel, in current: LoadedState, sendingDraft: Bool = false) -> ReservedModel? {
+        guard model.isOnDevice else {
+            guard !LLMModel.isDeviceID(model.id) else { return nil }
+            let scope = preferences.identity.scope
+            if model.mode != .imageGeneration, model.capabilities.contains(.functionCalling), scope.isEmpty {
+                var update = current
+                update.errorMessage = String(localized: "Server tools require access to secure storage.")
+                state = .loaded(update)
+                scheduleErrorDismiss()
+                return nil
+            }
+            if let catalogScope = current.modelCatalogScope, scope != catalogScope {
+                reloadServerCatalog()
+                return nil
+            }
+            if !sendingDraft { provisionalTurn = TurnCheckpoint(original: current, sendingDraft: false) }
+            return ReservedModel(model: model, serverScope: scope)
+        }
         guard !current.isStreaming, activeAssistantMessageId == nil, manageDeviceModelsUseCase.reserve(model) else {
             log(.init(.warning, "On-device model reservation rejected engine=\(model.providerName)"))
             var update = current
@@ -244,21 +278,29 @@ extension ChatViewModel {
             )
             state = .loaded(update)
             scheduleErrorDismiss()
-            return false
+            return nil
         }
-        deviceTurn = DeviceTurn(original: current, sendingDraft: sendingDraft)
-        return true
+        provisionalTurn = TurnCheckpoint(original: current, sendingDraft: sendingDraft)
+        return ReservedModel(model: model, serverScope: nil)
     }
 }
 
 extension ChatViewModel {
-    // Keep a copy-on-write checkpoint until inference accepts the prompt or a tool starts.
-    struct DeviceTurn {
+    // Keep the original transcript until remote dispatch or local engine acceptance.
+    struct TurnCheckpoint {
         let original: LoadedState
         let sendingDraft: Bool
         var provisionalIDs: Set<UUID> = []
         var edit: RejectedEdit?
         var hasProvisionalText = false
+
+        func restoreImageReservation(in current: inout LoadedState) {
+            // A native regeneration can clear the prior user message's billable reservation.
+            guard !sendingDraft, edit == nil,
+                  let index = original.messages.lastIndex(where: { $0.role == .user }) else { return }
+            current.messages[index].imageGenerationAttempted = original.messages[index].imageGenerationAttempted
+            current.messages[index].imageOperationAttempted = original.messages[index].imageOperationAttempted
+        }
 
         func restoreSummary(in current: inout LoadedState) {
             if let cursor = original.conversation?.contextSummaryCursorMessageId,
@@ -278,23 +320,23 @@ extension ChatViewModel {
     }
 
     func updateDeviceTurn(for event: AgentEvent) {
-        guard deviceTurn != nil else { return }
+        guard provisionalTurn != nil else { return }
         // A tool-call marker can invalidate preceding text before the call is validated.
         switch event {
         case .token(let text), .reasoning(let text):
-            if !text.isEmpty { deviceTurn?.hasProvisionalText = true }
+            if !text.isEmpty { provisionalTurn?.hasProvisionalText = true }
         case .responseDiscarded:
-            deviceTurn?.hasProvisionalText = false
+            provisionalTurn?.hasProvisionalText = false
         case .usage, .promptUsage:
             break
         case .completed, .toolCallStarted, .toolCallCompleted, .transcriptAppended, .image, .generatedImage:
-            deviceTurn = nil
+            provisionalTurn = nil
         }
     }
 
-    func restoreRejectedDeviceTurn(in current: inout LoadedState, keepSentMessage: Bool = false) {
-        guard let turn = deviceTurn, current.chatID == turn.original.chatID else { return }
-        deviceTurn = nil
+    func restoreRejectedTurn(in current: inout LoadedState, keepSentMessage: Bool = false) {
+        guard let turn = provisionalTurn, current.chatID == turn.original.chatID else { return }
+        provisionalTurn = nil
         guard !turn.hasProvisionalText else { return }
         if turn.sendingDraft, keepSentMessage || hasNewerDraft(in: &current, since: turn.original) {
             // Cancellation can close the composer. Retain the sent message and its attachments together.
@@ -314,6 +356,7 @@ extension ChatViewModel {
             restored.isFavourite = live[message.id]?.isFavourite ?? message.isFavourite
             return restored
         } + concurrent
+        turn.restoreImageReservation(in: &current)
         if let edit = turn.edit { current.rejectedEdit = edit }
         turn.restoreSummary(in: &current)
         if original.conversation == nil && concurrent.isEmpty { current.conversation = nil }

@@ -45,7 +45,7 @@ extension ChatView {
                         onRegenerateTapped: (message.role == .assistant && isLast && state.selectedModel != nil) ? {
                             regenerateResponse(for: message)
                         } : nil,
-                        onForkTapped: state.canFork ? {
+                        onForkTapped: state.canFork && state.provisionalAgentReplyID != message.id ? {
                             viewModel.send(.forkFromMessage(message.id))
                         } : nil,
                         onFavouriteTapped: { viewModel.send(.toggleFavourite(message.id)) },

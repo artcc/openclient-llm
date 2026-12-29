@@ -15,7 +15,8 @@ description: "Use when changing LiteLLM web-search configuration, registration, 
 - Search execution captures the invoking chat's ID for the optional automatic header; search-tool discovery omits it.
 - Settings binds each discovery request to the current nonempty server authorization scope. Cancel pending discovery
   on reset, reload or replacement. Discard results and errors after a scope change. Only the current request may
-  finish loading, persist the catalog or automatically select a tool.
+  finish loading, persist the catalog or automatically select a tool. A successful change of server authorization
+  clears the cached catalog. Keep the saved name and check the latest preference when publishing a fresh list.
 
 ## Availability And Routing
 

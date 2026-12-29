@@ -53481,6 +53481,70 @@
         }
       }
     },
+    "Server tools require access to secure storage." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serverwerkzeuge erfordern Zugriff auf den sicheren Speicher."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Τα εργαλεία διακομιστή απαιτούν πρόσβαση σε ασφαλή αποθηκευτικό χώρο."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server tools require access to secure storage."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las herramientas del servidor requieren acceso al almacenamiento seguro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les outils du serveur nécessitent l’accès au stockage sécurisé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli strumenti del server richiedono l’accesso all’archiviazione sicura."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバーツールには安全なストレージへのアクセスが必要です。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serverhulpmiddelen vereisen toegang tot beveiligde opslag."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As ferramentas do servidor requerem acesso ao armazenamento seguro."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serververktyg kräver åtkomst till säker lagring."
+          }
+        }
+      }
+    },
     "Server URL" : {
       "localizations" : {
         "de" : {

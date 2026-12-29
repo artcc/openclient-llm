@@ -42,8 +42,7 @@ extension ChatViewModel {
                 context.route, devices: manageDeviceModelsUseCase
             )
             let allMessages = try await agentRequestMessages(context: context, registry: registry)
-            try Task.checkCancellation()
-            try activeSkillRun?.validate()
+            try validateTurnForDispatch(context)
             let stream = useCase.execute(
                 messages: allMessages,
                 model: context.modelId,
@@ -85,7 +84,7 @@ extension ChatViewModel {
     ) -> AgentToolContext {
         let local = context.selectedModel.isOnDevice
         let consent = state.deviceToolConsent
-        let scope = local ? consent?.scope : preferences.identity.scope
+        let scope = context.serverScope
         let assistantID = context.assistantId
         let chatID = context.chatID
         let modelID = context.modelId
@@ -95,7 +94,7 @@ extension ChatViewModel {
             toolRegistry: registry,
             additionalExecutionTime: generatesImages ? .seconds(600) : .zero,
             isConfigurationCurrent: { [weak self, identity = preferences.identity] in
-                guard local else { return identity.scope == scope }
+                guard local else { return scope?.isEmpty == false && identity.scope == scope }
                 guard let self, self.isActiveStream(assistantID), case .loaded(let current) = self.state,
                       current.chatID == chatID, current.selectedModel?.id == modelID,
                       current.deviceToolConsent == consent else { return false }
@@ -170,7 +169,7 @@ private extension ChatViewModel {
         flushStreamingTextUpdates(for: assistantMessageId)
         guard case .loaded(var currentState) = state else { return }
         log(.init(.error, "performAgentStreaming failed type=\(type(of: error))"))
-        restoreRejectedDeviceTurn(in: &currentState)
+        restoreRejectedTurn(in: &currentState)
         activeSkillRun = nil
         if let index = currentState.messages.firstIndex(where: { $0.id == assistantMessageId }),
            currentState.messages[index].content.isEmpty,

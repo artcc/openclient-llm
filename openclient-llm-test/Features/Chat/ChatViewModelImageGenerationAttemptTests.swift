@@ -80,6 +80,46 @@ final class ChatViewModelImageGenerationAttemptTests: XCTestCase {
         XCTAssertFalse(try generationTool(sut).isAvailableForAdvertisement)
     }
 
+    func test_generateImage_disabledDuringCheckpoint_doesNotContactChatSpecialist() async throws {
+        let specialist = LLMModel(id: "chat-specialist", capabilities: [.imageGeneration])
+        settings.selectedImageGenerationModelId = specialist.id
+        let client = MockAPIClient()
+        let sut = makeViewModel(specialist: specialist, imageToolChat: ChatRepository(apiClient: client))
+        let tool = try generationTool(sut)
+        let started = expectation(description: "Attempt checkpoint started")
+        let gate = TestAsyncGate()
+        save.asyncExecuteHandler = { conversation, _, _ in
+            started.fulfill()
+            await gate.wait()
+            return conversation
+        }
+
+        let task = Task { await self.assertCancelled(tool) }
+        await fulfillment(of: [started], timeout: 2)
+        settings.setIsBuiltInToolEnabled(false, for: .generateImage)
+        await gate.open()
+        await task.value
+
+        XCTAssertEqual(client.streamRequestCount, 0)
+        XCTAssertEqual(try loadedState(sut).messages.first?.imageOperationAttempted, .generation)
+        XCTAssertFalse(try generationTool(sut).isAvailableForAdvertisement)
+    }
+
+    func test_regenerate_missingAuthorizationScope_doesNotSendRemoteAgentRequest() async throws {
+        settings.mcpAuthorizationScope = ""
+        let repository = MockChatRepository()
+        let sut = makeViewModel(agentUseCase: AgentStreamUseCase(repository: repository, chunkDelay: .zero))
+
+        let original = try loadedState(sut).messages
+        sut.send(.regenerateLastResponse)
+        await sut.streamTask?.value
+
+        XCTAssertEqual(repository.agentCompletionCallCount, 0)
+        XCTAssertEqual(try loadedState(sut).messages, original)
+        XCTAssertNotNil(try loadedState(sut).errorMessage)
+        XCTAssertFalse(try loadedState(sut).isStreaming)
+    }
+
     func test_generateImage_invalidPrompt_doesNotMarkOrPersistUser() async throws {
         // Given
         let sut = makeViewModel()
@@ -221,7 +261,8 @@ extension ChatViewModelImageGenerationAttemptTests {
         isPrivate: Bool = false,
         agentUseCase: (any AgentStreamUseCaseProtocol)? = nil,
         search: (any WebSearchUseCaseProtocol)? = nil,
-        specialist: LLMModel? = nil
+        specialist: LLMModel? = nil,
+        imageToolChat: ChatRepositoryProtocol? = nil
     ) -> ChatViewModel {
         let selected = model ?? principal
         let conversation = conversation ?? Conversation(modelId: selected.id, messages: [
@@ -244,7 +285,9 @@ extension ChatViewModelImageGenerationAttemptTests {
             getChatPreferencesUseCase: MockGetChatPreferencesUseCase(),
             saveSelectedModelUseCase: MockSaveSelectedModelUseCase(),
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
-            preferences: .make(settings: settings, attachments: MockAttachmentRepository()),
+            preferences: .make(
+                settings: settings, attachments: MockAttachmentRepository(), imageToolChat: imageToolChat
+            ),
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
             getMemoryContextUseCase: MockGetMemoryContextUseCase(),
             manageMemoryUseCase: ManageMemoryUseCase(manager: MockMemoryManager()),
@@ -252,7 +295,7 @@ extension ChatViewModelImageGenerationAttemptTests {
             streamingBackgroundUseCase: MockStreamingBackgroundUseCase(),
             notifyStreamingCompletedUseCase: MockNotifyStreamingCompletedUseCase(),
             compactConversationUseCase: MockCompactConversationUseCase(),
-            imageToolGenerationUseCase: generation
+            imageToolGenerationUseCase: imageToolChat == nil ? generation : nil
         )
         viewModels.append(sut)
         return sut

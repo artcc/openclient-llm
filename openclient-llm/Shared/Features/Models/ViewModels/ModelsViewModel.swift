@@ -101,6 +101,7 @@ final class ModelsViewModel {
     private let preferences: ModelPreferenceUseCases
     var resets: AnyPublisher<Void, Never> { preferences.catalog.resets }
     private var loadingSelection: String?
+    @ObservationIgnored private var loadedCatalogScope: String?
     @ObservationIgnored private var serverTask: Task<Void, Never>?
     private var deviceTask: Task<Void, Never>?
     @ObservationIgnored private var configurationChanges: AnyCancellable?
@@ -197,6 +198,8 @@ private extension ModelsViewModel {
             loadingSelection = preferences.chat.getSelectedModelId()
         case .loaded(var loaded):
             loaded.selectedModelId = preferences.chat.getSelectedModelId()
+            loaded.selectedVisionModelId = preferences.images.visionID
+            loaded.selectedImageGenerationModelId = preferences.images.generationID
             state = .loaded(loaded)
         }
     }
@@ -213,9 +216,14 @@ private extension ModelsViewModel {
 
     func loadModels() {
         hasStartedInitialLoad = true
+        clearServerCatalog()
+        refreshServer()
+    }
+
+    func clearServerCatalog() {
+        loadedCatalogScope = nil
         loadingSelection = preferences.chat.getSelectedModelId()
         state = .loading
-        refreshServer()
     }
 
     func refreshServer() {
@@ -310,32 +318,57 @@ private extension ModelsViewModel {
     }
 
     func performRefresh() async {
-        guard fetchModelsUseCase.isConfigured else {
-            state = .loaded(LoadedState(
-                selectedModelId: preferences.chat.getSelectedModelId(), isServerConfigured: false
-            ))
+        // A failed credential save can rotate the scope without a server change notification.
+        // Allow one fresh request in that case, without retrying indefinitely on an unstable scope.
+        for attempt in 0...1 {
+            guard !Task.isCancelled else { return }
+            guard fetchModelsUseCase.isConfigured else {
+                loadedCatalogScope = nil
+                state = .loaded(LoadedState(
+                    selectedModelId: preferences.chat.getSelectedModelId(), isServerConfigured: false
+                ))
+                return
+            }
+            let serverBaseURL = preferences.catalog.serverURL
+            let scope = preferences.catalog.authorizationScope
+            if let loadedCatalogScope, loadedCatalogScope != scope {
+                clearServerCatalog()
+            }
+            guard !scope.isEmpty else {
+                publishServerFailure(serverBaseURL: serverBaseURL)
+                return
+            }
+            let models = try? await fetchModelsUseCase.execute()
+            guard !Task.isCancelled, preferences.catalog.serverURL == serverBaseURL else { return }
+            guard preferences.catalog.authorizationScope == scope else {
+                clearServerCatalog()
+                if attempt == 0 { continue }
+                publishServerFailure(serverBaseURL: serverBaseURL)
+                return
+            }
+            if let models {
+                loadedCatalogScope = scope
+                state = .loaded(loadedState(from: models, serverBaseURL: serverBaseURL))
+            } else {
+                publishServerFailure(serverBaseURL: serverBaseURL)
+            }
             return
         }
-        let serverBaseURL = preferences.catalog.serverURL
-        do {
-            let models = try await fetchModelsUseCase.execute()
-            guard !Task.isCancelled, preferences.catalog.serverURL == serverBaseURL else { return }
-            state = .loaded(loadedState(from: models, serverBaseURL: serverBaseURL))
-        } catch {
-            guard !Task.isCancelled, preferences.catalog.serverURL == serverBaseURL else { return }
-            var failed = LoadedState(
-                serverBaseURL: serverBaseURL,
-                selectedModelId: preferences.chat.getSelectedModelId(),
-                selectedVisionModelId: preferences.images.visionID,
-                selectedImageGenerationModelId: preferences.images.generationID
-            )
-            if case .loaded(let current) = state, current.serverBaseURL == serverBaseURL {
-                failed = current
-            }
-            failed.isRefreshing = false
-            failed.errorMessage = String(localized: "Could not load server models. Check your connection and settings.")
-            state = .loaded(failed)
+    }
+
+    func publishServerFailure(serverBaseURL: String) {
+        var failed = LoadedState(
+            serverBaseURL: serverBaseURL,
+            selectedModelId: preferences.chat.getSelectedModelId(),
+            selectedVisionModelId: preferences.images.visionID,
+            selectedImageGenerationModelId: preferences.images.generationID
+        )
+        if case .loaded(let current) = state, current.serverBaseURL == serverBaseURL {
+            failed = current
         }
+        failed.isRefreshing = false
+        failed.errorMessage = String(localized: "Could not load server models. Check your connection and settings.")
+        state = .loaded(failed)
     }
 
     func loadedState(from models: [LLMModel], serverBaseURL: String) -> LoadedState {

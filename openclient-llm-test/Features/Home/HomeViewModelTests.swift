@@ -456,8 +456,10 @@ private final class TestShares: ShareManagerProtocol {
 
     func loadAttachmentData(_ attachment: ShareExtensionItem.Attachment) -> Data? { data[attachment.relativePath] }
 
+    func release(_ item: ShareExtensionItem) {}
+
     func clear(_ item: ShareExtensionItem) {
-        if self.item?.createdAt == item.createdAt { self.item = nil }
+        if self.item == item { self.item = nil }
         for attachment in item.attachments { data.removeValue(forKey: attachment.relativePath) }
     }
 }

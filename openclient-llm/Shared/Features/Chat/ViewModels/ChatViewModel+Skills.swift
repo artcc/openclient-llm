@@ -91,13 +91,15 @@ extension ChatViewModel {
                 try run.validate()
                 guard var ready = unchangedDraft(current, skill: skill) else { return }
                 guard validateDeviceImages(ready.pendingAttachments, in: ready),
-                      reserveModel(model, in: ready, sendingDraft: true) else { return }
+                      let reservation = reserveModel(model, in: ready, sendingDraft: true) else { return }
                 if pendingPreflightCompaction?.assistantMessageId == skillRequester {
                     pendingPreflightCompaction = nil
                 }
                 activeSkillRun = run
                 selectedSkill = nil
-                performSend(text: text, model: model, loadedState: &ready, capturedConfiguration: configuration)
+                performSend(
+                    text: text, reservation: reservation, loadedState: &ready, capturedConfiguration: configuration
+                )
             } catch {
                 guard !Task.isCancelled, !(error is CancellationError) else { return }
                 self?.showSkillFailure(error)

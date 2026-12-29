@@ -41,6 +41,20 @@ extension SettingsViewModel {
               cloudSyncRuntimeStore.status != .synchronizing else { return }
         cloudSyncCoordinator.start()
     }
+
+    func refreshCloudIntent() {
+        let enabled = preferences.cloud.isEnabled
+        guard case .loaded(let current) = state, current.isCloudSyncEnabled != enabled else { return }
+        applyCloudIntent(enabled)
+    }
+
+    func invalidateCloudOperations() {
+        cloudSyncGeneration += 1
+        cloudEnableTask?.cancel()
+        cloudEnableTask = nil
+        synchronizationTask?.cancel()
+        synchronizationTask = nil
+    }
 }
 
 // MARK: - Private
@@ -54,20 +68,21 @@ private extension SettingsViewModel {
         activateCloudSync(approvingCurrentAccount: false)
     }
 
-    func activateCloudSync(approvingCurrentAccount: Bool) {
+    func applyCloudIntent(_ enabled: Bool) {
         guard case .loaded(var loadedState) = state else { return }
-        cloudSyncGeneration += 1
-        let generation = cloudSyncGeneration
-        cloudEnableTask?.cancel()
-        cloudEnableTask = nil
-        synchronizationTask?.cancel()
-        synchronizationTask = nil
-        preferences.cloud.setEnabled(true)
-        loadedState.isCloudSyncEnabled = true
+        invalidateCloudOperations()
+        loadedState.isCloudSyncEnabled = enabled
         loadedState.showCloudSyncConflictAlert = false
         loadedState.showCloudAccountReviewAlert = false
         loadedState.synchronizationResult = nil
         state = .loaded(loadedState)
+    }
+
+    func activateCloudSync(approvingCurrentAccount: Bool) {
+        guard case .loaded = state else { return }
+        applyCloudIntent(true)
+        let generation = cloudSyncGeneration
+        preferences.cloud.setEnabled(true)
         let profileConflictHandler = { [weak self] in
             guard let self, isCurrentCloudOperation(generation) else { return }
             presentProfileConflict()
@@ -80,18 +95,9 @@ private extension SettingsViewModel {
     }
 
     func disableCloudSync() {
-        guard case .loaded(var loadedState) = state else { return }
-        cloudSyncGeneration += 1
+        guard case .loaded = state else { return }
+        applyCloudIntent(false)
         preferences.cloud.setEnabled(false)
-        cloudEnableTask?.cancel()
-        cloudEnableTask = nil
-        synchronizationTask?.cancel()
-        synchronizationTask = nil
-        loadedState.isCloudSyncEnabled = false
-        loadedState.showCloudSyncConflictAlert = false
-        loadedState.showCloudAccountReviewAlert = false
-        loadedState.synchronizationResult = nil
-        state = .loaded(loadedState)
         cloudSyncRuntimeStore.publish(.disabled)
         cloudSyncCoordinator.stop()
     }

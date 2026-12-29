@@ -12,6 +12,28 @@ import XCTest
 // MARK: - fetchSearchToolsTapped
 
 extension SettingsViewModelTests {
+    func test_send_resetFromAnotherWindow_discardsPendingSearchResults() async throws {
+        // Given
+        let sender = makeSettingsViewModel(isTipJarAvailable: true)
+        sender.send(.viewAppeared)
+        let gate = TestAsyncGate()
+        let search = try await startPendingSearch(gate: gate)
+
+        // When
+        mockSettingsManager.webSearchToolName = ""
+        sender.send(.resetConfirmed)
+        await waitUntil { search.isCancelled }
+        await gate.open()
+        await search.value
+
+        // Then
+        guard case .loaded(let state) = sut.state else { return XCTFail("Expected reloaded settings") }
+        XCTAssertFalse(state.isLoadingSearchTools)
+        XCTAssertTrue(state.availableSearchTools.isEmpty)
+        XCTAssertTrue(mockSettingsManager.availableSearchTools.isEmpty)
+        XCTAssertTrue(mockSettingsManager.webSearchToolName.isEmpty)
+    }
+
     func test_send_resetDuringSearchDiscovery_doesNotRestoreClearedPreferences() async throws {
         let gate = TestAsyncGate()
         let task = try await startPendingSearch(gate: gate)
@@ -44,6 +66,25 @@ extension SettingsViewModelTests {
         XCTAssertFalse(state.isLoadingSearchTools)
         XCTAssertTrue(state.availableSearchTools.isEmpty)
         XCTAssertNil(state.searchToolsError)
+        XCTAssertTrue(mockSettingsManager.availableSearchTools.isEmpty)
+        XCTAssertEqual(mockSettingsManager.webSearchToolName, "brave-search")
+    }
+
+    func test_send_serverChanged_discardsPublishedSearchCatalogAndRejectsLatePickerEdit() {
+        mockSettingsManager.availableSearchTools = [
+            SearchToolItem(searchToolName: "old", searchProvider: "test", description: nil)
+        ]
+        sut = makeSettingsViewModel(
+            isTipJarAvailable: true,
+            saveConfiguration: SaveServerConfigurationUseCase(settingsManager: mockSettingsManager)
+        )
+        sut.send(.viewAppeared)
+        sut.send(.serverURLChanged("https://replacement.example"))
+        sut.send(.saveTapped)
+        sut.send(.webSearchToolNameChanged("old"))
+
+        guard case .loaded(let current) = sut.state else { return XCTFail("Missing settings") }
+        XCTAssertTrue(current.availableSearchTools.isEmpty)
         XCTAssertTrue(mockSettingsManager.availableSearchTools.isEmpty)
         XCTAssertEqual(mockSettingsManager.webSearchToolName, "brave-search")
     }

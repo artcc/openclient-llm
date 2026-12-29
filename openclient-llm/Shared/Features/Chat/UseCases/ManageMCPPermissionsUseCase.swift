@@ -8,14 +8,14 @@
 
 @MainActor
 protocol ManageMCPPermissionsUseCaseProtocol {
-    func setEnabled(_ enabled: Bool, for selection: MCPToolEditSelection, current: Set<String>) -> Set<String>?
-    func setPermission(_ permission: MCPToolPermission, for selection: MCPToolEditSelection) -> [String]
+    func setEnabled(_ enabled: Bool, for ids: [String], in catalog: MCPToolEditCatalog) -> Set<String>?
+    func setPermission(_ permission: MCPToolPermission, for ids: [String], in catalog: MCPToolEditCatalog) -> [String]
     func load(for tools: [MCPToolInfo]) -> [String: MCPToolPermission]
 }
 
-struct MCPToolEditSelection {
-    let ids: [String]
+struct MCPToolEditCatalog: Equatable {
     let scope: String?
+    let revision: Int
     let tools: [MCPToolInfo]
     let failedServers: Set<String>
 }
@@ -29,29 +29,40 @@ struct ManageMCPPermissionsUseCase: ManageMCPPermissionsUseCaseProtocol {
         self.discovery = discovery
     }
 
-    private func configurable(_ selection: MCPToolEditSelection) -> [MCPToolInfo] {
-        guard let scope = selection.scope, !scope.isEmpty, scope == discovery.scope else { return [] }
-        let requested = Set(selection.ids)
-        return selection.tools.filter {
-            requested.contains($0.id) && $0.isInputSchemaSupported && !selection.failedServers.contains($0.serverId)
+    private func configurable(_ ids: [String], in catalog: MCPToolEditCatalog) -> [(tool: MCPToolInfo, key: String)] {
+        guard let scope = catalog.scope, !scope.isEmpty, scope == discovery.scope,
+              !settings.getIsMCPDiscoveryFailed() else { return [] }
+        let requested = Set(ids)
+        let failed = catalog.failedServers.union(settings.getFailedMCPServerIds())
+        let url = settings.getServerBaseURL()
+        // Another window can publish an identical catalog under a newer revision.
+        return catalog.tools.compactMap { tool in
+            guard requested.contains(tool.id), tool.isInputSchemaSupported,
+                  !failed.contains(tool.serverId) else { return nil }
+            let key = tool.permissionKey(serverBaseURL: url, authorizationScope: scope)
+            guard settings.getMCPToolConfigurationKey(for: tool.id) == key else { return nil }
+            return (tool, key)
         }
     }
 
-    func setEnabled(_ enabled: Bool, for selection: MCPToolEditSelection, current: Set<String>) -> Set<String>? {
-        let ids = configurable(selection).map(\.id)
-        guard !ids.isEmpty else { return nil }
-        let updated = enabled ? current.union(ids) : current.subtracting(ids)
-        settings.setEnabledMCPToolIds(Array(updated))
-        return updated
+    func setEnabled(_ enabled: Bool, for ids: [String], in catalog: MCPToolEditCatalog) -> Set<String>? {
+        let tools = configurable(ids, in: catalog)
+        guard !tools.isEmpty else { return nil }
+        // A partial catalog can omit saved tools. Only replace the edited IDs and their legacy aliases.
+        var saved = discovery.savedIDs
+        for (tool, _) in tools {
+            saved.subtract([tool.legacyId, tool.legacyPrefixedName, tool.prefixedName])
+            if enabled { saved.insert(tool.id) } else { saved.remove(tool.id) }
+        }
+        settings.setEnabledMCPToolIds(Array(saved))
+        return discovery.enabledIDs(for: catalog.tools)
     }
 
-    func setPermission(_ permission: MCPToolPermission, for selection: MCPToolEditSelection) -> [String] {
-        let tools = configurable(selection)
-        guard !tools.isEmpty, let scope = selection.scope else { return [] }
-        let url = settings.getServerBaseURL()
-        let keys = tools.map { $0.permissionKey(serverBaseURL: url, authorizationScope: scope) }
-        settings.setMCPToolPermission(permission, for: keys)
-        return tools.map(\.id)
+    func setPermission(_ permission: MCPToolPermission, for ids: [String], in catalog: MCPToolEditCatalog) -> [String] {
+        let tools = configurable(ids, in: catalog)
+        guard !tools.isEmpty else { return [] }
+        settings.setMCPToolPermission(permission, for: tools.map { $0.key })
+        return tools.map { $0.tool.id }
     }
 
     func load(for tools: [MCPToolInfo]) -> [String: MCPToolPermission] {

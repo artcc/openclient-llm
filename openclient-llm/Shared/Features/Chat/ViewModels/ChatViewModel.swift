@@ -47,8 +47,8 @@ final class ChatViewModel {
         case branchedConversationConsumed
         case webSearchToggled
         case mcpButtonTapped, mcpToolsRefreshed
-        case mcpToolsToggled(toolIds: [String], enabled: Bool, scope: String?)
-        case mcpToolsPermissionChanged(toolIds: [String], permission: MCPToolPermission, scope: String?)
+        case mcpToolsToggled(toolIds: [String], enabled: Bool, catalog: MCPToolEditCatalog)
+        case mcpToolsPermissionChanged(toolIds: [String], permission: MCPToolPermission, catalog: MCPToolEditCatalog)
         case mcpAuthorizationDecision(batchId: UUID, requestId: UUID, decision: MCPToolAuthorizationDecision)
         case mcpAuthorizationSubmitted(batchId: UUID)
         case mcpAuthorizationDismissed(batchId: UUID)
@@ -89,7 +89,7 @@ final class ChatViewModel {
     let setWebSearchEnabledUseCase: SetWebSearchEnabledUseCaseProtocol
     let fetchMCPToolsUseCase: FetchMCPToolsUseCaseProtocol
     let preferences: ChatPreferenceUseCases
-    private var resetObservation: Task<Void, Never>?
+    @ObservationIgnored private var resetObservation: AnyCancellable?
     let mcpAuthorizationCoordinator: any ManageMCPAuthorizationUseCaseProtocol
     var pendingMCPBatch: MCPToolAuthorizationBatch? { mcpAuthorizationCoordinator.pendingBatch }
     var mcpSubmissionError: String? { mcpAuthorizationCoordinator.submissionError }
@@ -113,9 +113,12 @@ final class ChatViewModel {
     var persistenceBase: Conversation?
     var queuedPersistenceConversation: Conversation?
     var persistenceGeneration = 0
-    var persistenceResetGeneration = 0
+    @ObservationIgnored var pendingReviewReplies: [PendingReviewReply] = []
+    var persistenceResetGeneration = 0 {
+        didSet { pendingReviewReplies.removeAll() }
+    }
     var loadTask: Task<Void, Never>?
-    @ObservationIgnored var deviceTurn: DeviceTurn?
+    @ObservationIgnored var provisionalTurn: TurnCheckpoint?
     var activeAssistantMessageId: UUID?
     var activeModelConfiguration: ChatModelConfiguration?
     var modelConfigurationObservationTask: Task<Void, Never>?
@@ -243,7 +246,9 @@ final class ChatViewModel {
 
     private func startObservingChanges() {
         observeSkills()
-        observeAppDataReset()
+        resetObservation = preferences.resetEvents.resetSources.sink { [weak self] _ in
+            self?.resetAfterAppDataReset()
+        }
         observeMCPToolSettingsChanges()
         observeBuiltInToolSettingsChanges()
         observeModelConfigurationChanges()
@@ -251,7 +256,6 @@ final class ChatViewModel {
     }
 
     isolated deinit {
-        resetObservation?.cancel()
         skillObserver?.cancel()
         skillPreparation?.cancel()
         skills.withdraw(skillRequester)
@@ -372,7 +376,7 @@ extension ChatViewModel {
 
 private extension ChatViewModel {
     func loadInitialData(restoringCurrentConversation: Bool = false) {
-        if restoringCurrentConversation && resumeDeviceDraft() { return }
+        if restoringCurrentConversation && resumeDraft() { return }
         stopSpeaking()
         flushDraft()
         if restoringCurrentConversation, case .loaded(let loadedState) = state {
@@ -424,16 +428,6 @@ extension ChatViewModel {
         refreshContextUsage(in: &loadedState)
         state = .loaded(loadedState)
         scheduleConversationPersistence()
-    }
-
-    func observeAppDataReset() {
-        resetObservation = Task { [weak self] in
-            guard let notifications = self?.preferences.resetEvents.resets() else { return }
-            for await _ in notifications {
-                guard !Task.isCancelled, let self else { return }
-                resetAfterAppDataReset()
-            }
-        }
     }
 
 }

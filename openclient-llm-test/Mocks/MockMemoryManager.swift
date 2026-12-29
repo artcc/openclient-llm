@@ -16,6 +16,7 @@ final class MockMemoryManager: MemoryManagerProtocol {
     var items: [MemoryItem] = []
     var addedItem: MemoryItem?
     var updatedItem: MemoryItem?
+    var beforeUpdate: (@MainActor (MockMemoryManager) -> Void)?
     var deletedId: UUID?
     var deleteAllCalled: Bool = false
     var synchronizeCalled: Bool { synchronizeCallCount > 0 }
@@ -44,8 +45,12 @@ final class MockMemoryManager: MemoryManagerProtocol {
         items.append(item)
     }
 
-    func update(_ item: MemoryItem) async throws {
+    func update(_ item: MemoryItem, ifUnchangedFrom original: MemoryItem?) async throws {
         if let mutationError { throw mutationError }
+        beforeUpdate?(self)
+        if let original, items.first(where: { $0.id == item.id }) != original {
+            throw MemoryUpdateError.conflict
+        }
         updatedItem = item
         if let index = items.firstIndex(where: { $0.id == item.id }) {
             items[index] = item

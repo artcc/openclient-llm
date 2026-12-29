@@ -11,6 +11,8 @@ This specification defines the interoperable OpenClient JSON backup contract and
 importer. A single-conversation export contains one entry in `conversations`; a complete backup uses the same format and
 contains every conversation and folder available at export time. Conversations and folder placement for a full backup
 are read together in one local storage snapshot.
+Discard prepared single-chat share data when changing conversations or saving a new revision. History shares JSON
+for the selected revision only. A matching title must never cause a different conversation to be shared.
 
 ## Interoperable Version 1 Contract
 
@@ -126,7 +128,9 @@ Version 1 rules:
   data only.
 - Local persistence is atomic for conversations, attachment bytes, folders, and memberships in one batch: a local write
   or verification failure restores the prior local state for all four. When cloud sync is enabled, synchronization occurs
-  before and after the local commit; a failure after that commit is reported but does not roll back the local batch.
+  before and after the local commit. Local-only imports respect the reset fence. Check for cancellation before
+  committing. After commit, present the restored counts with any synchronization or history refresh warning.
+  Do not retry or roll back the local batch.
 
 ## Privacy And Limits
 

@@ -101,9 +101,9 @@ private extension SettingsView {
             ToolsView()
         }
         .sheet(isPresented: $isShowingModelParameters) {
-            if let loadedState = currentLoadedState {
+            if currentLoadedState != nil {
                 ChatModelParametersView(
-                    configuration: loadedState.modelConfiguration,
+                    configuration: viewModel.storedModelConfiguration,
                     isGlobal: true,
                     onSave: { viewModel.send(.modelConfigurationChanged($0)) }
                 )

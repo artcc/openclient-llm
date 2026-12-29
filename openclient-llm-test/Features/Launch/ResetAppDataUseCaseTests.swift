@@ -16,6 +16,7 @@ final class ResetAppDataUseCaseTests: XCTestCase {
     private var sut: ResetAppDataUseCase!
     private var mockSettingsManager: MockSettingsManager!
     private var mockConversationRepository: MockConversationRepository!
+    private let index = MockConversationIndex()
     private var mockUserProfileManager: MockUserProfileManager!
     private var mockMemoryManager: MockMemoryManager!
     private var mockPromptTemplateRepository: MockPromptTemplateRepository!
@@ -35,6 +36,7 @@ final class ResetAppDataUseCaseTests: XCTestCase {
         sut = ResetAppDataUseCase(
             settingsManager: mockSettingsManager,
             conversationRepository: mockConversationRepository,
+            index: index,
             userProfileManager: mockUserProfileManager,
             memoryManager: mockMemoryManager,
             promptTemplateRepository: mockPromptTemplateRepository,
@@ -80,6 +82,7 @@ final class ResetAppDataUseCaseTests: XCTestCase {
         // Then
         XCTAssertTrue(mockConversationRepository.conversations.isEmpty)
         XCTAssertEqual(mockConversationRepository.cancelAndDeleteAllCallCount, 1)
+        XCTAssertTrue(index.didClear)
     }
 
     func test_execute_deletesLocalProfile() async throws {
@@ -120,6 +123,7 @@ final class ResetAppDataUseCaseTests: XCTestCase {
         } catch {
             // Then
             XCTAssertEqual(error as NSError, expectedError)
+            XCTAssertFalse(index.didClear)
             XCTAssertFalse(mockUserProfileManager.localProfile.isEmpty)
             XCTAssertEqual(mockMemoryManager.items.map(\.content), ["Keep"])
         }

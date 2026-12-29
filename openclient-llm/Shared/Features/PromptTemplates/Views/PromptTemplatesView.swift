@@ -14,8 +14,6 @@ struct PromptTemplatesView: View {
     let onSelect: (PromptTemplate) -> Void
 
     @State private var viewModel = PromptTemplatesViewModel()
-    @State private var showEditor = false
-    @State private var editingTemplate: PromptTemplate?
 
     @Environment(\.dismiss) private var dismiss
 
@@ -38,8 +36,7 @@ struct PromptTemplatesView: View {
                         }
                         ToolbarItem(placement: .primaryAction) {
                             Button {
-                                editingTemplate = nil
-                                showEditor = true
+                                viewModel.send(.openEditor(nil))
                             } label: {
                                 Image(systemName: "plus")
                             }
@@ -49,10 +46,12 @@ struct PromptTemplatesView: View {
             }
 #endif
         }
-        .sheet(isPresented: $showEditor) {
-            PromptTemplateEditorView(editingTemplate: editingTemplate) { title, content in
-                viewModel.send(.saveTapped(title: title, content: content, editingTemplate: editingTemplate))
-                editingTemplate = nil
+        .sheet(item: Binding(
+            get: { viewModel.editor },
+            set: { if $0 == nil { viewModel.send(.cancelEditing) } }
+        )) { editor in
+            PromptTemplateEditorView(editor: editor) {
+                viewModel.send(.saveTapped)
             }
         }
         .task {
@@ -69,8 +68,7 @@ private extension PromptTemplatesView {
         VStack(spacing: 0) {
             HStack {
                 Button {
-                    editingTemplate = nil
-                    showEditor = true
+                    viewModel.send(.openEditor(nil))
                 } label: {
                     Image(systemName: "plus")
                         .imageScale(.medium)
@@ -182,8 +180,7 @@ private extension PromptTemplatesView {
                     .padding(.vertical, 8)
                     .contextMenu {
                         Button {
-                            editingTemplate = template
-                            showEditor = true
+                            viewModel.send(.openEditor(template))
                         } label: {
                             Label(String(localized: "Edit"), systemImage: "pencil")
                         }
@@ -217,8 +214,7 @@ private extension PromptTemplatesView {
                         templateRow(template)
                             .contextMenu {
                                 Button {
-                                    editingTemplate = template
-                                    showEditor = true
+                                    viewModel.send(.openEditor(template))
                                 } label: {
                                     Label(String(localized: "Edit"), systemImage: "pencil")
                                 }
@@ -235,8 +231,7 @@ private extension PromptTemplatesView {
                                     Label(String(localized: "Delete"), systemImage: "trash")
                                 }
                                 Button {
-                                    editingTemplate = template
-                                    showEditor = true
+                                    viewModel.send(.openEditor(template))
                                 } label: {
                                     Label(String(localized: "Edit"), systemImage: "pencil")
                                 }

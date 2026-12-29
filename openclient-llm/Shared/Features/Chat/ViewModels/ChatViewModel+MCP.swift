@@ -54,10 +54,10 @@ extension ChatViewModel {
             refreshMCPTools()
         case .mcpToolsRefreshed:
             refreshMCPTools()
-        case .mcpToolsToggled(let toolIds, let enabled, let scope):
-            toggleMCPTools(toolIds: toolIds, enabled: enabled, scope: scope)
-        case .mcpToolsPermissionChanged(let toolIds, let permission, let scope):
-            updateMCPToolPermissions(toolIds: toolIds, permission: permission, scope: scope)
+        case .mcpToolsToggled(let toolIds, let enabled, let catalog):
+            toggleMCPTools(toolIds: toolIds, enabled: enabled, catalog: catalog)
+        case .mcpToolsPermissionChanged(let toolIds, let permission, let catalog):
+            updateMCPToolPermissions(toolIds: toolIds, permission: permission, catalog: catalog)
         case .mcpAuthorizationDecision(let batchId, let requestId, let decision):
             mcpAuthorizationCoordinator.select(decision, for: requestId, batchId: batchId)
         case .mcpAuthorizationSubmitted(let batchId):
@@ -100,7 +100,8 @@ extension ChatViewModel {
             state = .loaded(update)
             return
         }
-        observedMCPAuthorizationScope = discoveryScope
+        // A retry can see new credentials before the model catalog receives the change.
+        observedMCPAuthorizationScope = loadedState.modelCatalogScope ?? discoveryScope
         let discoveryRevision = preferences.discovery.begin()
         var update = loadedState
         if update.mcpDiscoveryScope != discoveryScope {
@@ -141,29 +142,30 @@ extension ChatViewModel {
         revision: Int
     ) {
         guard var currentState = validatedMCPDiscoveryState(generation: generation, scope: scope) else { return }
+        let accepted = applyMCPDiscovery(result, scope: scope, revision: revision, to: &currentState)
+        state = .loaded(currentState)
+        if !accepted { refreshMCPTools(replacingCurrent: true) }
+    }
+
+    private func applyMCPDiscovery(
+        _ result: MCPDiscoveryResult, scope: String, revision: Int, alreadyPublished: Bool = false,
+        to currentState: inout LoadedState
+    ) -> Bool {
         let canRetainPreviousTools = currentState.mcpDiscoveryScope == scope
         if result.errorMessage != nil && result.servers.isEmpty {
-            let didPublishFailure = preferences.discovery.publishFailure(revision: revision)
-            guard didPublishFailure else {
-                currentState.isLoadingMCPTools = false
-                state = .loaded(currentState)
-                refreshMCPTools(replacingCurrent: true)
-                return
-            }
+            guard alreadyPublished || preferences.discovery.publishFailure(result, revision: revision)
+            else { return false }
             applyMCPDiscoveryFailure(result, canRetainPreviousTools: canRetainPreviousTools, to: &currentState)
             currentState.mcpDiscoveryRevision = revision
-            state = .loaded(currentState)
-            return
+            refreshContextUsage(in: &currentState)
+            return true
         }
-        let didPublishDiscovery = applyMCPDiscoverySuccess(
-            result,
-            canRetainPreviousTools: canRetainPreviousTools,
-            scope: scope,
-            revision: revision,
-            to: &currentState
-        )
-        state = .loaded(currentState)
-        if !didPublishDiscovery { refreshMCPTools(replacingCurrent: true) }
+        guard let published = preferences.discovery.resolve(
+            result, previous: canRetainPreviousTools ? currentState.availableMCPTools : [],
+            revision: revision, alreadyPublished: alreadyPublished
+        ) else { return false }
+        applyMCPDiscoverySuccess(result, published: published, scope: scope, revision: revision, to: &currentState)
+        return true
     }
 
     func applyMCPDiscoveryFailure(
@@ -182,17 +184,11 @@ extension ChatViewModel {
 
     func applyMCPDiscoverySuccess(
         _ result: MCPDiscoveryResult,
-        canRetainPreviousTools: Bool,
+        published: PublishedMCPDiscovery,
         scope: String,
         revision: Int,
         to state: inout LoadedState
-    ) -> Bool {
-        guard let published = preferences.discovery.publish(
-            result, previous: canRetainPreviousTools ? state.availableMCPTools : [], revision: revision
-        ) else {
-            state.isLoadingMCPTools = false
-            return false
-        }
+    ) {
         state.isMCPSupported = !published.tools.isEmpty
         state.availableMCPTools = published.tools
         state.availableMCPServers = result.servers
@@ -204,22 +200,19 @@ extension ChatViewModel {
         state.isLoadingMCPTools = false
         state.mcpToolsError = result.errorMessage
         refreshContextUsage(in: &state)
-        return true
     }
 
-    func toggleMCPTools(toolIds: [String], enabled: Bool, scope: String?) {
-        guard case .loaded(var loadedState) = state, loadedState.mcpDiscoveryScope == scope else { return }
-        guard let updated = preferences.permissions.setEnabled(
-            enabled, for: loadedState.mcpSelection(toolIds), current: loadedState.enabledMCPToolIds
-        ) else { return }
+    func toggleMCPTools(toolIds: [String], enabled: Bool, catalog: MCPToolEditCatalog) {
+        guard case .loaded(var loadedState) = state, loadedState.mcpEditCatalog == catalog,
+              let updated = preferences.permissions.setEnabled(enabled, for: toolIds, in: catalog) else { return }
         loadedState.enabledMCPToolIds = updated
         refreshContextUsage(in: &loadedState)
         state = .loaded(loadedState)
     }
 
-    func updateMCPToolPermissions(toolIds: [String], permission: MCPToolPermission, scope: String?) {
-        guard case .loaded(var loadedState) = state, loadedState.mcpDiscoveryScope == scope else { return }
-        let updated = preferences.permissions.setPermission(permission, for: loadedState.mcpSelection(toolIds))
+    func updateMCPToolPermissions(toolIds: [String], permission: MCPToolPermission, catalog: MCPToolEditCatalog) {
+        guard case .loaded(var loadedState) = state, loadedState.mcpEditCatalog == catalog else { return }
+        let updated = preferences.permissions.setPermission(permission, for: toolIds, in: catalog)
         guard !updated.isEmpty else { return }
         for id in updated { loadedState.mcpToolPermissions[id] = permission }
         refreshContextUsage(in: &loadedState)
@@ -236,22 +229,27 @@ extension ChatViewModel {
 
     func observeMCPToolSettingsChanges() {
         mcpSettingsObservationTask?.cancel()
+        let notifications = preferences.discovery.changes()
         mcpSettingsObservationTask = Task { [weak self] in
-            guard let notifications = self?.preferences.discovery.changes() else { return }
-            for await _ in notifications {
+            for await update in notifications {
                 guard let self else { return }
                 let currentScope = preferences.discovery.scope
                 let scopeChanged = currentScope != observedMCPAuthorizationScope
                 observedMCPAuthorizationScope = currentScope
-                if case .loaded(let current) = state, current.isDeviceChat {
-                    if scopeChanged { reloadServerCatalogForDeviceChat() }
-                    guard allowsServerTools(in: current) && !scopeChanged else { continue }
-                } else if scopeChanged {
-                    cancelActiveStreaming()
-                    refreshSkills()
+                if scopeChanged {
+                    reloadServerCatalog()
+                    continue
                 }
-                let needsRefresh = scopeChanged || mcpConfigurationNeedsRefresh()
-                if needsRefresh {
+                guard case .loaded(var current) = state, allowsServerTools(in: current) else { continue }
+                if let update {
+                    guard !current.isLoadingMCPTools, update.revision > current.mcpDiscoveryRevision,
+                          preferences.discovery.isCurrent(update) else { continue }
+                    _ = applyMCPDiscovery(
+                        update.result, scope: currentScope, revision: update.revision,
+                        alreadyPublished: true, to: &current
+                    )
+                    state = .loaded(current)
+                } else if mcpConfigurationNeedsRefresh() {
                     refreshMCPTools(replacingCurrent: true)
                 } else {
                     refreshMCPToolSettings()
@@ -280,8 +278,9 @@ extension ChatViewModel {
     }
 }
 
-private extension ChatViewModel.LoadedState {
-    func mcpSelection(_ ids: [String]) -> MCPToolEditSelection {
-        .init(ids: ids, scope: mcpDiscoveryScope, tools: availableMCPTools, failedServers: failedMCPServerIds)
+extension ChatViewModel.LoadedState {
+    var mcpEditCatalog: MCPToolEditCatalog {
+        .init(scope: mcpDiscoveryScope, revision: mcpDiscoveryRevision,
+              tools: availableMCPTools, failedServers: failedMCPServerIds)
     }
 }

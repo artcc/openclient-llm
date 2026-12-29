@@ -6,6 +6,7 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
 import Foundation
 
 @Observable
@@ -46,8 +47,8 @@ final class SettingsViewModel {
         case notificationStatusRefresh
         case privacyScreenToggled(Bool)
         case fetchMCPToolsTapped
-        case mcpToolsToggled(toolIds: [String], enabled: Bool, scope: String?)
-        case mcpToolsPermissionChanged(toolIds: [String], permission: MCPToolPermission, scope: String?)
+        case mcpToolsToggled(toolIds: [String], enabled: Bool, catalog: MCPToolEditCatalog)
+        case mcpToolsPermissionChanged(toolIds: [String], permission: MCPToolPermission, catalog: MCPToolEditCatalog)
         case appThemeSelected(AppTheme)
         case messageBubbleColorSelected(MessageBubbleColor.Selection)
         case messageTextColorSelected(MessageBubbleColor.TextColor)
@@ -116,7 +117,9 @@ final class SettingsViewModel {
 
     var state: State
     var canShowMemoryTip = false
+    var storedTheme: AppTheme { preferences.appearance.theme }
     var storedBubbleColor: MessageBubbleColor { preferences.appearance.bubbleColor }
+    var storedModelConfiguration: ChatModelConfiguration { preferences.model.configuration }
     let supporter: SupporterViewModel
     private let logUseCase: LogUseCaseProtocol
 
@@ -141,7 +144,10 @@ final class SettingsViewModel {
     let cloudSyncRuntimeStore: CloudSyncRuntimeStoreProtocol
     let cloudAccountAssociation: CloudAccountAssociationProtocol
     private let resetAppUseCase: ResetAppDataUseCaseProtocol
-    private let resetEvents: AppDataResetEventsUseCaseProtocol
+    private let resetEvents: PublishAppDataResetUseCaseProtocol
+    private let resetSource = UUID()
+    @ObservationIgnored private var resetObservation: AnyCancellable?
+    @ObservationIgnored private var cloudIntentObservation: AnyCancellable?
     private let checkNotificationPermissionUseCase: NotificationStatusCheckProtocol
     let notificationPermissionUseCase: NotificationPermissionUseCaseProtocol
     let manageAppIconUseCase: ManageAppIconUseCaseProtocol
@@ -177,7 +183,7 @@ final class SettingsViewModel {
         cloudSyncRuntimeStore: CloudSyncRuntimeStoreProtocol = CloudSyncRuntimeStore.shared,
         cloudAccountAssociation: CloudAccountAssociationProtocol = CloudAccountAssociation.shared,
         resetAppUseCase: ResetAppDataUseCaseProtocol = ResetAppDataUseCase(),
-        resetEvents: AppDataResetEventsUseCaseProtocol = AppDataResetEventsUseCase(),
+        resetEvents: PublishAppDataResetUseCaseProtocol = AppDataResetEventsUseCase(),
         checkNotificationPermissionUseCase: NotificationStatusCheckProtocol = CheckNotificationPermissionUseCase(),
         notificationPermissionUseCase: NotificationPermissionUseCaseProtocol = NotificationPermissionUseCase(),
         manageAppIconUseCase: ManageAppIconUseCaseProtocol = ManageAppIconUseCase(),
@@ -207,6 +213,13 @@ final class SettingsViewModel {
         self.manageAppIconUseCase = manageAppIconUseCase
         self.loadRemoteConfigUseCase = loadRemoteConfigUseCase
         self.isTipJarAvailable = manageSupporterUseCase.isTipJarAvailable
+        resetObservation = resetEvents.resetSources.sink { [weak self] source in
+            guard let self, source != resetSource, case .loaded = self.state else { return }
+            reloadAfterReset(fromAnotherWindow: true)
+        }
+        cloudIntentObservation = preferences.cloud.observeIntentChanges { [weak self] in
+            self?.refreshCloudIntent()
+        }
         observeMCPToolSettingsChanges()
     }
 
@@ -222,20 +235,18 @@ final class SettingsViewModel {
 // MARK: - Internal
 
 extension SettingsViewModel {
-    func loadSettings() {
-        cancelServerChecks()
-        cancelSearchDiscovery()
+    private func readSettings() -> LoadedState {
         let remoteSettings = loadRemoteConfigUseCase.currentSettings(isTipJarAvailable: isTipJarAvailable)
         let iconSettings = manageAppIconUseCase.load(showIconPacks: remoteSettings.showIconPacks)
         let server = preferences.server.load()
-        let loadedState = LoadedState(
+        return LoadedState(
             serverURL: server.serverURL,
             apiKey: server.apiKey,
             customHeaders: server.customHeaders,
             chatIDHeaderName: server.chatIDHeaderName,
             isCloudSyncEnabled: preferences.cloud.isEnabled,
             showTokenUsage: preferences.display.showTokenUsage,
-            modelConfiguration: preferences.model.configuration,
+            modelConfiguration: storedModelConfiguration,
             webSearchToolName: preferences.search.name,
             webSearchMaxResults: preferences.search.maxResults,
             availableSearchTools: preferences.search.tools,
@@ -243,12 +254,18 @@ extension SettingsViewModel {
             isTipJarEnabled: remoteSettings.isTipJarEnabled,
             isFeedbackOptionVisible: remoteSettings.isFeedbackOptionVisible,
             enabledMCPToolIds: preferences.discovery.savedIDs,
-            appTheme: preferences.appearance.theme,
+            appTheme: storedTheme,
             messageBubbleColor: storedBubbleColor,
             selectedAppIcon: iconSettings.selectedIcon,
             canChangeAppIcon: iconSettings.canChangeIcon,
             visibleAppIconCategories: iconSettings.visibleCategories
         )
+    }
+
+    func loadSettings() {
+        cancelServerChecks()
+        cancelSearchDiscovery()
+        let loadedState = readSettings()
         state = .loaded(loadedState)
         if loadedState.isCloudSyncEnabled {
             switch cloudAccountAssociation.state() {
@@ -305,7 +322,8 @@ extension SettingsViewModel {
 #endif
 
     func updateWebSearchToolName(_ name: String) {
-        guard case .loaded(var loadedState) = state else { return }
+        guard case .loaded(var loadedState) = state,
+              preferences.search.tools.contains(where: { $0.searchToolName == name }) else { return }
         preferences.search.select(name)
         loadedState.webSearchToolName = name
         state = .loaded(loadedState)
@@ -367,7 +385,7 @@ extension SettingsViewModel {
         guard preferences.discovery.scope == scope else { return }
         switch result {
         case .success(let tools):
-            current.webSearchToolName = preferences.search.save(tools, current: current.webSearchToolName)
+            current.webSearchToolName = preferences.search.save(tools, current: preferences.search.name)
             current.availableSearchTools = tools
         case .failure(let error):
             guard !(error is CancellationError) else { return }
@@ -381,6 +399,35 @@ extension SettingsViewModel {
         searchToolsTask = nil
     }
 
+    func reloadSearchCatalog(in current: inout LoadedState) {
+        cancelSearchDiscovery()
+        current.availableSearchTools = preferences.search.tools
+        current.webSearchToolName = preferences.search.name
+        current.isLoadingSearchTools = false
+        current.searchToolsError = nil
+    }
+
+    private func reloadAfterReset(fromAnotherWindow: Bool) {
+        invalidateCloudOperations()
+        canShowMemoryTip = false
+        guard fromAnotherWindow else {
+            loadSettings()
+            return
+        }
+        cancelServerChecks()
+        cancelSearchDiscovery()
+        mcpDiscoveryTask?.cancel()
+        mcpDiscoveryTask = nil
+        mcpDiscoveryGeneration += 1
+        observedMCPAuthorizationScope = preferences.discovery.scope
+        // The publishing window already refreshed shared state. Don't restart discovery in every window.
+        var settings = readSettings()
+        if case .loaded(let previous) = state {
+            settings.notificationPermissionStatus = previous.notificationPermissionStatus
+        }
+        state = .loaded(settings)
+    }
+
     func resetApp() {
         guard case .loaded(var loadedState) = state else { return }
         cancelSearchDiscovery()
@@ -390,8 +437,8 @@ extension SettingsViewModel {
         Task {
             do {
                 try await resetAppUseCase.execute()
-                loadSettings()
-                resetEvents.publish()
+                reloadAfterReset(fromAnotherWindow: false)
+                resetEvents.publish(from: resetSource)
             } catch {
                 logUseCase.execute(.init(.error, "App data reset failed"))
                 guard case .loaded(var currentState) = state else { return }

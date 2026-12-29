@@ -8,7 +8,7 @@
 
 @MainActor
 struct ChatPreferenceUseCases {
-    let resetEvents: AppDataResetEventsUseCaseProtocol
+    let resetEvents: ObserveAppDataResetUseCaseProtocol
     let turns: PrepareChatTurnUseCaseProtocol
     let media: PrepareChatMediaUseCaseProtocol
     let mcpTools: PrepareMCPToolsUseCaseProtocol
@@ -25,7 +25,7 @@ struct ChatPreferenceUseCases {
         settings: SettingsManagerProtocol = SettingsManager(),
         attachments: AttachmentRepositoryProtocol = AttachmentRepository(),
         imageToolChat: ChatRepositoryProtocol? = nil,
-        resetEvents: AppDataResetEventsUseCaseProtocol = AppDataResetEventsUseCase()
+        resetEvents: ObserveAppDataResetUseCaseProtocol = AppDataResetEventsUseCase()
     ) -> Self {
         let discovery = ManageMCPDiscoveryUseCase(settings: settings)
         return Self(

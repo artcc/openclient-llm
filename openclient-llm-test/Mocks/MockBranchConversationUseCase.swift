@@ -17,10 +17,12 @@ final class MockBranchConversationUseCase: BranchConversationUseCaseProtocol, @u
     var executedConversations: [Conversation] = []
     var executedConversationIds: [UUID] = []
     var executedFromMessageIds: [UUID] = []
+    var initialFolderID: UUID?
 
     // MARK: - Execute
 
-    func execute(conversation: Conversation, fromMessageId: UUID) async throws -> Conversation {
+    func execute(conversation: Conversation, fromMessageId: UUID, initialFolderID: UUID?) async throws -> Conversation {
+        self.initialFolderID = initialFolderID
         executedConversations.append(conversation)
         executedConversationIds.append(conversation.id)
         executedFromMessageIds.append(fromMessageId)

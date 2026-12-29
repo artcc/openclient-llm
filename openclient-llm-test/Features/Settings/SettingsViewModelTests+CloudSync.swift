@@ -21,6 +21,40 @@ extension SettingsViewModelTests {
 
     // MARK: - Toggle
 
+    func test_toggle_withLiveIntentNotifications_coordinatesOnceAndInvalidatesOtherWindow() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsManager(defaults: defaults, keychainManager: MockKeychainManager())
+        let cloud = MockCloudSyncManager()
+        cloud.cloudAvailable = false
+        let coordinator = ConversationCloudObserver(
+            settingsManager: settings, cloudSyncManager: cloud,
+            synchronizeAppDataUseCase: mockSynchronizeAppData, enableCloudSyncUseCase: mockEnableCloudSync,
+            metadataReadiness: CloudMetadataReadiness(), runtimeStore: cloudSyncRuntimeStore,
+            accountAssociation: mockCloudAccountAssociation
+        )
+        func window() -> SettingsViewModel {
+            SettingsViewModel(
+                state: .loaded(.init()), preferences: .make(settings: settings),
+                cloudSyncCoordinator: coordinator, cloudSyncRuntimeStore: cloudSyncRuntimeStore,
+                cloudAccountAssociation: mockCloudAccountAssociation
+            )
+        }
+        let first = window()
+        let second = window()
+        let initialGeneration = coordinator.startGeneration
+        first.send(.cloudSyncToggled(true))
+        guard case .loaded(let enabled) = second.state else { return XCTFail("Missing settings") }
+        XCTAssertTrue(enabled.isCloudSyncEnabled)
+        XCTAssertEqual(coordinator.startGeneration, initialGeneration + 1)
+
+        second.send(.cloudSyncToggled(false))
+        guard case .loaded(let disabled) = first.state else { return XCTFail("Missing settings") }
+        XCTAssertFalse(disabled.isCloudSyncEnabled)
+        XCTAssertEqual(coordinator.startGeneration, initialGeneration + 2)
+    }
+
     func test_send_cloudSyncReenabled_startsOncePerEnablement() {
         sut.send(.viewAppeared)
         sut.send(.cloudSyncToggled(true))

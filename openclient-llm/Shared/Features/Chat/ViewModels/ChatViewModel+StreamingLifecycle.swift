@@ -6,6 +6,7 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import CryptoKit
 import Foundation
 
 #if os(iOS)
@@ -30,7 +31,7 @@ extension ChatViewModel {
         defer { streamingBackgroundUseCase.end(success: false) }
         guard case .loaded(var loadedState) = state else { return }
         guard loadedState.isStreaming else { return }
-        restoreRejectedDeviceTurn(in: &loadedState, keepSentMessage: true)
+        restoreRejectedTurn(in: &loadedState, keepSentMessage: true)
         loadedState.isStreaming = false
         loadedState.isSearchingWeb = false
         loadedState.activeToolCallIds = []
@@ -49,27 +50,54 @@ extension ChatViewModel {
 
     func finishSuccessfulResponse(_ assistantMessageId: UUID) async {
         streamingBackgroundUseCase.update(.saving)
-        // A completed reply can finish saving after the stream task is cancelled or on the persistence retry.
-        let onSaved = reviewRecorder(for: assistantMessageId)
-        let didPersist = await persistConversation(onSaved: onSaved)
+        if !isPrivateChat, let reviewAttempt, case .loaded(let current) = state,
+           let reply = current.messages.last(where: { $0.id == assistantMessageId }),
+           reply.attachments.count > reviewAttempt.initialAttachmentCount
+            || reply.content.contains(where: { !$0.isWhitespace }) {
+            pendingReviewReplies.append(PendingReviewReply(
+                chatID: current.chatID, messageID: assistantMessageId, attemptID: reviewAttempt.id,
+                contentDigest: SHA256.hash(data: Data(reply.content.utf8)),
+                attachmentIDs: reply.attachments.map(\.id), afterGeneration: persistenceGeneration
+            ))
+        }
+        let didPersist = await persistConversation()
         guard !Task.isCancelled, isActiveStream(assistantMessageId) else { return }
         let didComplete = isPrivateChat || didPersist
         if didComplete, streamingBackgroundUseCase.shouldSendCompletionNotification {
             notifyStreamingCompletedUseCase.execute()
         }
-        if !didComplete { scheduleConversationPersistence(onSaved: onSaved) }
+        if !didComplete { scheduleConversationPersistence() }
         streamingBackgroundUseCase.end(success: didComplete)
         completeActiveStream(assistantMessageId)
     }
 
-    private func reviewRecorder(for assistantMessageId: UUID) -> ((Conversation) -> Void)? {
-        guard let manageAppReviewUseCase, let reviewAttempt else { return nil }
-        return { saved in
-            // Reconciliation can append another device's turn after the local reply.
-            guard let reply = saved.messages.last(where: { $0.id == assistantMessageId }) else { return }
-            let hasNewImage = reply.attachments.count > reviewAttempt.initialAttachmentCount
-            guard hasNewImage || reply.content.contains(where: { !$0.isWhitespace }) else { return }
-            manageAppReviewUseCase.recordSuccessfulResponse(in: saved.id, attempt: reviewAttempt.id)
+    struct PendingReviewReply {
+        let chatID: UUID
+        let messageID: UUID
+        let attemptID: UUID
+        let contentDigest: SHA256.Digest
+        let attachmentIDs: [UUID]
+        let afterGeneration: Int
+
+        func matches(in messages: [ChatMessage]) -> Bool {
+            // A reloaded checkpoint can share the final reply's ID. Attachment paths change on save.
+            guard let reply = messages.last(where: { $0.id == messageID }),
+                  reply.role == .assistant else { return false }
+            return reply.attachments.map(\.id) == attachmentIDs
+                && SHA256.hash(data: Data(reply.content.utf8)) == contentDigest
+        }
+    }
+
+    func recordSavedReplies(in saved: Conversation, submitted: Conversation, generation: Int) {
+        guard let manageAppReviewUseCase else { return }
+        pendingReviewReplies.removeAll { pending in
+            // A checkpoint queued before completion may contain only part of the same reply.
+            guard pending.chatID == saved.id, generation > pending.afterGeneration else { return false }
+            // An edit or regeneration can replace an unsaved reply before the next save.
+            guard pending.matches(in: submitted.messages) else { return true }
+            guard pending.matches(in: saved.messages) else { return false }
+            manageAppReviewUseCase.recordSuccessfulResponse(in: saved.id, attempt: pending.attemptID)
+            return true
         }
     }
 
@@ -78,8 +106,8 @@ extension ChatViewModel {
             // Regeneration can retain an earlier image without producing any new output.
             reviewAttempt = (manageAppReviewUseCase.attemptID, current.messages.last?.attachments.count ?? 0)
         }
-        if let turn = deviceTurn, case .loaded(let current) = state {
-            deviceTurn?.provisionalIDs = Set(current.messages.suffix(turn.sendingDraft ? 2 : 1).map(\.id))
+        if let turn = provisionalTurn, case .loaded(let current) = state {
+            provisionalTurn?.provisionalIDs = Set(current.messages.suffix(turn.sendingDraft ? 2 : 1).map(\.id))
         }
         startBackgroundPersistenceCheckpoints(for: assistantMessageId)
         streamingBackgroundUseCase.begin { [weak self] in
@@ -102,14 +130,14 @@ extension ChatViewModel {
         activeModelConfiguration = nil
         guard case .loaded(var current) = state else { return }
         let wasGenerating = current.isStreaming
-        if deviceTurn?.hasProvisionalText == true { deviceTurn = nil }
-        if deviceTurn?.edit != nil {
-            restoreRejectedDeviceTurn(in: &current)
+        if provisionalTurn?.hasProvisionalText == true { provisionalTurn = nil }
+        if provisionalTurn?.edit != nil || provisionalTurn?.original.isDeviceChat == false {
+            restoreRejectedTurn(in: &current)
         } else if wasGenerating, let index = current.messages.firstIndex(where: { $0.id == assistantMessageId }) {
-            deviceTurn?.restoreSummary(in: &current)
+            provisionalTurn?.restoreSummary(in: &current)
             current.messages[index].responseInterruption = .backgroundTaskEnded
         }
-        deviceTurn = nil
+        provisionalTurn = nil
         current.isStreaming = false
         current.isSearchingWeb = false
         current.activeToolCallIds = []

@@ -214,8 +214,8 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   `ChatRepositoryProtocol`. Use MLX Swift LM's text runtime with Hugging Face tokenization for the downloaded models
   and Apple's `FoundationModels` directly for the system model. Keep SDK types inside the adapters. Do not link
   inference into widgets or the share extension.
-- Resolve the repository from the captured model in `SendMessageContext`, including the `makeChatRepository` and
-  `makeCompactionUseCase` paths. Reuse `StreamMessageUseCase`, `CompactConversationUseCase`, `AgentStreamUseCase`,
+- `PrepareChatTurnUseCase` resolves the repository from the model captured in `SendMessageContext` for streaming,
+  summaries and agent turns. Reuse `StreamMessageUseCase`, `CompactConversationUseCase`, `AgentStreamUseCase`,
   and `ToolRegistry`. Send, regenerate, retry, edit-and-resend, compaction, and all agent rounds use the same captured
   engine and model. A server tool does not change the principal. Never use a default HTTP repository for local inference.
 - Map `streamMessage` to `StreamChunk` and use `sendMessage` for local summaries without tools. Implement
@@ -297,6 +297,9 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   are separate explicit actions, never authorized by the tool switch. Identify
   remote processing before sending text or audio. Do not describe the entire app as offline when sync or server
   features are enabled.
+- Bind a recording to its chat, model, transcription destination and applicable consent at recording start. Discard
+  stale audio and late results. Apple Speech must not require a server scope or be cancelled solely by credential
+  rotation. Revalidate each server speech synthesis request, including subsequent clips.
 
 ## Acceptance
 

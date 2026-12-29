@@ -111,6 +111,21 @@ final class SupporterViewModelTests: XCTestCase {
         XCTAssertEqual(sut.state, .inactive)
     }
 
+    func test_refresh_replayedOfflineEstimateAfterServerInactivity_finishesWithoutOfferingSubscription() async {
+        let offline = SupporterStatus(
+            requestDate: .distantFuture, activeProductID: "com.artcc.openclient.support.annual",
+            expirationDate: .distantFuture, isOffline: true
+        )
+        let sut = SupporterViewModel(manageSupporterUseCase: MockManageSupporterUseCase { _ in offline })
+        sut.apply(offline)
+        sut.apply(SupporterStatus(requestDate: .now, activeProductID: nil, expirationDate: nil))
+        XCTAssertEqual(sut.state, .inactive)
+
+        await sut.refresh()
+
+        XCTAssertEqual(sut.state, .unavailable)
+    }
+
     func test_apply_lateOfflineEstimate_doesNotReplaceRestoredPlan() {
         let sut = SupporterViewModel()
         sut.apply(SupporterStatus(

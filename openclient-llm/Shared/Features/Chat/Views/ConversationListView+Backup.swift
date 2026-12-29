@@ -28,6 +28,16 @@ extension ConversationListView {
 
     var importResultMessage: String {
         guard let importResult else { return "" }
+        let summary = importSummary(importResult)
+        switch importResult.synchronization {
+        case .pendingDownload: return summary + "\n" + String(localized: "Waiting for iCloud downloads")
+        case .unavailable: return summary + "\n" + String(localized: "iCloud is unavailable")
+        case .failed: return summary + "\n" + String(localized: "Synchronization failed")
+        case .synchronized, nil: return summary
+        }
+    }
+
+    private func importSummary(_ importResult: ImportConversationsResult) -> String {
         let conversationCount = importResult.importedConversationCount
         let restoredAttachmentCount = importResult.restoredAttachmentCount
         let skippedAttachmentCount = importResult.skippedAttachmentCount

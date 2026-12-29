@@ -13,6 +13,7 @@ import Foundation
 extension ChatViewModel {
     struct SendMessageContext {
         let chatID: UUID
+        let serverScope: String?
         let text: String
         let messages: [ChatMessage]
         let modelId: String
@@ -34,6 +35,17 @@ extension ChatViewModel {
         }
     }
 
+    func isTurnServerCurrent(_ context: SendMessageContext) -> Bool {
+        context.selectedModel.isOnDevice || context.serverScope == preferences.identity.scope
+    }
+
+    func validateTurnForDispatch(_ context: SendMessageContext) throws {
+        try Task.checkCancellation()
+        guard isTurnServerCurrent(context) else { throw CancellationError() }
+        try activeSkillRun?.validate()
+        if !context.selectedModel.isOnDevice { provisionalTurn = nil }
+    }
+
     func streamWithWebSearch(_ context: SendMessageContext) async {
         await runTurn(context)
         guard context.selectedModel.isOnDevice else { return }
@@ -44,7 +56,12 @@ extension ChatViewModel {
     private func runTurn(_ context: SendMessageContext) async {
         guard !Task.isCancelled, isActiveStream(context.assistantId),
               case .loaded(let loadedState) = state, loadedState.chatID == context.chatID else { return }
+        guard isTurnServerCurrent(context) else {
+            cancelActiveStreaming()
+            return
+        }
         if context.selectedModel.mode == .imageGeneration {
+            provisionalTurn = nil
             await performImageGeneration(context)
             return
         }
@@ -76,15 +93,15 @@ extension ChatViewModel {
             prepareSkillSend(selectedSkill, text: text, model: model, snapshot: loadedState)
             return
         }
-        guard reserveModel(model, in: loadedState, sendingDraft: true) else { return }
+        guard let reservation = reserveModel(model, in: loadedState, sendingDraft: true) else { return }
         if activeAssistantMessageId != nil {
             cancelActiveStreaming()
             guard case .loaded(var loadedState) = state else { return }
             let followUpText = loadedState.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !followUpText.isEmpty || !loadedState.pendingAttachments.isEmpty else { return }
-            performSend(text: followUpText, model: model, loadedState: &loadedState)
+            performSend(text: followUpText, reservation: reservation, loadedState: &loadedState)
         } else {
-            performSend(text: text, model: model, loadedState: &loadedState)
+            performSend(text: text, reservation: reservation, loadedState: &loadedState)
         }
     }
 
@@ -107,12 +124,10 @@ extension ChatViewModel {
         loadedState.inputText = ""
         loadedState.inputRevision += 1
         loadedState.pendingAttachments = []
-        loadedState.isStreaming = true
         let assistantMessage = ChatMessage(
             role: .assistant, content: "", generatedOnDevice: model.isOnDevice ? true : nil
         )
-        loadedState.messages.append(assistantMessage)
-        loadedState.responseRevision += 1
+        loadedState.beginResponse(assistantMessage, model: model)
         refreshContextUsage(in: &loadedState)
         if loadedState.conversation?.title.isEmpty == true {
             loadedState.conversation?.title = text.isEmpty
@@ -128,11 +143,12 @@ extension ChatViewModel {
     }
 
     func performSend(
-        text: String, model: LLMModel, loadedState: inout LoadedState,
+        text: String, reservation: ReservedModel, loadedState: inout LoadedState,
         capturedConfiguration: ChatModelConfiguration? = nil
     ) {
         log(.init(.info, "sendMessage attachments=\(loadedState.pendingAttachments.count)"))
 
+        let model = reservation.model
         let configuration = capturedConfiguration ?? effectiveModelConfiguration(for: loadedState)
         activeModelConfiguration = configuration
         let assistantId = prepareMessageState(text: text, model: model, loadedState: &loadedState)
@@ -153,6 +169,7 @@ extension ChatViewModel {
         streamTask = Task {
             await streamWithWebSearch(SendMessageContext(
                 chatID: chatID,
+                serverScope: reservation.serverScope,
                 text: text,
                 messages: currentMessages,
                 modelId: model.id,

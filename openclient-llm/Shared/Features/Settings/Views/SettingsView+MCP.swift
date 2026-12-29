@@ -194,17 +194,17 @@ extension SettingsView {
         tools: [MCPToolInfo],
         loadedState: SettingsViewModel.LoadedState
     ) -> some View {
-        let scope = loadedState.mcpDiscoveryScope
+        let catalog = loadedState.mcpEditCatalog
         MCPServerToolsView(
             tools: tools,
             isServerAvailable: !loadedState.failedMCPServerIds.contains(server.serverId),
             enabledToolIds: loadedState.enabledMCPToolIds,
             permissions: loadedState.mcpToolPermissions,
             onToolsEnabledChanged: { ids, enabled in
-                viewModel.send(.mcpToolsToggled(toolIds: ids, enabled: enabled, scope: scope))
+                viewModel.send(.mcpToolsToggled(toolIds: ids, enabled: enabled, catalog: catalog))
             },
             onPermissionsChanged: { ids, permission in
-                viewModel.send(.mcpToolsPermissionChanged(toolIds: ids, permission: permission, scope: scope))
+                viewModel.send(.mcpToolsPermissionChanged(toolIds: ids, permission: permission, catalog: catalog))
             },
             onRetry: {
                 mcpServerSheet = nil

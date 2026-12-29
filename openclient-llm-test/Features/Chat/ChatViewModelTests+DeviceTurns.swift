@@ -173,7 +173,7 @@ extension ChatViewModelTests {
         let previous = ChatMessage(role: .user, content: "Earlier")
         let chat = Conversation(modelId: model.id, messages: [previous])
         var current = ChatViewModel.LoadedState(conversation: chat, messages: chat.messages, selectedModel: model)
-        sut.deviceTurn = .init(original: current, sendingDraft: true)
+        sut.provisionalTurn = .init(original: current, sendingDraft: true)
         current.conversation?.contextSummary = "Provisional"
         current.conversation?.contextSummaryCursorMessageId = previous.id
         sut.state = .loaded(current)

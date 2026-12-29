@@ -14,7 +14,9 @@ extension ConversationCloudObserver {
             forName: .cloudSyncIntentDidChange,
             object: nil,
             queue: .main
-        ) { [weak self] _ in
+        ) { [weak self] notification in
+            // Settings coordinates its own transition with account approval and the conflict handler.
+            guard notification.object as? CloudSyncIntentSource != .settings else { return }
             MainActor.assumeIsolated {
                 guard let self else { return }
                 if self.settingsManager.getIsCloudSyncEnabled() {
