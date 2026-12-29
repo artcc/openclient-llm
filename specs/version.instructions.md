@@ -64,7 +64,8 @@ The same `TestFlight/*.txt` files are used in TestFlight and later published as 
 Despite the `WhatToTest` filenames, write final copy for app users from the start. Omit testing instructions, beta
 references, and internal implementation details.
 
-Update every existing locale for each numbered build without a separate prompt or new locale files. Preserve each
+Update and verify every existing `TestFlight/*.txt` locale for each numbered build and every release note edit,
+including edits before release, without a separate prompt or new locale files. Preserve each
 file’s greeting, blank lines, `•` bullet style, punctuation, final bug-fixes and improvements bullet, thank-you
 paragraph, and Feedback reminder. Replace only the version-specific bullets before that final bullet. Do not add
 version or build headings or release history.
@@ -79,6 +80,12 @@ with the existing localized bug-fixes and improvements bullet, even when it is t
 The ignored local `config.json` and `config-dev.json` files are release-management copies of the Remote Config structure;
 the repository does not prove that they match deployed state. Synchronize only their `latest_version` values by default,
 and do not assume production and development behavior should match.
+
+When adding or editing localized text in `config-dev.json` or `config.json`, translate it in every supported app
+language (`knownRegions` excluding `Base`, including English) in each requested file. This applies to banner copy,
+What's New titles, highlights and visible action labels. Verify language coverage, matching content and highlight
+order across locales, and valid JSON. Keep the English fallback and any intentionally hidden actions. Editing one
+environment does not authorize changes to the other.
 
 Explicitly ask before enabling `force_update` and identify whether it applies to production, development, or both. Also
 ask before any destructive banner change: disabling, replacing, removing content, or changing `dismiss_banner_key`. Keep

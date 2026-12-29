@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.15-build-170] - Unreleased
+
+### Added
+
+- Added a live preview and five preset colors plus a custom color for your message bubbles in Settings → Appearance on iOS, iPadOS, and macOS.
+- Added Automatic, White, and Black text options for your messages, with a warning when contrast is low.
+
+### Changed
+
+- Appearance shows Theme first and sorts the remaining settings and color options alphabetically in the app’s language, with Custom last in the bubble color menu.
+
+### Fixed
+
+- Automatic text color improves the contrast of text and links against the message bubble, including the default blue.
+
 ## [1.8.10-build-169] - 2026-12-21
 
 ### Added

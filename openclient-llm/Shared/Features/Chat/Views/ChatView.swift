@@ -14,6 +14,7 @@ struct ChatView: View {
     // MARK: - Properties
 
     @State var viewModel: ChatViewModel
+    @AppStorage(SettingsManager.messageBubbleColorKey) var messageBubbleColor = MessageBubbleColor()
     @Environment(\.scenePhase) private var scenePhase
     @State var scrollState = ChatScrollState()
     @State var renderedMessageRevision = 0

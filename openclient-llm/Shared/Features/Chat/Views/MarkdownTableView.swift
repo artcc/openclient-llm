@@ -14,6 +14,7 @@ struct MarkdownTableView: View {
     let headers: [String]
     let rows: [[String]]
     let inlineContent: [String: AttributedString]
+    @Environment(\.userMessageForeground) private var userForeground
 
     init(
         headers: [String],
@@ -53,9 +54,9 @@ private extension MarkdownTableView {
         GridRow {
             ForEach(Array(headers.enumerated()), id: \.offset) { index, header in
                 cellView(inlineContent[header] ?? AttributedString(header), isBold: true)
-                    .foregroundStyle(Color.primary)
-                    .tint(Color.appAccent)
-                    .background(.ultraThinMaterial)
+                    .foregroundStyle(userForeground ?? Color.primary)
+                    .tint(userForeground ?? Color.appAccent)
+                    .background(userForeground == nil ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.clear))
                     .overlay(alignment: .trailing) {
                         if index < headers.count - 1 {
                             verticalDivider
@@ -74,7 +75,7 @@ private extension MarkdownTableView {
         GridRow {
             ForEach(Array(cells.enumerated()), id: \.offset) { index, cell in
                 cellView(inlineContent[cell] ?? AttributedString(cell), isBold: false)
-                    .background(isAlternate ? Color.primary.opacity(0.03) : Color.clear)
+                    .background(isAlternate && userForeground == nil ? Color.primary.opacity(0.03) : Color.clear)
                     .overlay(alignment: .trailing) {
                         if index < cells.count - 1 {
                             verticalDivider

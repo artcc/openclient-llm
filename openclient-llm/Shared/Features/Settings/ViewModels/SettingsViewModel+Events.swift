@@ -19,11 +19,9 @@ extension SettingsViewModel {
             handleCloudSyncEvent(event)
         case .showTokenUsageToggled, .privacyScreenToggled:
             handlePreferenceToggleEvent(event)
-        case .appThemeSelected(let theme):
-            guard case .loaded(var loadedState) = state else { return }
-            settingsManager.appTheme = theme
-            loadedState.appTheme = theme
-            state = .loaded(loadedState)
+        case .appThemeSelected, .messageBubbleColorSelected, .messageTextColorSelected,
+             .customBubbleColorChanged, .messageBubbleColorRefreshed:
+            handleAppearanceEvent(event)
         case .appIconSelected(let icon):
             changeAppIcon(to: icon)
         case .modelConfigurationChanged(let configuration):
@@ -41,6 +39,29 @@ extension SettingsViewModel {
     }
 
     // MARK: - Private
+
+    private func handleAppearanceEvent(_ event: Event) {
+        guard case .loaded(var loadedState) = state else { return }
+        switch event {
+        case .appThemeSelected(let theme):
+            settingsManager.appTheme = theme
+            loadedState.appTheme = theme
+        case .messageBubbleColorSelected(let selection):
+            // Preserve the most recent custom color, even when another window edited it.
+            settingsManager.messageBubbleColor.selection = selection
+        case .messageTextColorSelected(let textColor):
+            settingsManager.messageBubbleColor.textColor = textColor
+        case .customBubbleColorChanged(let color):
+            guard settingsManager.messageBubbleColor.selection == .custom else { return }
+            settingsManager.messageBubbleColor.updateCustomColor(color)
+        case .messageBubbleColorRefreshed:
+            guard loadedState.messageBubbleColor != settingsManager.messageBubbleColor else { return }
+        default:
+            return
+        }
+        loadedState.messageBubbleColor = settingsManager.messageBubbleColor
+        state = .loaded(loadedState)
+    }
 
     private func handleCoreEvent(_ event: Event) {
         switch event {

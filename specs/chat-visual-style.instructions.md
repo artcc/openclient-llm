@@ -47,7 +47,11 @@ applyTo: "{openclient-llm/Shared/Features/Chat/**/*.swift,openclient-llm/Shared/
 - Keep messages in an adaptable readable column: use available compact width without allowing lines to become excessively
   long in wide windows.
 - Distinguish roles through stable composition rather than duplicated decoration.
-- Present user messages on the trailing side in accent-tinted glass with legible foreground content.
+- Present user messages on the trailing side with a tinted glass rim and the selected opaque bubble fill beneath text.
+  Resolve the fill in the effective appearance. Automatic selects black or white by the higher WCAG contrast
+  ratio (at least 4.5:1 for normal text). Honor explicit White or Black even when Settings warns of low contrast.
+  Apply the foreground to Markdown on the bubble, including underlined links. Leave attachments, metadata and
+  actions outside the bubble style.
 - Present assistant messages on the leading side without a message bubble; rendered content sits directly in the
   conversation column.
 - Keep message metadata visually secondary but available on touch, keyboard, and pointer platforms. Do not make timestamps,

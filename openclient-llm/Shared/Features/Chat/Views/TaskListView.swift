@@ -13,6 +13,7 @@ struct TaskListView: View {
 
     let items: [MarkdownTaskItem]
     let inlineContent: [String: AttributedString]
+    @Environment(\.userMessageForeground) private var userForeground
 
     init(items: [MarkdownTaskItem], inlineContent: [String: AttributedString]) {
         self.items = items
@@ -36,7 +37,8 @@ private extension TaskListView {
     func taskItemRow(_ item: MarkdownTaskItem) -> some View {
         HStack(alignment: .top, spacing: 6) {
             Image(systemName: item.isChecked ? "checkmark.square.fill" : "square")
-                .foregroundStyle(item.isChecked ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.4)))
+                .foregroundStyle(item.isChecked || userForeground != nil
+                    ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.4)))
                 .font(.body)
                 .frame(width: 16, alignment: .center)
                 .padding(.leading, CGFloat(item.depth) * 16)
@@ -45,7 +47,7 @@ private extension TaskListView {
             MarkdownInlineText(inlineContent[item.content] ?? AttributedString(item.content))
                 .font(.body)
                 .strikethrough(item.isChecked)
-                .opacity(item.isChecked ? 0.6 : 1)
+                .opacity(item.isChecked && userForeground == nil ? 0.6 : 1)
                 .accessibilityValue(item.isChecked
                     ? String(localized: "Completed")
                     : String(localized: "Not completed"))

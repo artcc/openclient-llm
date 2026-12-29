@@ -32,6 +32,7 @@ final class MockSettingsManager: SettingsManagerProtocol, @unchecked Sendable {
     var lastSuccessfulCloudSyncDate: Date?
     var acceptedCloudAccountFingerprint: String?
     var appTheme: AppTheme = .system
+    var messageBubbleColor = MessageBubbleColor()
     var showTokenUsage: Bool = true
     var globalChatModelConfiguration: ChatModelConfiguration = .default
     var isWebSearchEnabled: Bool = false
@@ -364,6 +365,7 @@ extension MockSettingsManager {
         lastSuccessfulCloudSyncDate = nil
         acceptedCloudAccountFingerprint = nil
         appTheme = .system
+        messageBubbleColor = MessageBubbleColor()
         ttsVoices = [:]
         enabledMCPToolIds = []
         mcpToolPermissions = [:]

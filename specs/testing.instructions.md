@@ -59,7 +59,7 @@ conformance:
 
 ## Validation
 
-- Ask the user before running any test, build, linter, or related validation command.
-- Once authorized, run the smallest relevant test target or class first. Broaden validation only when the change crosses
-  shared boundaries or focused results justify it.
+- Follow `AGENTS.md` for authorization. Implementation requests include local verification unless the user limits it.
+- Run the smallest relevant test class or method first. Broaden validation as required by `xcode-verify` or when
+  focused results justify it. Repeat affected checks after fixing confirmed regressions.
 - Report skipped validation and residual coverage risks explicitly.

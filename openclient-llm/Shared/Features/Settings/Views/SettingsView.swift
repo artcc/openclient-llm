@@ -16,6 +16,7 @@ struct SettingsView: View {
     @Binding var requestedPresentation: SettingsPresentation?
 
     @State var viewModel: SettingsViewModel
+    @AppStorage(SettingsManager.messageBubbleColorKey) private var storedBubbleColor = MessageBubbleColor()
     @State var serverURL: String = ""
     @State var apiKey: String = ""
     @State var isAPIKeyVisible = false
@@ -234,6 +235,9 @@ private extension SettingsView {
                 viewModel.send(.notificationStatusRefresh)
                 viewModel.send(.cloudAvailabilityRefresh)
             }
+        }
+        .onChange(of: storedBubbleColor) {
+            viewModel.send(.messageBubbleColorRefreshed)
         }
         .onChange(of: viewModel.state) { _, newState in
             if case .loaded(let loadedState) = newState {

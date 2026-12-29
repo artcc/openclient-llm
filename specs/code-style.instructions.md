@@ -55,7 +55,8 @@ applyTo: "**/*.swift"
 - Localize every user-facing source string. Write source strings in English.
 - Use `String(localized:)` when an API requires `String`; localized literals are appropriate for APIs accepting
   `LocalizedStringKey` or `LocalizedStringResource`.
-- Do not edit `Localizable.xcstrings` manually; translations are maintained separately by the project author.
+- For `Localizable.xcstrings`, follow the translation and verification rules in
+  [Accessibility And Localization](design-ui.instructions.md#accessibility-and-localization).
 
 ## Dependencies
 

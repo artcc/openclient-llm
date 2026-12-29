@@ -51,6 +51,10 @@ final class SettingsViewModel {
         case mcpToolPermissionChanged(toolId: String, permission: MCPToolPermission)
         case mcpToolsPermissionChanged(toolIds: [String], permission: MCPToolPermission)
         case appThemeSelected(AppTheme)
+        case messageBubbleColorSelected(MessageBubbleColor.Selection)
+        case messageTextColorSelected(MessageBubbleColor.TextColor)
+        case customBubbleColorChanged(MessageBubbleColor)
+        case messageBubbleColorRefreshed
         case appIconSelected(AppIcon)
     }
 
@@ -97,6 +101,7 @@ final class SettingsViewModel {
         var isLoadingMCPTools: Bool = false
         var mcpToolsError: String?
         var appTheme: AppTheme = .system
+        var messageBubbleColor = MessageBubbleColor()
         var selectedAppIcon: AppIcon = .defaultIcon
         var canChangeAppIcon: Bool = false
         var isChangingAppIcon: Bool = false
@@ -237,6 +242,7 @@ extension SettingsViewModel {
             isFeedbackOptionVisible: remoteConfigManager.currentConfig?.isFeedbackOptionVisible ?? true,
             enabledMCPToolIds: Set(settingsManager.getEnabledMCPToolIds()),
             appTheme: settingsManager.appTheme,
+            messageBubbleColor: settingsManager.messageBubbleColor,
             selectedAppIcon: appIconManager.selectedIcon,
             canChangeAppIcon: appIconManager.supportsAlternateIcons,
             visibleAppIconCategories: AppIcon.Category.visibleCategories(
