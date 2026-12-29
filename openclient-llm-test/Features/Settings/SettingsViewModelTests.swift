@@ -64,7 +64,7 @@ final class SettingsViewModelTests: XCTestCase {
             settingsManager: mockSettingsManager,
             synchronizeAppDataUseCase: mockSynchronizeAppData,
             cloudSyncCoordinator: mockEnableCloudSync,
-            userProfileManager: mockUserProfileManager,
+            manageUserProfileUseCase: ManageUserProfileUseCase(manager: mockUserProfileManager),
             cloudSyncRuntimeStore: cloudSyncRuntimeStore,
             cloudAccountAssociation: mockCloudAccountAssociation,
             resetAppUseCase: mockResetUseCase,

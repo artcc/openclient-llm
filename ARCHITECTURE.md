@@ -274,6 +274,10 @@ profile, memories and custom prompt templates. On-device inference uses the same
 Conversation backups and sync carry the model ID, never downloaded weights, runtime caches or tool consent.
 Opening restored history does not trigger a model download.
 
+The Personal Context editor loads, saves and observes the profile through `ManageUserProfileUseCase`.
+Settings uses the same UseCase to apply the user's choice in a profile conflict. `UserProfileManager`
+owns persistence and reconciliation. Chat reads the profile through `GetUserProfileContextUseCase`.
+
 ## Home Navigation
 
 Platform delegates and App Intents publish shortcuts to `ShortcutManager`. Home observes and consumes each pending

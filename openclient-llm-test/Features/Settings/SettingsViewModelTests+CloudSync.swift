@@ -215,6 +215,22 @@ extension SettingsViewModelTests {
         XCTAssertEqual(mockEnableCloudSync.startCallCount, 0)
     }
 
+    func test_send_cloudSyncConflictResolved_unsupportedSchema_reportsProfileFailureWithoutRestart() async {
+        mockSettingsManager.isCloudSyncEnabled = true
+        mockUserProfileManager.cloudError = CloudSyncManifest.ValidationError.unsupportedSchemaVersion(2)
+        sut.send(.viewAppeared)
+
+        sut.send(.cloudSyncConflictResolved(keepLocal: false))
+        await sut.cloudEnableTask?.value
+
+        XCTAssertEqual(mockUserProfileManager.resolveCloudSyncConflictCallCount, 1)
+        XCTAssertNil(mockUserProfileManager.resolvedKeepLocal)
+        XCTAssertEqual(mockEnableCloudSync.startCallCount, 0)
+        XCTAssertEqual(cloudSyncRuntimeStore.status, .failed(.init(
+            reason: .unsupportedSchema, affectedCategories: [.profile]
+        )))
+    }
+
     func test_send_cloudSyncConflictResolved_disableBeforeApply_cancelsWithoutRestartingCoordinator() async {
         // Given
         let gate = TestAsyncGate()

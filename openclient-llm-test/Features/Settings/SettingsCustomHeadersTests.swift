@@ -239,7 +239,7 @@ final class SettingsCustomHeadersTests: XCTestCase {
             settingsManager: MockSettingsManager(),
             synchronizeAppDataUseCase: MockSynchronizeAppDataUseCase(),
             cloudSyncCoordinator: MockEnableCloudSyncUseCase(),
-            userProfileManager: MockUserProfileManager(),
+            manageUserProfileUseCase: ManageUserProfileUseCase(manager: MockUserProfileManager()),
             cloudSyncRuntimeStore: CloudSyncRuntimeStore(),
             cloudAccountAssociation: MockCloudAccountAssociation(),
             resetAppUseCase: MockResetAppDataUseCase(),

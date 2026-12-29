@@ -82,6 +82,9 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 - For draft editors, use native Cancel and Save or Done actions in `.cancellationAction` and `.confirmationAction`.
   Disable confirmation for invalid input. Only explicit confirmation applies edits. Keep the Model Parameters
   editor's Reset and Done behavior described below.
+- In Personal Context, refresh the form on external profile changes only while it has no unsaved edits.
+  Preserve the entire draft during editing. While saving, block edits and dismissal. Dismiss on success; on failure, keep
+  the draft visible with a localized error and allow an explicit retry.
 - For a detail pushed within a sheet, use native Back and keep search and filters on the list. When a separate
   sheet is needed, present it from the current sheet and dismiss only that level. Follow `skills.instructions.md`
   for skill preview navigation and preserve the parent state when returning.

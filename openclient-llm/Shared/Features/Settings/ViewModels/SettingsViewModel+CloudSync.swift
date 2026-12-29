@@ -125,7 +125,7 @@ private extension SettingsViewModel {
             guard let self else { return }
             do {
                 guard !Task.isCancelled, isCurrentCloudOperation(generation) else { return }
-                try await userProfileManager.resolveCloudSyncConflict(keepLocal: keepLocal)
+                try await manageUserProfileUseCase.resolveCloudSyncConflict(keepLocal: keepLocal)
                 guard !Task.isCancelled, isCurrentCloudOperation(generation) else { return }
                 cloudSyncCoordinator.start()
             } catch {

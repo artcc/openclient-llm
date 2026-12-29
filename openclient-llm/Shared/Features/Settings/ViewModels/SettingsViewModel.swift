@@ -137,7 +137,7 @@ final class SettingsViewModel {
     let skills: SkillCatalog
     let synchronizeAppDataUseCase: SynchronizeAppDataUseCaseProtocol
     let cloudSyncCoordinator: CloudSyncRuntimeCoordinating
-    let userProfileManager: UserProfileManagerProtocol
+    let manageUserProfileUseCase: ManageUserProfileUseCaseProtocol
     let cloudSyncRuntimeStore: CloudSyncRuntimeStoreProtocol
     let cloudAccountAssociation: CloudAccountAssociationProtocol
     private let resetAppUseCase: ResetAppDataUseCaseProtocol
@@ -171,7 +171,7 @@ final class SettingsViewModel {
         settingsManager: SettingsManagerProtocol = SettingsManager(),
         synchronizeAppDataUseCase: SynchronizeAppDataUseCaseProtocol = SynchronizeAppDataUseCase(),
         cloudSyncCoordinator: CloudSyncRuntimeCoordinating = ConversationCloudObserver.shared,
-        userProfileManager: UserProfileManagerProtocol = UserProfileManager(),
+        manageUserProfileUseCase: ManageUserProfileUseCaseProtocol = ManageUserProfileUseCase(),
         cloudSyncRuntimeStore: CloudSyncRuntimeStoreProtocol = CloudSyncRuntimeStore.shared,
         cloudAccountAssociation: CloudAccountAssociationProtocol = CloudAccountAssociation.shared,
         resetAppUseCase: ResetAppDataUseCaseProtocol = ResetAppDataUseCase(),
@@ -194,7 +194,7 @@ final class SettingsViewModel {
         self.observedMCPAuthorizationScope = settingsManager.getMCPAuthorizationScope()
         self.synchronizeAppDataUseCase = synchronizeAppDataUseCase
         self.cloudSyncCoordinator = cloudSyncCoordinator
-        self.userProfileManager = userProfileManager
+        self.manageUserProfileUseCase = manageUserProfileUseCase
         self.cloudSyncRuntimeStore = cloudSyncRuntimeStore
         self.cloudAccountAssociation = cloudAccountAssociation
         self.resetAppUseCase = resetAppUseCase
