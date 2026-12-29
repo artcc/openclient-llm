@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Appearance shows Theme first and sorts the remaining settings and color options alphabetically in the app’s language, with Custom last in the bubble color menu.
 - Automatic App Store review requests now appear only on return to chat history after 10 successful replies across at least 3 days, at most once per version and at least 120 days apart.
 - Refactored ViewModels to access 13 Managers through injected UseCases.
+- Opened GitHub Issues to everyone for bug reports and feature requests while keeping pull requests restricted to maintainers.
 
 ### Fixed
 
