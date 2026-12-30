@@ -274,8 +274,9 @@ discovery and synchronously invalidates revoked grants. `SettingsManager` stores
 to the server, authorization scope, skill identity and revision. On-device chats require server-tool consent even
 to search the cached catalog.
 
-`SkillRun` owns the selected packages for one model turn. Manual selection validates the package and context before
-accepting the draft and also works with server chat models without function calling. In the agent loop,
+`SkillRun` owns the selected packages for one model turn. Manual selection validates all packages and their combined
+context before accepting the draft. The model receives their instructions in selection order, including for server
+chat models without function calling. In the agent loop,
 `search_skills` searches enabled metadata locally. Later rounds can use `activate_skill` for a returned match and
 `read_skill_resource` for a listed text file. Skill content grants no tool permissions.
 

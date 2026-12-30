@@ -361,8 +361,8 @@ extension ChatViewModel {
         turn.restoreSummary(in: &current)
         if original.conversation == nil && concurrent.isEmpty { current.conversation = nil }
         guard turn.sendingDraft else { return }
-        if let name = activeSkillRun?.manual?.name, allowsServerTools(in: current), skills.isCurrent {
-            selectedSkill = skills.enabled.first { $0.name == name }
+        if let run = activeSkillRun, allowsServerTools(in: current), skills.isCurrent {
+            selectedSkills = run.restorableSelection
         }
         if original.conversation?.title.isEmpty == true && concurrent.isEmpty { current.conversation?.title = "" }
         current.inputText = original.inputText

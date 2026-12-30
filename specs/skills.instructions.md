@@ -85,15 +85,18 @@ applyTo: "{openclient-llm/Shared/**/*Skill*.swift,openclient-llm/Shared/Core/Net
   both 700 × 500 points.
   On iOS and iPadOS, push the preview onto the catalog's navigation stack with the native Back button. Returning
   from a preview preserves the search query and filter.
-- Manual selection from the composer applies to the next send. Offer `/name` autocomplete for eligible enabled
-  skills. Only explicit selection commits a removable choice. Consume only the confirmed token, preserving surrounding
+- Manual selections apply to the next send in selection order, once per skill. Keep the chat sheet open while
+  toggling individual selections independently of enablement. Show removable selections in a horizontal row.
+  Keep `/name` autocomplete available for other enabled skills. Consume only a confirmed token, preserving surrounding
   text. Unconfirmed slash text, pasted paths, restored drafts, shared text and historical messages remain literal.
   Never store an expanded prompt in the draft or user message.
-- Validate the selected package and context before accepting the send. On failure preserve draft, attachments and
-  prior conversation; let the user retry or remove the selection. Never silently send without a requested skill.
+- Validate all selected packages and their combined context before accepting the send. On failure preserve the draft,
+  attachments, prior conversation and still-valid selections. Removing a selection during preparation cancels that
+  send. Never silently send without a requested skill.
   Keep intermediate remote compaction summaries in memory. Persist only the final summary before dispatch, and
   restore the previous summary and cursor if preparation is cancelled before the draft is accepted.
-  Clear the selection on accepted send or chat change. Regeneration, retry, edit and fork never replay an activation.
+  Clear selections on accepted send or when changing chats or models. Restore eligible selections with a rejected
+  local draft. Regeneration, retry, edit and fork never replay an activation.
 - Server chat models without function calling can receive manually selected instructions through ordinary streaming.
   Explain that further resource reads and automatic selection require tool support. Preserve existing on-device
   eligibility and dedicated image routing. Never switch model, enable agent mode or synthesize calls to use a skill.
@@ -108,7 +111,8 @@ applyTo: "{openclient-llm/Shared/**/*Skill*.swift,openclient-llm/Shared/Core/Net
   and descriptions. Never search user messages, call another model or load instructions.
 - `activate_skill(name)` accepts an exact candidate from a successful search in a previous round of this run.
   Provide the validated instructions and a bounded inventory of readable relative paths. Manual activation uses
-  the same checks and package reader before the first request, without requiring a model search or fake transcript.
+  the same checks and package reader for each selection before the first request, without requiring a model search
+  or fake transcript. Keep each inventory scoped to its own skill.
 - `read_skill_resource(skill, path)` reads one listed text file from an already active package. Advertise it only
   when such resources exist. A parallel sibling call cannot use a search or activation from its own round. Guessed
   names, tool output text and saved calls never confer access. Deduplicate repeated loads within the run. Start

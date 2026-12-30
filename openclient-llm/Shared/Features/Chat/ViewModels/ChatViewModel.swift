@@ -145,7 +145,7 @@ final class ChatViewModel {
     var attachmentPreparationTask: Task<Void, Never>?
     let skills: SkillCatalog
     let skillRequester = UUID()
-    var selectedSkill: SkillInfo?
+    var selectedSkills: [SkillInfo] = []
     var skillPreparation: Task<Void, Never>?
     @ObservationIgnored var skillObserver: AnyCancellable?
     @ObservationIgnored var activeSkillRun: SkillRun?

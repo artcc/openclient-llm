@@ -27,11 +27,11 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 
 <p align="center">
   <a href="https://apps.apple.com/us/app/id6761379499">
-    <img src="assets/app_store_black.png" alt="Download on the App Store" width="156" height="52" />
+    <img src="assets/app_store_black.png" alt="Download on the App Store" height="55" />
   </a>
   &nbsp;&nbsp;
   <a href="https://testflight.apple.com/join/MDxfUnGc">
-    <img src="assets/testflight_badge_black.png" alt="Available on TestFlight" width="156" height="52" />
+    <img src="assets/testflight_badge_black.png" alt="Available on TestFlight" height="55" />
   </a>
 </p>
 
@@ -75,7 +75,7 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 - Agentic tool-calling loop for models that support function calling
 - Compatible on-device models can use date, time and memory offline. Enable server tools per chat for configured web search, image tools, MCP and Skills Hub. Manage individual built-ins in **Settings → Tools**.
 - MCP (Model Context Protocol) tools — connect to external services (GitHub, filesystems, databases, and more) through MCP servers configured on your LiteLLM backend; discover, enable, and execute them from the chat input bar
-- **[LiteLLM Skills Hub](LiteLLM.md#skills-hub)** — preview and enable skills in **Settings → Skills** or from the chat input bar. Type `/name` and select a suggestion to include the skill's instructions in your next message. Models with function calling can also find and activate enabled skills automatically and read their text resources on demand. OpenClient never runs scripts from skill packages.
+- **[LiteLLM Skills Hub](LiteLLM.md#skills-hub)** — preview and enable skills in **Settings → Skills** or from the chat input bar. Choose one or more skills for your next message in the chat’s Skills sheet, or type `/` and select a suggestion for each skill. Models with function calling can also find and activate enabled skills automatically and read their text resources on demand. OpenClient never runs scripts from skill packages.
 - Favourite any message to bookmark it and jump back instantly
 - Custom system prompt and model parameters (temperature, max tokens, top-p) per conversation
 

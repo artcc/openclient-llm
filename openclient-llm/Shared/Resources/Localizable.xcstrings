@@ -11543,70 +11543,6 @@
         }
       }
     },
-    "Choose a skill for your next message here or type / in the message field." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle hier eine Fähigkeit für deine nächste Nachricht aus oder gib / in das Nachrichtenfeld ein."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Επιλέξτε μια δεξιότητα για το επόμενο μήνυμά σας εδώ ή πληκτρολογήστε / στο πεδίο μηνύματος."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a skill for your next message here or type / in the message field."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige una habilidad para tu próximo mensaje aquí o escribe / en el campo de mensaje."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez une compétence pour votre prochain message ici ou saisissez / dans le champ de message."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scegli un’abilità per il tuo prossimo messaggio qui oppure digita / nel campo del messaggio."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "次のメッセージで使用するスキルをここから選択するか、メッセージ入力欄に「/」を入力してください。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kies hier een vaardigheid voor je volgende bericht of typ / in het berichtenveld."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escolha uma competência para a sua próxima mensagem aqui ou escreva / no campo de mensagem."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Välj en färdighet för ditt nästa meddelande här eller skriv / i meddelandefältet."
-          }
-        }
-      }
-    },
     "Choose Apple speech recognition or a server model to turn your recordings into text." : {
       "localizations" : {
         "de" : {
@@ -11796,6 +11732,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Välj modellfunktioner"
+          }
+        }
+      }
+    },
+    "Choose skills for your next message here or type / in the message field." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle hier Fähigkeiten für deine nächste Nachricht aus oder gib / in das Nachrichtenfeld ein."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Επιλέξτε εδώ δεξιότητες για το επόμενο μήνυμά σας ή πληκτρολογήστε / στο πεδίο μηνύματος."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose skills for your next message here or type / in the message field."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige aquí las habilidades para tu próximo mensaje o escribe / en el campo de mensaje."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez ici des compétences pour votre prochain message ou saisissez / dans le champ de message."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli qui le competenze per il tuo prossimo messaggio oppure digita / nel campo del messaggio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次のメッセージで使用するスキルをここから選択するか、メッセージ入力欄に「/」を入力してください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies hier vaardigheden voor je volgende bericht of typ / in het berichtenveld."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha aqui as competências para a sua próxima mensagem ou escreva / no campo de mensagem."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Välj färdigheter för ditt nästa meddelande här eller skriv / i meddelandefältet."
           }
         }
       }
@@ -15215,6 +15215,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kunde inte hitta servern. Kontrollera URL:en."
+          }
+        }
+      }
+    },
+    "Could not load all selected skills. Review them and try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es konnten nicht alle ausgewählten Fähigkeiten geladen werden. Überprüfe sie und versuche es erneut."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν ήταν δυνατή η φόρτωση όλων των επιλεγμένων δεξιοτήτων. Ελέγξτε τις και δοκιμάστε ξανά."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not load all selected skills. Review them and try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron cargar todas las habilidades seleccionadas. Revísalas e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger toutes les compétences sélectionnées. Vérifiez-les et réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile caricare tutte le competenze selezionate. Verificale e riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したスキルをすべて読み込むことができませんでした。確認してもう一度お試しください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niet alle geselecteerde vaardigheden konden worden geladen. Controleer ze en probeer het opnieuw."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível carregar todas as competências selecionadas. Reveja-as e tente novamente."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det gick inte att läsa in alla valda färdigheter. Granska dem och försök igen."
           }
         }
       }
@@ -37857,70 +37921,6 @@
         }
       }
     },
-    "Next message: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nächste Nachricht: %@"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Επόμενο μήνυμα: %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Next message: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siguiente mensaje: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Message suivant : %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prossimo messaggio: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "次のメッセージ: %@"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Volgend bericht: %@"
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Próxima mensagem: %@"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nästa meddelande: %@"
-          }
-        }
-      }
-    },
     "No cloud changes will be written until required downloads finish." : {
       "localizations" : {
         "de" : {
@@ -44516,130 +44516,66 @@
         }
       }
     },
-    "Preparing skill: %@..." : {
+    "Preparing skills..." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fähigkeit wird vorbereitet: %@..."
+            "value" : "Fähigkeiten werden vorbereitet..."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Προετοιμασία δεξιότητας: %@..."
+            "value" : "Προετοιμασία δεξιοτήτων..."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preparing skill: %@..."
+            "value" : "Preparing skills..."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preparando habilidad: %@..."
+            "value" : "Preparando habilidades..."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Préparation de la compétence : %@..."
+            "value" : "Préparation des compétences..."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preparazione dell'abilità: %@..."
+            "value" : "Preparazione delle competenze..."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "スキルを準備中：%@…"
+            "value" : "スキルを準備中..."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vaardigheid voorbereiden: %@..."
+            "value" : "Vaardigheden voorbereiden..."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A preparar a competência: %@..."
+            "value" : "A preparar as competências..."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Förbereder färdighet: %@..."
-          }
-        }
-      }
-    },
-    "Preparing skill..." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fähigkeit wird vorbereitet…"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Προετοιμασία δεξιότητας..."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparing skill..."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparando habilidad..."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Préparation de la compétence…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparazione dell'abilità..."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スキルを準備中…"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vaardigheid voorbereiden..."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A preparar a competência..."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Förbereder färdighet..."
+            "value" : "Förbereder färdigheter..."
           }
         }
       }
@@ -65597,6 +65533,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Den valda bilden kunde inte förberedas. Välj en annan bild."
+          }
+        }
+      }
+    },
+    "The selected skills and message could not fit in the context window." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ausgewählten Fähigkeiten und die Nachricht passten nicht in das Kontextfenster."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Οι επιλεγμένες δεξιότητες και το μήνυμα δεν χωρούσαν στο παράθυρο συμφραζομένων."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The selected skills and message could not fit in the context window."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las habilidades seleccionadas y el mensaje no cabían en la ventana de contexto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les compétences sélectionnées et le message ne tiennent pas dans la fenêtre de contexte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le competenze selezionate e il messaggio non rientravano nella finestra di contesto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したスキルとメッセージをコンテキストウィンドウに収められませんでした。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De geselecteerde vaardigheden en het bericht pasten niet in het contextvenster."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As competências selecionadas e a mensagem não couberam na janela de contexto."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De valda färdigheterna och meddelandet fick inte plats i kontextfönstret."
           }
         }
       }

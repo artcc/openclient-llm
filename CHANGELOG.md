@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added Automatic, White, and Black text options for your messages, with a warning when contrast is low.
 - Added on-device Mermaid diagrams in chat, with zoom, image sharing and a switch to view and copy the original code.
 - Added footers to the Local and Cloud sections in Models explaining how to choose the default model for new chats.
+- Added support for selecting multiple skills for the next message from the chat’s Skills sheet or with `/` suggestions.
 
 ### Changed
 

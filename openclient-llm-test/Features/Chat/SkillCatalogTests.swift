@@ -15,12 +15,12 @@ final class SkillCatalogTests: XCTestCase {
     private let document = "---\nname: example\ndescription: Read examples\n---\nPrivate instructions"
     private let keychain = MockKeychainManager()
     let stream = MockStreamMessageUseCase()
-    private let agent = MockAgentStreamUseCase()
+    let agent = MockAgentStreamUseCase()
     let save = MockSaveConversationUseCase()
     let compact = MockCompactConversationUseCase()
     var settings: SettingsManager!
     var catalog: SkillCatalog!
-    private var hub: Hub!
+    var hub: SkillCatalogTestHub!
 
     override func setUp() async throws {
         try await super.setUp()
@@ -30,7 +30,7 @@ final class SkillCatalogTests: XCTestCase {
         keychain.serverBaseURL = "https://gateway.invalid/prefix"
         keychain.mcpAuthorizationScope = "test-scope"
         settings = SettingsManager(defaults: defaults, keychainManager: keychain)
-        hub = Hub(skill: skill, document: document)
+        hub = SkillCatalogTestHub(skill: skill, document: document)
         catalog = SkillCatalog(useCase: ManageSkillsUseCase(settings: settings, repository: hub))
         await refresh()
         stream.chunks = [.token("Answer")]
@@ -62,7 +62,7 @@ final class SkillCatalogTests: XCTestCase {
         chat.selectSkill(skill)
         await hub.update(entries: [])
         await refresh()
-        XCTAssertNil(chat.selectedSkill)
+        XCTAssertTrue(chat.selectedSkills.isEmpty)
         XCTAssertTrue(settings.skillPreferences.isEmpty)
         await hub.update(entries: [skill])
         await refresh()
@@ -85,7 +85,7 @@ final class SkillCatalogTests: XCTestCase {
         await refresh()
         let run = try XCTUnwrap(catalog.makeRun(chatID: UUID(), authorized: { true }))
         do {
-            try await run.select(skill)
+            try await run.select([skill])
             XCTFail("Accepted changed content")
         } catch SkillHubError.invalidResponse {}
         XCTAssertFalse(catalog.isEnabled(skill))
@@ -97,7 +97,7 @@ final class SkillCatalogTests: XCTestCase {
         for index in 0...2 {
             await hub.configureResource(index == 2 ? "Changed" : "Original", reversed: index > 0)
             let run = try XCTUnwrap(catalog.makeRun(chatID: UUID(), authorized: { true }))
-            try await run.select(skill)
+            try await run.select([skill])
             do {
                 let text = try await run.read(skill: skill.name, path: "note.md")
                 XCTAssertEqual(text, "Original")
@@ -112,7 +112,7 @@ final class SkillCatalogTests: XCTestCase {
     func test_preview_accessDenied_revokesAnAlreadyActivePackage() async throws {
         catalog.setEnabled(true, for: [skill])
         let run = try XCTUnwrap(catalog.makeRun(chatID: UUID(), authorized: { true }))
-        try await run.select(skill)
+        try await run.select([skill])
         await hub.update(entries: [])
         do {
             _ = try await catalog.preview(skill)
@@ -142,7 +142,7 @@ final class SkillCatalogTests: XCTestCase {
         await hub.replaceDuringDownload()
         await send(chat)
         XCTAssertEqual(chat.composerText, "Review")
-        XCTAssertNil(chat.selectedSkill)
+        XCTAssertTrue(chat.selectedSkills.isEmpty)
         XCTAssertFalse(catalog.isEnabled(skill))
         XCTAssertTrue(stream.receivedMessages.isEmpty)
     }
@@ -153,7 +153,7 @@ final class SkillCatalogTests: XCTestCase {
         await refresh()
         catalog.setEnabled(true, for: catalog.items)
         let run = try XCTUnwrap(catalog.makeRun(chatID: UUID(), authorized: { true }))
-        try await run.select(skill)
+        try await run.select([skill])
         catalog.setEnabled(false, for: [other])
         XCTAssertTrue(run.isCurrent())
         XCTAssertFalse(run.allows(other.name))
@@ -161,49 +161,6 @@ final class SkillCatalogTests: XCTestCase {
         XCTAssertFalse(run.allows(other.name))
         catalog.setEnabled(false, for: [skill])
         XCTAssertFalse(run.isCurrent())
-    }
-
-    func test_send_withoutFunctionCalling_deliversOnceAndKeepsHistoryLiteral() async throws {
-        catalog.setEnabled(true, for: [skill])
-        let chat = try makeChat()
-        chat.editComposerText("/exa  Review this")
-        chat.selectSkill(skill, replacingPrefix: "/exa")
-        XCTAssertEqual(chat.composerText, "  Review this")
-        await send(chat)
-        XCTAssertNil(chat.selectedSkill)
-        let request = try XCTUnwrap(stream.receivedMessages.first)
-        XCTAssertTrue(request.last?.content.contains("Private instructions") == true)
-        XCTAssertEqual(request.last?.role, .user)
-        XCTAssertFalse(request.contains { $0.role == .system && $0.content.contains("Private instructions") })
-        let saved = try XCTUnwrap(save.savedConversations.last)
-        XCTAssertEqual(saved.messages.first?.content, "Review this")
-        let serialized = try XCTUnwrap(String(data: JSONEncoder().encode(saved), encoding: .utf8))
-        XCTAssertFalse(serialized.contains("Private instructions"))
-        chat.send(.regenerateLastResponse)
-        await chat.streamTask?.value
-        XCTAssertEqual(stream.receivedMessages.last?.last?.content, "Review this")
-        chat.send(.inputChanged("/example"))
-        await send(chat)
-        XCTAssertEqual(stream.receivedMessages.last?.last?.content, "/example")
-        XCTAssertEqual(agent.executeCallCount, 0)
-        let downloads = await hub.downloads
-        XCTAssertEqual(downloads, 1)
-    }
-
-    func test_send_privateAgent_exposesManualResourcesOnlyForSelectedTurn() async throws {
-        catalog.setEnabled(true, for: [skill])
-        let chat = try makeChat(model: LLMModel(id: "model", capabilities: [.functionCalling]), isPrivate: true)
-        chat.selectSkill(skill)
-        await send(chat)
-        XCTAssertTrue(agent.receivedToolNames.contains("read_skill_resource"))
-        XCTAssertTrue(agent.receivedToolNames.contains("search_skills"))
-        XCTAssertFalse(agent.receivedToolNames.contains("save_memory"))
-        XCTAssertTrue(agent.receivedMessages.first?.last?.content.contains("note.md") == true)
-        chat.send(.inputChanged("Again"))
-        await send(chat)
-        XCTAssertFalse(agent.receivedToolNames.contains("read_skill_resource"))
-        XCTAssertFalse(agent.receivedMessages.last?.contains { $0.content.contains("Private instructions") } == true)
-        XCTAssertTrue(save.savedConversations.isEmpty)
     }
 
     func test_send_contextTooSmall_keepsSelectionDraftAndAttachments() async throws {
@@ -221,7 +178,7 @@ final class SkillCatalogTests: XCTestCase {
         XCTAssertEqual(after.inputText, current.inputText)
         XCTAssertEqual(after.messages, current.messages)
         XCTAssertNotNil(after.errorMessage)
-        XCTAssertEqual(chat.selectedSkill, skill)
+        XCTAssertEqual(chat.selectedSkills, [skill])
         XCTAssertTrue(stream.receivedMessages.isEmpty)
     }
 
@@ -245,11 +202,11 @@ final class SkillCatalogTests: XCTestCase {
         first.send(.sendTapped)
         let preparation = first.skillPreparation
         second.skills.setEnabled(false, for: [skill])
-        XCTAssertNil(first.selectedSkill)
-        XCTAssertNil(second.selectedSkill)
+        XCTAssertTrue(first.selectedSkills.isEmpty)
+        XCTAssertTrue(second.selectedSkills.isEmpty)
         await preparation?.value
-        XCTAssertNil(first.selectedSkill)
-        XCTAssertNil(second.selectedSkill)
+        XCTAssertTrue(first.selectedSkills.isEmpty)
+        XCTAssertTrue(second.selectedSkills.isEmpty)
         XCTAssertEqual(first.composerText, "Review")
         XCTAssertTrue(stream.receivedMessages.isEmpty)
         XCTAssertFalse(first.isPreparingSkill)
@@ -262,7 +219,7 @@ final class SkillCatalogTests: XCTestCase {
             chat.refreshSkills()
             chat.selectSkill(skill)
             XCTAssertFalse(chat.canUseSkills)
-            XCTAssertNil(chat.selectedSkill)
+            XCTAssertTrue(chat.selectedSkills.isEmpty)
             XCTAssertFalse(chat.isPreparingSkill)
             XCTAssertNil(catalog.discovery)
             guard case .loaded(let state) = chat.state else { return XCTFail("Missing chat") }
@@ -347,7 +304,7 @@ extension SkillCatalogTests {
         chat.selectSkill(skill)
         keychain.mcpAuthorizationScope = "replacement"
         await refresh()
-        XCTAssertNil(chat.selectedSkill)
+        XCTAssertTrue(chat.selectedSkills.isEmpty)
         XCTAssertTrue(catalog.enabled.isEmpty)
         XCTAssertEqual(catalog.scope, "replacement")
     }
@@ -386,10 +343,10 @@ extension SkillCatalogTests {
         guard case .loaded(var current) = chat.state else { return XCTFail("Missing chat") }
         current.conversation = Conversation(modelId: LLMModel.appleDeviceID)
         chat.reconcilePersistedModel(in: &current)
-        XCTAssertNil(chat.selectedSkill)
+        XCTAssertTrue(chat.selectedSkills.isEmpty)
     }
 
-    private func refresh() async {
+    func refresh() async {
         catalog.refresh()
         await catalog.discovery?.value
     }
@@ -414,9 +371,12 @@ extension SkillCatalogTests {
     }
 
     func makeChat(model: LLMModel = LLMModel(id: "model"), isPrivate: Bool = false) throws -> ChatViewModel {
-        ChatViewModel(
+        let inventory = DeviceInventory()
+        if model.isOnDevice { inventory.readyModels = [model] }
+        return ChatViewModel(
             isPrivateChat: isPrivate, skills: catalog, manageChatDraftsUseCase: try makeDraftsUseCase(),
             state: .loaded(.init(inputText: "Review", selectedModel: model, modelCatalogScope: catalog.scope)),
+            manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: inventory, runtime: MockDeviceModelRuntime()),
             streamMessageUseCase: stream, agentStreamUseCase: agent, saveConversationUseCase: save,
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
             preferences: .make(settings: settings),
@@ -429,12 +389,14 @@ extension SkillCatalogTests {
     }
 }
 
-private actor Hub: SkillsRepositoryProtocol {
+actor SkillCatalogTestHub: SkillsRepositoryProtocol {
     private var entries: [SkillInfo]?
     private var document: String
     private var resource = "Original"
     private var reversed = false
     private var replaceOnDownload = false
+    private var packages: [String: (document: String, resources: [SkillZIPFixture.File])] = [:]
+    private var failingDownload: String?
     private var previewDenial: (TestAsyncGate, XCTestExpectation)?
     private var detailReplacement: (TestAsyncGate, XCTestExpectation)?
     private(set) var downloads = 0
@@ -444,7 +406,13 @@ private actor Hub: SkillsRepositoryProtocol {
         self.document = document
     }
 
+    func add(_ skill: SkillInfo, document: String, resources: [SkillZIPFixture.File]) {
+        entries?.append(skill)
+        packages[skill.name] = (document, resources)
+    }
+
     func update(entries: [SkillInfo]?) { self.entries = entries }
+    func failNextDownload(of skill: SkillInfo) { failingDownload = skill.name }
     func replaceDocument(_ text: String) { document = text }
     func replaceDuringDownload() { replaceOnDownload = true }
     func replaceDetail(after gate: TestAsyncGate, started: XCTestExpectation) { detailReplacement = (gate, started) }
@@ -477,13 +445,19 @@ private actor Hub: SkillsRepositoryProtocol {
             throw SkillHubError.accessDenied
         }
         _ = try await detail(name: name)
-        return document
+        return packages[name]?.document ?? document
     }
 
-    func archive(name: String) -> Data {
+    func archive(name: String) throws -> Data {
         downloads += 1
+        if failingDownload == name {
+            failingDownload = nil
+            throw URLError(.timedOut)
+        }
         if replaceOnDownload { entries = [SkillInfo(id: "new", name: name)] }
-        let files = [SkillZIPFixture.File("SKILL.md", document), SkillZIPFixture.File("note.md", resource)]
+        let instructions = packages[name]?.document ?? document
+        let resources = packages[name]?.resources ?? [SkillZIPFixture.File("note.md", resource)]
+        let files = [SkillZIPFixture.File("SKILL.md", instructions)] + resources
         return SkillZIPFixture.makeZIP(reversed ? Array(files.reversed()) : files)
     }
 }

@@ -3,6 +3,7 @@
 • Personaliza las burbujas de tus mensajes en Configuración → Apariencia. Elige entre cinco colores o crea el tuyo y comprueba el resultado al instante en la vista previa.
 • Elige texto blanco o negro, o deja el color en Automático para mejorar el contraste. La vista previa te avisa si el texto puede resultar difícil de leer.
 • Los diagramas de Mermaid ahora se muestran directamente en el chat. Puedes ampliarlos, compartirlos como imágenes o ver y copiar el código original.
+• Combina varias habilidades en un mismo mensaje. Elígelas en Habilidades del chat o escribe / para añadirlas una a una.
 • También hemos corregido errores y pulido pequeños detalles para que la app sea más fiable en el día a día.
 
 Gracias por seguir apoyándonos y por ayudarnos a crear juntos el mejor cliente posible para modelos de lenguaje.

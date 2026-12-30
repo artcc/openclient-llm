@@ -125,7 +125,7 @@ final class AgentStreamUseCaseSkillsTests: XCTestCase {
 
     func test_applySkillResults_onlyMarkerFits_doesNotConsumeRead() throws {
         let run = SkillLoader()
-        var registry = makeRegistry(run, manual: true)
+        var registry = makeRegistry(run, manual: [run.package])
         let name = "read_skill_resource"
         let result = ToolCallResult(
             toolCallId: "id", toolName: name,
@@ -151,7 +151,7 @@ final class AgentStreamUseCaseSkillsTests: XCTestCase {
         let run = SkillLoader()
         run.paths = ["résumé.md"]
         run.resource = String(repeating: "long \"resource\" \n", count: 2_000)
-        let registry = makeRegistry(run, manual: true)
+        let registry = makeRegistry(run, manual: [run.package])
 
         let result = try await execute(registry, rounds: [[
             read("alias", path: "re\u{301}sume\u{301}.md"), read("file", path: "résumé.md")
@@ -333,7 +333,7 @@ private extension AgentStreamUseCaseSkillsTests {
     }
 
     func makeRegistry(
-        _ run: SkillLoader, manual: Bool = false,
+        _ run: SkillLoader, manual: [ActivatedSkill] = [],
         tools: [any ChatToolProtocol] = [], authorizer: SkillAuthorizer? = nil
     ) -> ToolRegistry {
         var registry = ToolRegistry(tools: tools, mcpAuthorizer: authorizer)
@@ -342,7 +342,7 @@ private extension AgentStreamUseCaseSkillsTests {
             catalog: [
                 .init(name: "writer", description: "private description"), .init(name: "other", description: nil)
             ],
-            manual: manual ? run.package : nil
+            manual: manual
         )
         return registry
     }

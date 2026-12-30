@@ -289,7 +289,14 @@ private extension ChatView {
                         viewModel.refreshSkills()
                     },
                     hasAccess: { canPresentSkills(for: presentation.id) },
-                    onSelect: { viewModel.selectSkill($0) }
+                    selectedIDs: Set(viewModel.selectedSkills.map(\.id)),
+                    onSelect: { skill, selected in
+                        if selected {
+                            viewModel.selectSkill(skill)
+                        } else {
+                            viewModel.removeSkill(skill)
+                        }
+                    }
                 )
             }
             .modifier(ChatDropModifier(
@@ -343,7 +350,7 @@ private extension ChatView {
                     showActions = false
                 },
                 enabledSkills: canUseSkills ? enabledSkills(in: loadedState) : nil,
-                selectedSkill: canUseSkills ? viewModel.selectedSkill : nil,
+                selectedSkills: canUseSkills ? viewModel.selectedSkills : [],
                 isPreparingSkill: viewModel.isPreparingSkill,
                 onSkillsButtonTapped: {
                     guard canPresentSkills(for: chatID) else { return }
@@ -354,6 +361,10 @@ private extension ChatView {
                 onSelectSkill: { skill, prefix in
                     guard canPresentSkills(for: chatID) else { return }
                     viewModel.selectSkill(skill, replacingPrefix: prefix)
+                },
+                onRemoveSkill: { skill in
+                    guard canPresentSkills(for: chatID) else { return }
+                    viewModel.removeSkill(skill)
                 },
                 showActions: $showActions,
                 showImageFilePicker: $showImageFilePicker

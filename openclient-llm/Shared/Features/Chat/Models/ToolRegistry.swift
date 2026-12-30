@@ -128,7 +128,7 @@ struct ToolRegistry: Sendable {
         }
         self.tools = registered
         self.mcpAuthorizer = mcpAuthorizer
-        if let skills, !skills.available.isEmpty || skills.manual != nil {
+        if let skills, !skills.available.isEmpty || !skills.manual.isEmpty {
             skillState = SkillToolState(
                 loader: skills,
                 catalog: skills.available.map { SkillToolCandidate(name: $0.name, description: $0.description) },

@@ -52,7 +52,7 @@ extension ChatViewModel {
             )
 
             var reportedPromptTokens: Int?
-            var needsFreshContextEstimate = activeSkillRun?.manual != nil
+            var needsFreshContextEstimate = activeSkillRun?.manual.isEmpty == false
             for try await event in stream {
                 if context.selectedModel.isOnDevice && !toolContext.isConfigurationCurrent() {
                     throw CancellationError()

@@ -89,8 +89,8 @@ extension ChatViewModel {
         ) else { return }
 
         guard validateDeviceImages(loadedState.pendingAttachments, in: loadedState) else { return }
-        if let selectedSkill {
-            prepareSkillSend(selectedSkill, text: text, model: model, snapshot: loadedState)
+        if !selectedSkills.isEmpty {
+            prepareSkillSend(selectedSkills, text: text, model: model, snapshot: loadedState)
             return
         }
         guard let reservation = reserveModel(model, in: loadedState, sendingDraft: true) else { return }

@@ -22,7 +22,7 @@ extension SkillCatalogTests {
         XCTAssertEqual(current.messages.count, 1)
         XCTAssertEqual(current.errorMessage, ChatContextError.automaticCompactionFailed.localizedDescription)
         XCTAssertEqual(chat.composerText, "Review")
-        XCTAssertEqual(chat.selectedSkill, skill)
+        XCTAssertEqual(chat.selectedSkills, [skill])
         XCTAssertTrue(stream.receivedMessages.isEmpty)
     }
 
@@ -57,7 +57,7 @@ extension SkillCatalogTests {
 
         XCTAssertEqual(stream.receivedMessages.count, 2)
         XCTAssertTrue(stream.receivedMessages.last?.last?.content.contains("Private instructions") == true)
-        XCTAssertNil(chat.selectedSkill)
+        XCTAssertTrue(chat.selectedSkills.isEmpty)
         XCTAssertEqual(save.savedConversations.last?.messages.filter { $0.content == "Follow up" }.count, 1)
     }
 
@@ -72,7 +72,7 @@ extension SkillCatalogTests {
         chat.send(.inputChanged("Follow up"))
         chat.selectSkill(skill)
         chat.send(.sendTapped)
-        chat.selectSkill(nil)
+        chat.removeSkill(skill)
         await gate.resume.open()
         await previous?.value
         _ = await chat.persistenceTask?.value
@@ -100,7 +100,7 @@ extension SkillCatalogTests {
         chat.send(.sendTapped)
         let preparation = chat.skillPreparation
         await fulfillment(of: [gate.started], timeout: 2)
-        chat.selectSkill(nil)
+        chat.removeSkill(skill)
         let restoration = chat.persistenceTask
         await gate.resume.open()
         await preparation?.value
