@@ -25,6 +25,33 @@ final class ToolRegistryTests: XCTestCase {
         XCTAssertEqual(sut.definitions.first?.function.name, "test_tool")
     }
 
+    func test_definitions_differentRegistrationAndSelectionOrders_produceSameToolList() {
+        // Given
+        let names = ["mcp_write", "mcp_read"]
+        let remote = names.map { name in
+            MCPTool(
+                serverId: "test", toolName: name, rawName: name, description: name,
+                parameters: ToolParameters(type: "object", properties: [:], required: []),
+                repository: MockRegistryMCPRepository()
+            )
+        }
+        let tools: [any ChatToolProtocol] = [
+            MockChatTool(name: "web_search"), MockChatTool(name: "save_memory"), MockChatTool(name: "delete_memory")
+        ] + remote
+        let first = ToolRegistry(tools: tools)
+        let second = ToolRegistry(tools: tools.reversed())
+
+        // When
+        let initial = first.definitions.map(\.function.name)
+        let loaded = first.definitions(loadingMCP: names).map(\.function.name)
+        let reordered = second.definitions(loadingMCP: names.reversed()).map(\.function.name)
+
+        // Then
+        XCTAssertEqual(initial, ["delete_memory", "save_memory", "search_mcp_tools", "web_search"])
+        XCTAssertEqual(loaded, initial + ["mcp_read", "mcp_write"])
+        XCTAssertEqual(reordered, loaded)
+    }
+
     // MARK: - Tests — execute
 
     func test_execute_knownTool_delegatesToTool() async throws {

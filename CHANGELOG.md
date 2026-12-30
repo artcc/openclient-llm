@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.8.15-build-174] - 2026-12-30
+## [1.8.15-build-175] - 2026-12-30
 
 ### Added
 
@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Automatic text color improves the contrast of text and links against the message bubble, including the default blue.
 - Settings now ignores late web search tool lists that could restore cleared preferences after a reset or overwrite the selection after a server change.
 - Chat preserves unsent drafts and attachments when the composer reopens and refreshes remote model choices after a server change.
+- Chat now sends tool definitions in a consistent order so compatible servers can reuse cached prompt prefixes.
 - Fixed repeated MCP discovery requests between windows when one discovery succeeded and another failed.
 - Fixed lost chat changes after a failed save and premature review counts for incomplete saves.
 - Cancelled edits and regenerations now preserve the previous conversation, attachments and image tool reservations until dispatch.

@@ -69,7 +69,9 @@ description: "Use when changing automatic agent routing, tool registration, tool
 
 - `ToolRegistry` contains eligible built-ins and enabled, currently discovered MCP tools. Advertise the local
   `search_mcp_tools` function instead of the full MCP catalog. Follow `mcp-tool-search.instructions.md` for deferred
-  selection. Execution rechecks availability and configuration; definition order is not part of the contract.
+  selection. Execution rechecks availability and configuration.
+- Sort direct and Skills Hub definitions together by function name for a stable prompt prefix. Append selected MCP
+  definitions sorted by function name after selection, preserving search priority and context budgeting.
 - Register eligible Skills Hub functions independently of MCP under `skills.instructions.md`. They share the same
   agent limits and round budget and cannot grant permission to execute another tool.
 - Built-ins are `get_current_datetime`, `save_memory`, `delete_memory`, `web_search`, `analyze_images`,

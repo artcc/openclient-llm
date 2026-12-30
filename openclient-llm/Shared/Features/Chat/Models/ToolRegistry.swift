@@ -73,11 +73,13 @@ struct ToolRegistry: Sendable {
             guard !(tool is any MCPAuthorizableToolProtocol), tool.isAvailableForAdvertisement else { return nil }
             return tool.definition
         }
-        return direct + (skillState?.operations.map(\.definition) ?? [])
+        let skills = skillState?.operations.map(\.definition) ?? []
+        return (direct + skills).sorted { $0.function.name < $1.function.name }
     }
 
     func definitions(loadingMCP names: [String]) -> [ToolDefinition] {
-        definitions + names.compactMap(mcpDefinition)
+        // Keep the shared prompt prefix stable when a search loads additional tools.
+        definitions + names.sorted().compactMap(mcpDefinition)
     }
 
     static func guidance(for tools: [ToolDefinition]) -> String {
