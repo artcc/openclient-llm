@@ -14,10 +14,10 @@ extension ChatViewModel {
     func performStreaming(_ sendContext: SendMessageContext) async {
         let assistantMessageId = sendContext.assistantId
         streamingBackgroundUseCase.update(.thinking)
-        LogManager.debug("performStreaming model=\(sendContext.modelId) messages=\(sendContext.messages.count)")
+        log(.init(.debug, "performStreaming messages=\(sendContext.messages.count)"))
         do {
-            let useCase = try streamMessageUseCase ?? StreamMessageUseCase(
-                repository: makeChatRepository(for: sendContext)
+            let useCase = try streamMessageUseCase ?? preferences.turns.stream(
+                sendContext.route, devices: manageDeviceModelsUseCase
             )
             let requestContext = try await prepareRequestContext(
                 for: sendContext,
@@ -28,8 +28,7 @@ extension ChatViewModel {
             if !requestContext.effectiveSystemPrompt.isEmpty {
                 allMessages.insert(ChatMessage(role: .system, content: requestContext.effectiveSystemPrompt), at: 0)
             }
-            try Task.checkCancellation()
-            try activeSkillRun?.validate()
+            try validateTurnForDispatch(sendContext)
             let stream = useCase.execute(
                 messages: allMessages,
                 model: sendContext.modelId,
@@ -49,13 +48,12 @@ extension ChatViewModel {
 
             await finishStreaming(
                 assistantMessageId,
-                model: sendContext.modelId,
                 reportedPromptTokens: activeSkillRun == nil ? reportedPromptTokens : nil
             )
         } catch is CancellationError {
             if isActiveStream(assistantMessageId) { cancelActiveStreaming() }
         } catch {
-            await handleStreamingFailure(error, assistantMessageId: assistantMessageId, model: sendContext.modelId)
+            await handleStreamingFailure(error, assistantMessageId: assistantMessageId)
         }
     }
 
@@ -86,12 +84,12 @@ extension ChatViewModel {
 // MARK: - Private
 
 private extension ChatViewModel {
-    func handleStreamingFailure(_ error: Error, assistantMessageId: UUID, model: String) async {
+    func handleStreamingFailure(_ error: Error, assistantMessageId: UUID) async {
         guard !Task.isCancelled, isActiveStream(assistantMessageId) else { return }
         flushStreamingTextUpdates(for: assistantMessageId)
         guard case .loaded(var currentState) = state else { return }
-        LogManager.error("performStreaming failed type=\(type(of: error))")
-        restoreRejectedDeviceTurn(in: &currentState)
+        log(.init(.error, "performStreaming failed type=\(type(of: error))"))
+        restoreRejectedTurn(in: &currentState)
         if let index = currentState.messages.firstIndex(where: { $0.id == assistantMessageId }),
            currentState.messages[index].content.isEmpty,
            (currentState.messages[index].reasoningContent ?? "").isEmpty,
@@ -112,7 +110,7 @@ private extension ChatViewModel {
     }
 
     func processStreamingChunk(_ chunk: StreamChunk, assistantMessageId: UUID) async -> Bool {
-        deviceTurn = nil
+        provisionalTurn = nil
         switch chunk {
         case .token(let text):
             streamingBackgroundUseCase.update(.responding)
@@ -136,7 +134,6 @@ private extension ChatViewModel {
 
     func finishStreaming(
         _ assistantMessageId: UUID,
-        model: String,
         reportedPromptTokens: Int?
     ) async {
         guard isActiveStream(assistantMessageId), case .loaded(var currentState) = state else { return }
@@ -154,20 +151,8 @@ private extension ChatViewModel {
             )
         )
         state = .loaded(currentState)
-        LogManager.success("performStreaming completed model=\(model)")
-        streamingBackgroundUseCase.update(.saving)
-        let didPersist = await persistConversation()
-        guard !Task.isCancelled, isActiveStream(assistantMessageId) else { return }
-        let didComplete = isPrivateChat || didPersist
-        if didComplete {
-            if streamingBackgroundUseCase.shouldSendCompletionNotification {
-                notifyStreamingCompletedUseCase.execute()
-            }
-        } else {
-            scheduleConversationPersistence()
-        }
-        streamingBackgroundUseCase.end(success: didComplete)
-        completeActiveStream(assistantMessageId)
+        log(.init(.success, "performStreaming completed"))
+        await finishSuccessfulResponse(assistantMessageId)
     }
 
     func removeEmptyAssistantMessage(_ assistantMessageId: UUID, from state: inout LoadedState) {

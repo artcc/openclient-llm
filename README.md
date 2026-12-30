@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/License-AGPL%20v3.0-blue?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-iOS%2026.6+%20|%20iPadOS%2026.6+%20|%20macOS%2026.6+-blue?style=flat-square" alt="iOS 26.6+, iPadOS 26.6+, macOS 26.6+" />
   <img src="https://img.shields.io/badge/Swift-6+-orange?style=flat-square&logo=swift" alt="Swift" />
-  <img src="https://img.shields.io/badge/Version-1.8.10-brightgreen?style=flat-square" alt="Version 1.8.10" />
+  <img src="https://img.shields.io/badge/Version-1.8.15-brightgreen?style=flat-square" alt="Version 1.8.15" />
 </p>
 
 OpenClient lets you chat offline on a compatible device or connect directly to your AI server. No OpenClient account or subscription is required.
@@ -27,11 +27,11 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 
 <p align="center">
   <a href="https://apps.apple.com/us/app/id6761379499">
-    <img src="assets/app_store_black.png" alt="Download on the App Store" width="156" height="52" />
+    <img src="assets/app_store_black.png" alt="Download on the App Store" height="55" />
   </a>
   &nbsp;&nbsp;
   <a href="https://testflight.apple.com/join/MDxfUnGc">
-    <img src="assets/testflight_badge_black.png" alt="Available on TestFlight" width="156" height="52" />
+    <img src="assets/testflight_badge_black.png" alt="Available on TestFlight" height="55" />
   </a>
 </p>
 
@@ -65,6 +65,7 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 
 **Chat**
 - Real-time streaming responses with Markdown and code block rendering
+- Mermaid diagrams rendered on device after streaming, with zoom, image sharing and access to the original code
 - Collapsible Thinking block for reasoning models (DeepSeek, o1, Gemini Thinking, and more)
 - Attach photos, camera shots, and PDF documents for multimodal conversations
 - Drag and drop text, images, and files from any app directly into the chat (Split View, Stage Manager, Finder on macOS)
@@ -74,7 +75,7 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 - Agentic tool-calling loop for models that support function calling
 - Compatible on-device models can use date, time and memory offline. Enable server tools per chat for configured web search, image tools, MCP and Skills Hub. Manage individual built-ins in **Settings → Tools**.
 - MCP (Model Context Protocol) tools — connect to external services (GitHub, filesystems, databases, and more) through MCP servers configured on your LiteLLM backend; discover, enable, and execute them from the chat input bar
-- **[LiteLLM Skills Hub](LiteLLM.md#skills-hub)** — preview and enable skills in **Settings → Skills** or from the chat input bar. Type `/name` and select a suggestion to include the skill's instructions in your next message. Models with function calling can also find and activate enabled skills automatically and read their text resources on demand. OpenClient never runs scripts from skill packages.
+- **[LiteLLM Skills Hub](LiteLLM.md#skills-hub)** — preview and enable skills in **Settings → Skills** or from the chat input bar. Choose one or more skills for your next message in the chat’s Skills sheet, or type `/` and select a suggestion for each skill. Models with function calling can also find and activate enabled skills automatically and read their text resources on demand. OpenClient never runs scripts from skill packages.
 - Favourite any message to bookmark it and jump back instantly
 - Custom system prompt and model parameters (temperature, max tokens, top-p) per conversation
 
@@ -117,6 +118,7 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 |-----------|---------|
 | Swift 6+ | Language |
 | SwiftUI | UI Framework |
+| [Mermaid.js](https://github.com/mermaid-js/mermaid) + WebKit | Local rendering of Mermaid code blocks as native images |
 | Foundation Models | On-device chat with Apple Intelligence |
 | MLX Swift LM | Local inference with downloadable models |
 | Liquid Glass | Design language (iOS 26+) |
@@ -205,13 +207,17 @@ This project is licensed under the [GNU Affero General Public License v3.0](LICE
 
 ## Contributing
 
-**OpenClient is not accepting external contributions at this time.** GitHub issues and pull requests are reserved for maintainers.
+Anyone can report bugs and request features on [GitHub Issues](https://github.com/artcc/openclient-llm/issues).
+**Pull requests are reserved for maintainers.** OpenClient is not currently accepting external code contributions.
 
 ## Feedback
 
-To report a bug or suggest a feature, open **Settings → Suggest Features** in the app when available.
-This opens the feedback board powered by [Votice](https://github.com/ArtCC/votice-sdk), another open source project by the same author.
+Search existing issues before [opening a new one](https://github.com/artcc/openclient-llm/issues/new/choose).
+Use the **Bug report** or **Feature request** form and write in English.
 See the [feedback guidelines](CONTRIBUTING.md#feedback) for what to include.
+
+You can also open **Settings → Suggest Features** in the app when available to use the feedback board
+powered by [Votice](https://github.com/ArtCC/votice-sdk), another open source project by the same author.
 
 ## Author
 

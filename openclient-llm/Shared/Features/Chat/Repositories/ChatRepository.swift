@@ -212,8 +212,7 @@ extension ChatRepository {
                 do {
                     chunk = try decoder.decode(ChatCompletionStreamResponse.self, from: data)
                 } catch {
-                    let preview = String(data: data, encoding: .utf8)?.prefix(200) ?? "<non-utf8>"
-                    LogManager.warning("streamMessage skipping undecodable chunk: \(error) — \(preview)")
+                    LogManager.warning("streamMessage skipping undecodable chunk bytes=\(data.count)")
                     continue
                 }
                 if let content = chunk.choices.first?.delta.content {
@@ -245,7 +244,7 @@ extension ChatRepository {
             LogManager.success("streamMessage finished totalChars=\(totalChars) imageChunks=\(imageChunks)")
             continuation.finish()
         } catch {
-            LogManager.error("streamMessage decoding/stream error: \(error)")
+            LogManager.error("streamMessage failed type=\(type(of: error))")
             continuation.finish(throwing: error)
         }
     }

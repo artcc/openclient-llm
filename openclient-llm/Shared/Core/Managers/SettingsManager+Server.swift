@@ -68,6 +68,7 @@ extension SettingsManager {
             serverBaseURL: serverBaseURL, apiKey: apiKey,
             customHeaders: customHeaders, chatIDHeaderName: chatIDHeaderName
         )
+        if didSave { setAvailableSearchTools([]) }
         NotificationCenter.default.post(name: .mcpToolSettingsDidChange, object: nil)
         if didSave {
             NotificationCenter.default.post(name: .serverConfigurationDidChange, object: nil)

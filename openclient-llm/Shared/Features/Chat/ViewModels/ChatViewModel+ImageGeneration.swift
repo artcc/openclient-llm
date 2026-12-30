@@ -29,23 +29,14 @@ extension ChatViewModel {
             currentState.messages[index].attachments.append(attachment)
             currentState.isStreaming = false
             state = .loaded(currentState)
-            LogManager.success("performImageGeneration completed model=\(context.modelId)")
-            streamingBackgroundUseCase.update(.saving)
-            let didPersist = await persistConversation()
-            guard !Task.isCancelled, isActiveStream(assistantMessageId) else { return }
-            let didComplete = isPrivateChat || didPersist
-            if didComplete, streamingBackgroundUseCase.shouldSendCompletionNotification {
-                notifyStreamingCompletedUseCase.execute()
-            }
-            if !didComplete { scheduleConversationPersistence() }
-            streamingBackgroundUseCase.end(success: didComplete)
-            completeActiveStream(assistantMessageId)
+            log(.init(.success, "performImageGeneration completed"))
+            await finishSuccessfulResponse(assistantMessageId)
         } catch is CancellationError {
             return
         } catch {
             guard isActiveStream(assistantMessageId),
                   case .loaded(var currentState) = state else { return }
-            LogManager.error("performImageGeneration error model=\(context.modelId): \(error)")
+            log(.init(.error, "performImageGeneration failed type=\(type(of: error))"))
             if let index = currentState.messages.firstIndex(where: { $0.id == assistantMessageId }),
                currentState.messages[index].attachments.isEmpty {
                 currentState.messages.remove(at: index)
@@ -85,7 +76,8 @@ extension ChatViewModel {
         guard let userMessage = context.messages.last(where: { $0.role == .user }) else {
             throw ImageGenerationInputError.promptRequired
         }
-        return try await makeImageGenerationUseCase(chatID: context.chatID).execute(
+        let generation = generateImageUseCase ?? preferences.media.generateImage(chatID: context.chatID)
+        return try await generation.execute(
             prompt: userMessage.content,
             model: context.modelId,
             attachments: userMessage.attachments

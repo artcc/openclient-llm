@@ -13,10 +13,8 @@ struct MCPServerToolsView: View {
     let isServerAvailable: Bool
     let enabledToolIds: Set<String>
     let permissions: [String: MCPToolPermission]
-    let onToolEnabledChanged: @MainActor @Sendable (String, Bool) -> Void
-    let onAllToolsEnabledChanged: @MainActor @Sendable (Bool) -> Void
-    let onPermissionChanged: @MainActor @Sendable (String, MCPToolPermission) -> Void
-    let onAllPermissionsChanged: @MainActor @Sendable (MCPToolPermission) -> Void
+    let onToolsEnabledChanged: @MainActor @Sendable ([String], Bool) -> Void
+    let onPermissionsChanged: @MainActor @Sendable ([String], MCPToolPermission) -> Void
     let onRetry: @MainActor @Sendable () -> Void
 
     var body: some View {
@@ -61,7 +59,7 @@ private extension MCPServerToolsView {
         Section {
             Toggle(isOn: Binding(
                 get: { allEnabled },
-                set: { enabled in onAllToolsEnabledChanged(enabled) }
+                set: { enabled in onToolsEnabledChanged(tools.map(\.id), enabled) }
             )) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(String(localized: "Enable All Tools"))
@@ -87,7 +85,7 @@ private extension MCPServerToolsView {
                 Menu {
                     ForEach(MCPToolPermission.allCases, id: \.self) { option in
                         Button {
-                            onAllPermissionsChanged(option)
+                            onPermissionsChanged(tools.map(\.id), option)
                         } label: {
                             Label(
                                 option.title,
@@ -115,8 +113,8 @@ private extension MCPServerToolsView {
                     isEnabled: enabledToolIds.contains(tool.id),
                     isAvailable: isServerAvailable && tool.isInputSchemaSupported,
                     permission: permissions[tool.id] ?? .ask,
-                    onEnabledChanged: { onToolEnabledChanged(tool.id, $0) },
-                    onPermissionChanged: { onPermissionChanged(tool.id, $0) }
+                    onEnabledChanged: { onToolsEnabledChanged([tool.id], $0) },
+                    onPermissionChanged: { onPermissionsChanged([tool.id], $0) }
                 )
             }
         } footer: {
@@ -156,10 +154,8 @@ private extension MCPServerToolsView {
         isServerAvailable: true,
         enabledToolIds: [],
         permissions: [first.id: .alwaysAllow, second.id: .ask],
-        onToolEnabledChanged: { _, _ in },
-        onAllToolsEnabledChanged: { _ in },
-        onPermissionChanged: { _, _ in },
-        onAllPermissionsChanged: { _ in },
+        onToolsEnabledChanged: { _, _ in },
+        onPermissionsChanged: { _, _ in },
         onRetry: {}
     )
 }
@@ -176,10 +172,8 @@ private extension MCPServerToolsView {
         isServerAvailable: false,
         enabledToolIds: [],
         permissions: [:],
-        onToolEnabledChanged: { _, _ in },
-        onAllToolsEnabledChanged: { _ in },
-        onPermissionChanged: { _, _ in },
-        onAllPermissionsChanged: { _ in },
+        onToolsEnabledChanged: { _, _ in },
+        onPermissionsChanged: { _, _ in },
         onRetry: {}
     )
 }

@@ -242,6 +242,25 @@ final class PromptTemplateRepositoryCloudTests: XCTestCase {
         )
     }
 
+    func test_save_cloudWriteFails_reportsCommittedLocalRevision() async throws {
+        // Given
+        let context = try makeContext(cloudEnabled: true)
+        defer { try? FileManager.default.removeItem(at: context.rootURL) }
+        context.cloud.syncError = CloudSyncError.containerUnavailable
+        let template = PromptTemplate(title: "Local", content: "Draft")
+
+        // When
+        do {
+            try await context.repository.save(template)
+            XCTFail("Expected upload to fail")
+        } catch let failure as PromptTemplateSyncFailure {
+            // Then
+            XCTAssertEqual(failure.underlyingError as? CloudSyncError, .containerUnavailable)
+            let local = try decodeTemplate(at: templateURL(template.id, in: context.directoryURL))
+            XCTAssertEqual(failure.saved, local)
+        }
+    }
+
     func test_save_staleInputWithNewerCloud_preservesCloudAndWritesCausallyNewRevision() async throws {
         // Given
         let context = try makeContext(cloudEnabled: true)

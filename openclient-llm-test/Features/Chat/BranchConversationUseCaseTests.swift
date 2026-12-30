@@ -38,6 +38,16 @@ final class BranchConversationUseCaseTests: XCTestCase {
 
     // MARK: - Tests
 
+    func test_execute_unsavedParentWithExplicitFolder_usesThatFolderForFirstSave() async throws {
+        let user = ChatMessage(role: .user, content: "Fork")
+        let chat = Conversation(modelId: "chat", messages: [user])
+        let folder = UUID()
+
+        _ = try await sut.execute(conversation: chat, fromMessageId: user.id, initialFolderID: folder)
+
+        XCTAssertEqual(mockSave.creationPlacements, [.folder(folder)])
+    }
+
     func test_execute_userAttemptWithoutTranscript_preservesReservationWithNewMessageId() async throws {
         // Given
         let user = ChatMessage(

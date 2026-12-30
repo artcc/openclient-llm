@@ -142,14 +142,14 @@ final class ChatViewModelImageCompactionTests: XCTestCase {
                 selectedModel: model, availableModels: [model]
             )),
             saveConversationUseCase: save,
-            settingsManager: MockSettingsManager(),
+            preferences: .make(settings: MockSettingsManager()),
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
             getMemoryContextUseCase: MockGetMemoryContextUseCase(),
             compactConversationUseCase: compaction
         )
         sut.activeAssistantMessageId = assistant.id
         let context = ChatViewModel.SendMessageContext(
-            chatID: conversation.id,
+            chatID: conversation.id, serverScope: sut.preferences.identity.scope,
             text: "Latest question", messages: messages, modelId: model.id, assistantId: assistant.id,
             systemPrompt: "", parameters: ModelParameters(), webSearchEnabled: false,
             modelCapabilities: model.capabilities, selectedModel: model, contextWindowTokens: nil,

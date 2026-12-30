@@ -12,13 +12,13 @@ private struct ChatInputBarPreview: View {
     var model = LLMModel(id: "Preview", capabilities: [.functionCalling])
     var isStartingRecording = false
     var isPreparingSkill = false
-    var selectedSkill: SkillInfo?
+    var selectedSkills: [SkillInfo] = []
     @State private var showActions = true
     @State var text = "Help me review this layout."
 
     private var enabledSkills: [SkillInfo]? {
         guard model.mode != .imageGeneration else { return nil }
-        guard selectedSkill != nil || text.hasPrefix("/") else { return [] }
+        guard !selectedSkills.isEmpty || text.hasPrefix("/") else { return [] }
         return [SkillInfo(id: "1", name: "review"), SkillInfo(id: "2", name: "rewrite")]
     }
 
@@ -40,10 +40,11 @@ private struct ChatInputBarPreview: View {
             onWebSearchToggled: {},
             onMCPButtonTapped: {},
             enabledSkills: enabledSkills,
-            selectedSkill: selectedSkill,
+            selectedSkills: selectedSkills,
             isPreparingSkill: isPreparingSkill,
             onSkillsButtonTapped: {},
             onSelectSkill: { _, _ in },
+            onRemoveSkill: { _ in },
             showActions: $showActions,
             showImageFilePicker: .constant(false)
         )
@@ -62,17 +63,19 @@ private struct ChatInputBarPreview: View {
 }
 
 #Preview("Wide composer") {
-    ChatInputBarPreview(selectedSkill: SkillInfo(id: "1", name: "review"))
+    ChatInputBarPreview(selectedSkills: [SkillInfo(id: "1", name: "review"), SkillInfo(id: "2", name: "rewrite")])
         .frame(width: 800)
 }
 
 #Preview("Skill suggestions") {
-    ChatInputBarPreview(text: "/re")
+    ChatInputBarPreview(selectedSkills: [SkillInfo(id: "1", name: "review")], text: "/re")
         .frame(width: 320)
 }
 
-#Preview("Preparing skill") {
-    ChatInputBarPreview(isPreparingSkill: true, selectedSkill: SkillInfo(id: "1", name: "review"))
+#Preview("Preparing skills") {
+    ChatInputBarPreview(isPreparingSkill: true, selectedSkills: [
+        SkillInfo(id: "1", name: "review"), SkillInfo(id: "2", name: "rewrite")
+    ])
         .frame(width: 390)
 }
 

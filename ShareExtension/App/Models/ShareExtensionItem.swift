@@ -28,6 +28,8 @@ struct ShareExtensionItem: Codable {
 
     // MARK: - Properties
 
+    /// Optional for compatibility with payloads written before shares had an identity.
+    var id: UUID? = UUID()
     /// Optional plain-text content (user-typed or extracted from the shared item).
     let text: String?
     /// Optional URL string shared from Safari or another browser.

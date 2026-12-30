@@ -21,6 +21,7 @@ struct ChatMessageListState: Equatable {
     let showTokenUsage: Bool
     let isRunningTool: Bool
     let canFork: Bool
+    let provisionalAgentReplyID: UUID?
     let canRetryInterruptedResponse: Bool
     let scrollSnapshot: ChatScrollState.Snapshot
 
@@ -47,6 +48,7 @@ struct ChatMessageListState: Equatable {
         showTokenUsage = loadedState.showTokenUsage
         isRunningTool = !loadedState.activeToolCallIds.isEmpty
         canFork = loadedState.conversation != nil
+        provisionalAgentReplyID = loadedState.provisionalAgentReplyID
         canRetryInterruptedResponse = loadedState.canRetryInterruptedResponse
         scrollSnapshot = ChatScrollState.Snapshot(loadedState: loadedState)
     }

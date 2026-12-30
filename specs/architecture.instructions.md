@@ -20,27 +20,55 @@ description: "Use when creating Swift files or features, assigning target owners
 
 ## Layering
 
-The usual dependency direction is:
+All new app feature operations follow this dependency direction:
 
 ```text
-View -> ViewModel -> UseCase -> Repository -> APIClient / local storage
-                 \-----------------------> Manager
+View → ViewModel → UseCase
+                      ├── Manager
+                      ├── Repository → APIClient / local storage
+                      └── UseCase
 ```
 
-- Views render state and emit events. Keep new business decisions, persistence, and general service networking out of
-  Views. Existing focused UI adapters may bridge file import, transfer, or remote media loading at the presentation edge.
-- ViewModels coordinate screen behavior and own UI state. Use `@Observable`, keep explicit `@MainActor`, and prefer
-  `send(_:)` as the UI event entry point while preserving established awaitable APIs where needed.
-- UseCases represent meaningful operations or business rules. Do not create a pass-through UseCase only to satisfy the
-  nominal layer sequence.
-- Repositories own data access, mapping, and persistence abstractions where those boundaries add value.
-- Managers provide transversal settings, credentials, sync, routing, device, and SDK services. A ViewModel may depend on a
-  Manager directly when it represents UI-facing state or a system service and a UseCase would only forward the call.
+- Views render state and send events to ViewModels. Keep navigation, native presentation and focused UI adapters
+  for file import, transfer or remote media at the presentation edge. Views must not invoke UseCases directly.
+- ViewModels own presentation state, UI tasks, cancellation and error presentation. Use `@Observable`, keep explicit
+  `@MainActor`, and prefer `send(_:)` while preserving established awaitable APIs. UseCases are the only operational
+  dependencies of a ViewModel. Models, value types and pure helpers may be used directly.
+- UseCases own business rules and operations. Reuse an existing UseCase or group closely related operations behind
+  one protocol. A thin UseCase is valid when it isolates a service. Avoid a separate type for each getter or setter.
+  UseCases may compose other UseCases without cycles.
+- Repositories own data access, mapping and persistence. They may use infrastructure and services required for
+  those responsibilities.
+- Managers encapsulate shared settings, credentials, synchronization, routing, device and SDK services. Keep service
+  lifetimes and shared instances behind the UseCase boundary. UseCases, Repositories and Managers must not depend
+  on Views or ViewModels.
 - `APIClient` is the primary boundary for the configured LiteLLM/OpenAI-compatible API and streaming transport.
   Specialized repositories may use focused `URLSession` clients for pre-configuration checks, provider enrichment, or
   external resources. Feature-specific mapping stays near the repository or feature that owns the contract.
-- Prefer protocol-backed dependencies and initializer injection at useful test seams.
-- Keep asynchronous ownership and state mutation in the ViewModel rather than starting unowned work from Views.
+
+### Dependency boundaries
+
+- Views and ViewModels, including their extensions, must not construct, receive, call or expose Managers,
+  Repositories, network clients, storage or equivalent services. This includes logging, `UserDefaults` and direct
+  observation or publication of business events through `NotificationCenter`.
+- A service protocol, `.shared`, a static method, an environment value, a factory or a closure that forwards a
+  service call still counts as direct access. Do not expose a service through ViewModel state or a UseCase result.
+- Inject UseCases by protocol through the ViewModel initializer. Give UseCases protocol-backed dependencies for
+  replaceable services. Resolve services inside UseCases or during app composition. For per-request dependencies,
+  pass the captured inputs to the UseCase and keep client and repository construction behind it. Keep SDK startup
+  and platform entry points in the app integration layer.
+- For live updates, expose typed values or events through a UseCase. The ViewModel owns the observation task and
+  projects results into presentation state. Preserve the required process, window or operation lifetime.
+
+For example, `SettingsViewModel` accepts `ManageAppIconUseCaseProtocol` and receives `AppIconSettings`.
+`ManageAppIconUseCase` consumes `AppIconManagerProtocol`. Injecting `AppIconManagerProtocol` into the ViewModel
+would still couple the screen to the service.
+
+### Incremental migration
+
+Apply these rules to new dependencies and changes to existing operations. Do not copy or extend legacy direct access.
+Migrate only explicitly approved dependencies. Preserve behavior and avoid unrelated refactoring. Check all affected
+ViewModels, extensions and views for remaining direct access and follow [testing guidance](testing.instructions.md#validation).
 
 ## Feature Structure
 

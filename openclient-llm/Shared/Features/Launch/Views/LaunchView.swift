@@ -33,6 +33,7 @@ struct LaunchView: View {
                         viewModel.send(.onboardingCompleted)
                     }
                 }
+                .environment(viewModel)
                 .zIndex(1)
                 .transition(.opacity.animation(.easeOut(duration: 0.2)))
             }
@@ -48,9 +49,9 @@ struct LaunchView: View {
         }
         .task(id: scenePhase) {
             if scenePhase == .active {
-                await DeviceModelManager.shared.refresh()
+                await viewModel.sceneBecameActive()
             } else if scenePhase == .background {
-                await MLXChatRepository.releaseIdleModel()
+                await viewModel.sceneEnteredBackground()
             }
         }
         .onDisappear { viewModel.send(.viewDisappeared) }

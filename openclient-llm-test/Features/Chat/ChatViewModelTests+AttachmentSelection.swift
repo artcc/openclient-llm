@@ -11,24 +11,20 @@ import XCTest
 
 @MainActor
 extension ChatViewModelTests {
-    func test_prepareSharedAttachments_deviceChat_retainsImageUntilAuthorizedAndRechecksOnSend() async throws {
+    func test_applySharedInput_deviceChat_retainsImageUntilAuthorizedAndRechecksOnSend() async throws {
         let local = LLMModel.appleDeviceModel(contextSize: 4_096)
         let vision = LLMModel(id: "vision", capabilities: [.vision], mode: .chat)
-        sut.settingsManager.setServerBaseURL("https://example.test")
-        sut.settingsManager.setSelectedVisionModelId(vision.id)
+        chatSettings.setServerBaseURL("https://example.test")
+        chatSettings.setSelectedVisionModelId(vision.id)
         sut.state = .loaded(.init(
             inputText: "Describe", selectedModel: local, availableModels: [local, vision],
-            modelCatalogScope: sut.settingsManager.getMCPAuthorizationScope()
+            modelCatalogScope: chatSettings.getMCPAuthorizationScope()
         ))
-        let image = ShareExtensionItem.Attachment(
-            fileName: "photo.jpg", mimeType: "image/jpeg", relativePath: "SharePending/photo.jpg"
-        )
         let bytes = Data([1, 2, 3])
-        var inbox: Data? = bytes
+        let image = SharedChatInput.Attachment(data: bytes, fileName: "photo.jpg", type: .image)
         defer { sut.errorDismissTask?.cancel() }
 
-        sut.prepareSharedAttachments([image]) { _ in inbox }
-        inbox = nil
+        sut.applySharedInput(SharedChatInput(text: nil, attachments: [image]))
         await waitForAttachmentTask(try XCTUnwrap(sut.attachmentPreparationTask))
 
         guard case .loaded(let pending) = sut.state else { return XCTFail("Expected loaded chat") }

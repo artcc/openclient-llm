@@ -12,7 +12,8 @@ struct SkillsSheet: View {
     let catalog: SkillCatalog
     let onRefresh: () -> Void
     var hasAccess: () -> Bool = { true }
-    var onSelect: ((SkillInfo) -> Void)?
+    var selectedIDs: Set<String> = []
+    var onSelect: ((SkillInfo, Bool) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @State private var preview: SkillInfo?
@@ -102,6 +103,7 @@ struct SkillsSheet: View {
                     catalog.setEnabled(enabled, for: skills)
                 },
                 onPreview: { if isCurrent($0) { preview = $0 } },
+                selectedIDs: selectedIDs,
                 onSelect: selectionAction
             )
         }
@@ -112,12 +114,11 @@ struct SkillsSheet: View {
             && skill.isPortable && catalog.items.contains(skill)
     }
 
-    private var selectionAction: ((SkillInfo) -> Void)? {
+    private var selectionAction: ((SkillInfo, Bool) -> Void)? {
         guard let onSelect else { return nil }
-        return { skill in
+        return { skill, selected in
             guard isCurrent(skill), catalog.isEnabled(skill) else { return }
-            onSelect(skill)
-            dismiss()
+            onSelect(skill, selected)
         }
     }
 }
@@ -129,7 +130,8 @@ private struct SkillsList: View {
     let enabledIDs: Set<String>
     let onEnable: (Bool, [SkillInfo]) -> Void
     let onPreview: (SkillInfo) -> Void
-    let onSelect: ((SkillInfo) -> Void)?
+    var selectedIDs: Set<String> = []
+    let onSelect: ((SkillInfo, Bool) -> Void)?
     @State private var query = ""
     @State private var filter = Filter.all
     @FocusState private var isSearchFocused: Bool
@@ -239,7 +241,7 @@ private struct SkillsList: View {
     private var guidance: some View {
         VStack(alignment: .leading, spacing: 4) {
             if onSelect != nil {
-                Text("Choose a skill for your next message here or type / in the message field.")
+                Text("Choose skills for your next message here or type / in the message field.")
             }
             Text("""
                 When a skill is used, the model receives its instructions. Models with tool support \
@@ -335,8 +337,12 @@ private struct SkillsList: View {
         }
         .accessibilityLabel("Preview \(skill.name)")
         if let onSelect, enabled {
-            Button("Use for Next Message") { onSelect(skill) }
-                .accessibilityLabel("Use \(skill.name) for the next message")
+            let selected = selectedIDs.contains(skill.id)
+            Toggle(isOn: Binding(get: { selected }, set: { onSelect(skill, $0) })) {
+                Label("Use for Next Message", systemImage: selected ? "checkmark.circle.fill" : "circle")
+            }
+            .toggleStyle(.button)
+            .accessibilityLabel("Use \(skill.name) for the next message")
         }
     }
 }
@@ -385,7 +391,8 @@ struct SkillSummary: View {
                 SkillInfo(id: "1", name: "review", description: "Review a document for clarity.", version: "2"),
                 SkillInfo(id: "2", name: "external", isPortable: false)
             ],
-            enabledIDs: ["1"], onEnable: { _, _ in }, onPreview: { _ in }, onSelect: { _ in }
+            enabledIDs: ["1"], onEnable: { _, _ in }, onPreview: { _ in },
+            selectedIDs: ["1"], onSelect: { _, _ in }
         )
     })
     .frame(width: 320)

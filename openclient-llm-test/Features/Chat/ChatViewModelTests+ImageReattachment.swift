@@ -65,9 +65,8 @@ extension ChatViewModelTests {
             isPrivateChat: isPrivate,
             state: .loaded(.init(conversation: conversation, messages: messages,
                                  inputText: "Keep my draft", selectedModel: LLMModel(id: "chat"))),
-            attachmentRepository: repository,
             saveConversationUseCase: mockSaveConversation,
-            settingsManager: MockSettingsManager(),
+            preferences: .make(settings: MockSettingsManager(), attachments: repository),
             getUserProfileContextUseCase: mockGetUserProfileContext,
             getMemoryContextUseCase: mockGetMemoryContext
         )

@@ -73,11 +73,13 @@ struct ToolRegistry: Sendable {
             guard !(tool is any MCPAuthorizableToolProtocol), tool.isAvailableForAdvertisement else { return nil }
             return tool.definition
         }
-        return direct + (skillState?.operations.map(\.definition) ?? [])
+        let skills = skillState?.operations.map(\.definition) ?? []
+        return (direct + skills).sorted { $0.function.name < $1.function.name }
     }
 
     func definitions(loadingMCP names: [String]) -> [ToolDefinition] {
-        definitions + names.compactMap(mcpDefinition)
+        // Keep the shared prompt prefix stable when a search loads additional tools.
+        definitions + names.sorted().compactMap(mcpDefinition)
     }
 
     static func guidance(for tools: [ToolDefinition]) -> String {
@@ -126,7 +128,7 @@ struct ToolRegistry: Sendable {
         }
         self.tools = registered
         self.mcpAuthorizer = mcpAuthorizer
-        if let skills, !skills.available.isEmpty || skills.manual != nil {
+        if let skills, !skills.available.isEmpty || !skills.manual.isEmpty {
             skillState = SkillToolState(
                 loader: skills,
                 catalog: skills.available.map { SkillToolCandidate(name: $0.name, description: $0.description) },
@@ -228,14 +230,14 @@ struct ToolRegistry: Sendable {
         webSearchEnabled: Bool = true,
         includesMemoryTools: Bool = true,
         webSearchUseCase: WebSearchUseCaseProtocol = WebSearchUseCase(),
-        memoryManager: MemoryManagerProtocol? = nil,
+        manageMemoryUseCase: ManageMemoryUseCaseProtocol? = nil,
         skills: SkillRun? = nil
     ) -> ToolRegistry {
         var tools: [any ChatToolProtocol] = [GetCurrentDatetimeTool()]
         if includesMemoryTools {
-            let resolvedMemoryManager = memoryManager ?? MemoryManager()
-            tools.append(SaveMemoryTool(memoryManager: resolvedMemoryManager))
-            tools.append(DeleteMemoryTool(memoryManager: resolvedMemoryManager))
+            let memory = manageMemoryUseCase ?? ManageMemoryUseCase()
+            tools.append(SaveMemoryTool(manageMemoryUseCase: memory))
+            tools.append(DeleteMemoryTool(manageMemoryUseCase: memory))
         }
         if webSearchEnabled {
             tools.append(WebSearchTool(webSearchUseCase: webSearchUseCase))

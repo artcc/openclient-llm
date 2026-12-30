@@ -33,6 +33,7 @@ protocol SettingsManagerProtocol: Sendable {
     func getAcceptedCloudAccountFingerprint() -> String?
     func setAcceptedCloudAccountFingerprint(_ value: String)
     var appTheme: AppTheme { get nonmutating set }
+    var messageBubbleColor: MessageBubbleColor { get nonmutating set }
     func getShowTokenUsage() -> Bool
     func setShowTokenUsage(_ value: Bool)
     func getGlobalChatModelConfiguration() -> ChatModelConfiguration

@@ -11,6 +11,7 @@ import SwiftUI
 struct ImageAndVisionSection: View {
     // MARK: - Properties
 
+    let title: String
     let loadedState: ModelsViewModel.LoadedState
     let sendEvent: (ModelsViewModel.Event) -> Void
 
@@ -49,7 +50,7 @@ struct ImageAndVisionSection: View {
                     .foregroundStyle(.secondary)
             }
         } header: {
-            Text("Image and Vision")
+            Text(title)
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(
@@ -109,6 +110,7 @@ private extension ImageAndVisionSection {
 #Preview("No Selection") {
     Form {
         ImageAndVisionSection(
+            title: String(localized: "Image and Vision"),
             loadedState: .init(models: [
                 LLMModel(id: "vision-model", capabilities: [.vision]),
                 LLMModel(id: "image-model", mode: .imageGeneration)
@@ -121,6 +123,7 @@ private extension ImageAndVisionSection {
 #Preview("Unavailable Selections") {
     Form {
         ImageAndVisionSection(
+            title: String(localized: "Image and Vision"),
             loadedState: .init(
                 selectedVisionModelId: "missing-vision-model",
                 selectedImageGenerationModelId: "missing-image-model"
@@ -135,6 +138,7 @@ private extension ImageAndVisionSection {
     let modelId = "provider/gpt-image-2.6-sunburst-preview"
     Form {
         ImageAndVisionSection(
+            title: String(localized: "Image and Vision", locale: Locale(identifier: "es")),
             loadedState: .init(
                 models: [LLMModel(id: modelId, mode: .imageGeneration)],
                 selectedImageGenerationModelId: modelId
@@ -150,6 +154,7 @@ private extension ImageAndVisionSection {
 #Preview("Shared Native Capabilities") {
     Form {
         ImageAndVisionSection(
+            title: String(localized: "Image and Vision"),
             loadedState: .init(
                 models: [LLMModel(id: "multimodal-chat", capabilities: [.vision, .imageGeneration])],
                 selectedVisionModelId: "multimodal-chat",

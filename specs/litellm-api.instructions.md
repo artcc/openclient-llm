@@ -15,6 +15,8 @@ description: "Use when changing OpenAI-compatible or LiteLLM networking, model d
 - Use `.convertFromSnakeCase` for API response decoding. Keep request models `Encodable` and transport values `Sendable`.
 - Use a captured endpoint/key pair for operations whose authorization scope must not change in flight, including MCP and
   delegated image work. Capture the custom headers with that pair. Ordinary clients may read current settings per request.
+- Revalidate the captured server identity before publishing the model catalog or using a summary. A credential change
+  invalidates the open chat's remote choices without sending its draft or switching a local chat to remote inference.
 
 ## Custom Server Headers
 
@@ -22,6 +24,8 @@ description: "Use when changing OpenAI-compatible or LiteLLM networking, model d
   and API key in the existing Keychain configuration record. Older records without headers decode as an empty list.
 - Apply headers centrally to configured-server JSON, SSE, multipart, and raw-data requests, and explicitly to connection
   and LiteLLM health checks. Test Connection uses the unsaved server draft. Captured clients retain captured header values.
+- Editing the onboarding URL or key invalidates pending checks and their results. Saving a different endpoint from
+  onboarding must not implicitly copy another server's custom headers or automatic chat-ID header.
 - Header names are ASCII HTTP tokens, unique case-insensitively, and at most 256 UTF-8 bytes. Values may be empty but must
   contain no control characters or line breaks and at most 8,192 UTF-8 bytes. Allow at most 32 headers and 65,536 combined
   name/value bytes.

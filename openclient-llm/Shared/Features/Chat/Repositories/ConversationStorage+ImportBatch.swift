@@ -15,6 +15,7 @@ extension ConversationStorage {
         _ conversations: [Conversation],
         organization: ConversationFolderSnapshot = .init(folders: [], memberships: [])
     ) throws -> [Conversation] {
+        try Task.checkCancellation()
         try ensureDirectoryExists()
         let existingIds = Set(try loadLocalConversations().map(\.id))
         let importedIds = conversations.map(\.id)
@@ -52,9 +53,11 @@ extension ConversationStorage {
                 conversationIDs: Set(importedIds)
             )
             for item in canonical {
+                try Task.checkCancellation()
                 try persistLocalAttachments(item.attachmentData)
                 try saveLocal(item.conversation)
             }
+            try Task.checkCancellation()
             try transaction.commit(verifying: verification)
         } catch {
             try transaction.rollback()

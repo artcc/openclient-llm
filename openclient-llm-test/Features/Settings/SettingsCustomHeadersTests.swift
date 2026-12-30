@@ -236,16 +236,16 @@ final class SettingsCustomHeadersTests: XCTestCase {
             checkLiteLLMHealthUseCase: MockCheckLiteLLMHealthUseCase(),
             fetchSearchToolsUseCase: MockFetchSearchToolsUseCase(),
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
-            settingsManager: MockSettingsManager(),
-            cloudSyncManager: MockCloudSyncManager(),
+            preferences: .make(settings: MockSettingsManager()),
             synchronizeAppDataUseCase: MockSynchronizeAppDataUseCase(),
-            cloudSyncCoordinator: MockEnableCloudSyncUseCase(),
-            userProfileManager: MockUserProfileManager(),
-            cloudSyncRuntimeStore: CloudSyncRuntimeStore(),
-            cloudAccountAssociation: MockCloudAccountAssociation(),
+            manageCloudSyncRuntimeUseCase: ManageCloudSyncRuntimeUseCase(
+                coordinator: MockEnableCloudSyncUseCase(), store: CloudSyncRuntimeStore(),
+                account: MockCloudAccountAssociation()
+            ),
+            manageUserProfileUseCase: ManageUserProfileUseCase(manager: MockUserProfileManager()),
             resetAppUseCase: MockResetAppDataUseCase(),
-            appIconManager: MockAppIconManager(),
-            remoteConfigManager: MockRemoteConfigManager()
+            manageAppIconUseCase: ManageAppIconUseCase(manager: MockAppIconManager()),
+            loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: MockRemoteConfigManager())
         )
     }
 }

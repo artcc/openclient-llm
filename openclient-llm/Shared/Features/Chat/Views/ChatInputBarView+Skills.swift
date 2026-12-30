@@ -25,40 +25,55 @@ extension ChatInputBarView {
 
     @ViewBuilder
     var skillControls: some View {
-        if let selectedSkill {
-            HStack {
-                Label(
-                    isPreparingSkill
-                        ? String(localized: "Preparing skill: \(selectedSkill.name)...")
-                        : String(localized: "Next message: \(selectedSkill.name)"),
-                    systemImage: "books.vertical"
-                )
-                .font(.subheadline)
-                .lineLimit(2)
-                .truncationMode(.middle)
-                Spacer(minLength: 0)
-                Button {
-                    onSelectSkill(nil, nil)
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(isPreparingSkill
-                    ? String(localized: "Cancel preparation and remove \(selectedSkill.name)")
-                    : String(localized: "Remove \(selectedSkill.name) from the next message"))
-            }
-            .padding(.leading, 16)
-            .padding(.trailing, 8)
-        } else if let enabledSkills, !enabledSkills.isEmpty, !state.isStreaming,
-                  !state.isRecording, !state.isStartingRecording, !state.isTranscribing,
-                  let token = skillToken {
+        if !selectedSkills.isEmpty {
+            selectedSkillRow
+        }
+        if let enabledSkills, !enabledSkills.isEmpty, !state.isStreaming, !isPreparingSkill,
+           !state.isRecording, !state.isStartingRecording, !state.isTranscribing, let token = skillToken {
             let prefix = token.dropFirst().lowercased()
-            let matches = enabledSkills.filter { $0.name.hasPrefix(prefix) }
+            let selectedIDs = Set(selectedSkills.map(\.id))
+            let matches = enabledSkills.filter { !selectedIDs.contains($0.id) && $0.name.hasPrefix(prefix) }
             if !matches.isEmpty {
                 skillSuggestions(matches, token: token)
+            }
+        }
+    }
+
+    private var selectedSkillRow: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 8) {
+                    ForEach(selectedSkills) { skill in
+                        Button {
+                            onRemoveSkill(skill)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(verbatim: skill.name)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                    .frame(maxWidth: 220)
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .font(.subheadline)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(.quaternary, in: .capsule)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(isPreparingSkill
+                            ? String(localized: "Cancel preparation and remove \(skill.name)")
+                            : String(localized: "Remove \(skill.name) from the next message"))
+                    }
+                }
+                .padding(.horizontal, 12)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 4)
+            .onChange(of: selectedSkills.count) { previous, current in
+                if current > previous, let last = selectedSkills.last { proxy.scrollTo(last.id) }
             }
         }
     }

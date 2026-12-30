@@ -1,6 +1,6 @@
 ---
 description: "Use when implementing on-device model discovery, installation, inference, chat selection, or server tool access from an on-device chat."
-applyTo: "{openclient-llm/Shared/Features/{Models,Chat,Home,Launch}/**/*.swift,openclient-llm/Shared/Core/Managers/**/*.swift,openclient-llm/Shared/Core/Models/RemoteConfig*.swift,openclient-llm-macOS/Views/MenuBar*.swift,config.json,config-dev.json}"
+applyTo: "{openclient-llm/Shared/Features/{Models,Chat,Home,Launch}/**/*.swift,openclient-llm/Shared/Core/Managers/**/*.swift,openclient-llm/Shared/Core/UseCases/ManageDeviceModelsUseCase.swift,openclient-llm/Shared/Core/Models/RemoteConfig*.swift,openclient-llm-macOS/Views/MenuBar*.swift,config.json,config-dev.json}"
 ---
 
 # On-Device Models
@@ -32,9 +32,15 @@ for MLX download offers. Resolve Apple availability and installed models locally
 These are initial candidates, not a hardcoded inventory. Only offer downloads that pass the provenance and runtime
 checks below. Never substitute a different model, precision, or source.
 
+- Use `ManageDeviceModelsUseCase` for inventory, transfer actions, model reservations and scene changes. Keep a
+  single observable inventory in `DeviceModelManager` across windows. Pass the original `DeviceModelEntry` with
+  each confirmed action so a stale sheet cannot target a replacement revision. Interrupt local turns synchronously
+  before reset and wait for MLX generation to stop before releasing its reservation, even on cancellation.
 - Keep on-device availability independent of `FetchModelsUseCase` server discovery. Publish local results without
   awaiting `/models`, enrichment, Keychain access, or MCP. Skip server discovery without a configured server.
-  A slow, empty, failed, or stale server refresh must not hide local models or replace a local selection.
+  Models may defer presentation for up to three seconds on initial load, as described in
+  [Models Catalog](design-ui.instructions.md#models-catalog). Once visible, local models remain usable during
+  server refreshes. A late server response must preserve the user's current selection.
 - Model details show source, actual supported capabilities, compatibility, effective limits, and for MLX the license,
   download size, and installed storage. Capabilities are read-only and specific to the engine and validated artifact.
   Do not apply server enrichment, manual server overrides, pricing, or server specialist selection to these entries.
@@ -210,8 +216,8 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   `ChatRepositoryProtocol`. Use MLX Swift LM's text runtime with Hugging Face tokenization for the downloaded models
   and Apple's `FoundationModels` directly for the system model. Keep SDK types inside the adapters. Do not link
   inference into widgets or the share extension.
-- Resolve the repository from the captured model in `SendMessageContext`, including the `makeChatRepository` and
-  `makeCompactionUseCase` paths. Reuse `StreamMessageUseCase`, `CompactConversationUseCase`, `AgentStreamUseCase`,
+- `PrepareChatTurnUseCase` resolves the repository from the model captured in `SendMessageContext` for streaming,
+  summaries and agent turns. Reuse `StreamMessageUseCase`, `CompactConversationUseCase`, `AgentStreamUseCase`,
   and `ToolRegistry`. Send, regenerate, retry, edit-and-resend, compaction, and all agent rounds use the same captured
   engine and model. A server tool does not change the principal. Never use a default HTTP repository for local inference.
 - Map `streamMessage` to `StreamChunk` and use `sendMessage` for local summaries without tools. Implement
@@ -293,6 +299,9 @@ Hugging Face repository ID, pinned commit and capabilities together. No separate
   are separate explicit actions, never authorized by the tool switch. Identify
   remote processing before sending text or audio. Do not describe the entire app as offline when sync or server
   features are enabled.
+- Bind a recording to its chat, model, transcription destination and applicable consent at recording start. Discard
+  stale audio and late results. Apple Speech must not require a server scope or be cancelled solely by credential
+  rotation. Revalidate each server speech synthesis request, including subsequent clips.
 
 ## Acceptance
 

@@ -195,7 +195,8 @@ private extension ImportConversationsUseCase {
             restoredAttachmentCount += restored.attachments.count
             skippedAttachmentCount += restored.skippedAttachmentCount
         }
-        _ = try await saveConversationUseCase.executeImportBatch(
+        try Task.checkCancellation()
+        let saved = try await saveConversationUseCase.executeImportBatch(
             restoredConversations,
             organization: context.organization
         )
@@ -203,7 +204,8 @@ private extension ImportConversationsUseCase {
             importedConversationCount: restoredConversations.count,
             importedFolderCount: context.organization.folders.count,
             restoredAttachmentCount: restoredAttachmentCount,
-            skippedAttachmentCount: skippedAttachmentCount
+            skippedAttachmentCount: skippedAttachmentCount,
+            synchronization: saved.synchronization
         )
     }
 

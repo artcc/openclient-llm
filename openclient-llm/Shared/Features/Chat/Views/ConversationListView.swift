@@ -36,8 +36,6 @@ struct ConversationListView: View {
     @State var isShowingBackupImporter = false
     @State private var isShowingBackupExporter = false
     @State private var backupFileDocument: ConversationBackupFileDocument?
-    let settingsManager: SettingsManagerProtocol = SettingsManager()
-    private let appReviewManager: AppReviewManagerProtocol = AppReviewManager()
 
 #if os(macOS)
     @State var isMacSearchExpanded = false
@@ -52,6 +50,7 @@ struct ConversationListView: View {
 #elseif os(macOS)
     var macSearchRequest: Binding<Bool>?
 #endif
+    var onHistoryInteraction: (() -> Void)?
     var onNewConversation: ((Conversation) -> Void)?
     let onConversationSelected: (Conversation?) -> Void
     let onPrivateChatSelected: () -> Void
@@ -71,6 +70,9 @@ struct ConversationListView: View {
             }
         }
         .navigationTitle(historyTitle)
+        .onChange(of: editingTagsConversation != nil || conversationToDelete != nil || renamingConversation != nil
+            || isNamingFolder || isShowingBackupImporter || isShowingBackupExporter || viewModel.moveSelection != nil
+        ) { onHistoryInteraction?() }
 #if os(macOS)
         .task(id: macSearchRequest?.wrappedValue) {
             guard let macSearchRequest, macSearchRequest.wrappedValue else { return }
@@ -171,30 +173,15 @@ struct ConversationListView: View {
             Text(String(localized: "Are you sure you want to delete this conversation? This action cannot be undone."))
         }
         .alert(
-            String(localized: "Import Complete"),
+            importResult == nil ? String(localized: "Backup Error") : String(localized: "Import Complete"),
             isPresented: Binding(
-                get: { importResult != nil },
-                set: { if !$0 { consumeImportResult() } }
+                get: { importResult != nil || errorMessage != nil },
+                set: { if !$0 { consumeBackupAlert() } }
             )
         ) {
-            Button(String(localized: "OK")) {
-                consumeImportResult()
-            }
+            Button(String(localized: "OK"), action: consumeBackupAlert)
         } message: {
-            Text(importResultMessage)
-        }
-        .alert(
-            String(localized: "Backup Error"),
-            isPresented: Binding(
-                get: { errorMessage != nil },
-                set: { if !$0 { viewModel.send(.errorMessageConsumed) } }
-            )
-        ) {
-            Button(String(localized: "OK")) {
-                viewModel.send(.errorMessageConsumed)
-            }
-        } message: {
-            Text(errorMessage ?? "")
+            Text([importResultMessage, errorMessage ?? ""].filter { !$0.isEmpty }.joined(separator: "\n"))
         }
         .fileImporter(
             isPresented: $isShowingBackupImporter,
@@ -208,13 +195,8 @@ struct ConversationListView: View {
             contentType: .json,
             defaultFilename: "OpenClient-backup"
         ) { result in
-            switch result {
-            case .success:
-                appReviewManager.requestReview()
-            case .failure(let error):
-                if !isUserCancellation(error) {
-                    viewModel.send(.backupExportWriteFailed)
-                }
+            if case .failure(let error) = result, !isUserCancellation(error) {
+                viewModel.send(.backupExportWriteFailed)
             }
             backupFileDocument = nil
         }
@@ -230,10 +212,9 @@ struct ConversationListView: View {
 // MARK: - Private
 
 private extension ConversationListView {
-    func consumeImportResult() {
-        guard importResult != nil else { return }
-        viewModel.send(.importResultConsumed)
-        appReviewManager.requestReview()
+    func consumeBackupAlert() {
+        if importResult != nil { viewModel.send(.importResultConsumed) }
+        if errorMessage != nil { viewModel.send(.errorMessageConsumed) }
     }
 
     var availableTags: [ConversationTag] {
@@ -299,8 +280,9 @@ private extension ConversationListView {
 #endif
         }
         .onChange(of: loadedState.conversations.count, initial: true) { _, count in
-            updateMemoryTipEligibility(conversationCount: count)
+            viewModel.send(.conversationCountChanged(count))
         }
+        .onChange(of: loadedState.activeTagFilter) { onHistoryInteraction?() }
     }
 
     func conversationList(_ loadedState: ConversationListViewModel.LoadedState) -> some View {
@@ -337,6 +319,9 @@ private extension ConversationListView {
             }
         }
         .listStyle(.plain)
+        .onScrollPhaseChange { _, phase in
+            if phase == .interacting || phase == .tracking { onHistoryInteraction?() }
+        }
 #if os(iOS)
         .frame(maxWidth: listLayout.maximumWidth)
 #endif
@@ -375,10 +360,8 @@ private extension ConversationListView {
             Label(String(localized: "Edit Tags"), systemImage: "tag")
         }
 
-        if let url = exportURL(for: conversation) {
-            ShareLink(item: url) {
-                Label(String(localized: "Export"), systemImage: "square.and.arrow.up")
-            }
+        ShareLink(item: transfer(for: conversation), preview: SharePreview(conversationTitle(conversation))) {
+            Label(String(localized: "Export"), systemImage: "square.and.arrow.up")
         }
 
         Divider()

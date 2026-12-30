@@ -13,12 +13,12 @@ struct DeviceModelDetailView: View {
     let modelID: String
 
     @Environment(\.dismiss) private var dismiss
-    @State private var removal: DeviceModelManager.Entry?
+    @State private var removal: DeviceModelEntry?
 
     var body: some View {
         NavigationStack {
             Form {
-                if let entry = viewModel.deviceModels.entries.first(where: { $0.id == modelID }) {
+                if let entry = viewModel.deviceEntries.first(where: { $0.id == modelID }) {
                     DeviceModelDetails(entry: entry)
                     if entry.isReady {
                         Button {
@@ -56,8 +56,7 @@ struct DeviceModelDetailView: View {
                 ), titleVisibility: .visible, presenting: removal
             ) { entry in
                 Button("Remove Files", role: .destructive) {
-                    let action: DeviceModelManager.Action = entry.installation == nil ? .discard : .remove
-                    viewModel.deviceModels.send(action, for: entry)
+                    viewModel.send(.deviceModelAction(entry.installation == nil ? .discard : .remove, entry))
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { entry in
@@ -70,39 +69,40 @@ struct DeviceModelDetailView: View {
     }
 
     @ViewBuilder
-    private func downloadSection(_ entry: DeviceModelManager.Entry) -> some View {
-        let manager = viewModel.deviceModels
+    private func downloadSection(_ entry: DeviceModelEntry) -> some View {
         let compatible = entry.unavailableReason == nil
         Section {
             if entry.installation != nil {
-                if manager.isInUse(modelID) {
+                if viewModel.isDeviceModelInUse(modelID) {
                     Text("Wait until this model finishes responding before removing it.")
                         .foregroundStyle(.secondary)
                 }
                 Button("Remove Model", role: .destructive) { removal = entry }
-                    .disabled(manager.isInUse(modelID) || entry.phase == .removing)
+                    .disabled(viewModel.isDeviceModelInUse(modelID) || entry.phase == .removing)
             } else {
                 switch entry.phase {
                 case .available:
-                    Button("Check Download Size and License") { manager.send(.prepare, for: entry) }
-                        .disabled(!compatible)
+                    Button("Check Download Size and License") {
+                        viewModel.send(.deviceModelAction(.prepare, entry))
+                    }.disabled(!compatible)
                     Text("OpenClient will request release details from Hugging Face before you confirm the download.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 case .downloading:
-                    Button("Pause") { manager.send(.pause, for: entry) }
+                    Button("Pause") { viewModel.send(.deviceModelAction(.pause, entry)) }
                     cancelButton(entry)
                 case .awaitingConfirmation:
-                    Button("Confirm Download") { manager.send(.install, for: entry) }
+                    Button("Confirm Download") { viewModel.send(.deviceModelAction(.install, entry)) }
                         .disabled(!compatible)
                     cancelButton(entry)
                 case .paused:
-                    Button("Resume Download") { manager.send(.install, for: entry) }
+                    Button("Resume Download") { viewModel.send(.deviceModelAction(.install, entry)) }
                         .disabled(!compatible)
                     cancelButton(entry)
                 case .failed:
-                    Button("Retry") { manager.send(entry.plan == nil ? .prepare : .install, for: entry) }
-                        .disabled(!compatible)
+                    Button("Retry") {
+                        viewModel.send(.deviceModelAction(entry.plan == nil ? .prepare : .install, entry))
+                    }.disabled(!compatible)
                     cancelButton(entry)
                 case .preparing, .verifying:
                     cancelButton(entry)
@@ -113,13 +113,13 @@ struct DeviceModelDetailView: View {
         }
     }
 
-    private func cancelButton(_ entry: DeviceModelManager.Entry) -> some View {
+    private func cancelButton(_ entry: DeviceModelEntry) -> some View {
         Button("Cancel Download", role: .destructive) { removal = entry }
     }
 }
 
 private struct DeviceModelDetails: View {
-    let entry: DeviceModelManager.Entry
+    let entry: DeviceModelEntry
 
     var body: some View {
         Section {

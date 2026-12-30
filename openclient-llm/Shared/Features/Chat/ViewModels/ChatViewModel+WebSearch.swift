@@ -12,15 +12,13 @@ import Foundation
 
 extension ChatViewModel {
     func makeSearchTool(for state: LoadedState) -> WebSearchTool {
-        let useCase = webSearchUseCase ?? WebSearchUseCase(
-            apiClient: makeChatAPIClient(chatID: state.chatID), settingsManager: settingsManager
-        )
+        let useCase = webSearchUseCase ?? preferences.search.search(for: state.chatID)
         guard let consent = state.deviceToolConsent else { return WebSearchTool(webSearchUseCase: useCase) }
-        let name = settingsManager.getWebSearchToolName()
+        let name = preferences.search.name
         return WebSearchTool(webSearchUseCase: useCase) { [weak self] in
             guard let self, case .loaded(let current) = self.state else { return false }
             return current.deviceToolConsent == consent && current.effectiveSearch
-                && !name.isEmpty && self.settingsManager.getWebSearchToolName() == name
+                && !name.isEmpty && self.preferences.search.name == name
                 && self.allowsServerTools(in: current)
         }
     }
@@ -29,7 +27,7 @@ extension ChatViewModel {
         guard case .loaded(var loadedState) = state,
               allowsServerTools(in: loadedState),
               loadedState.selectedModel?.capabilities.contains(.functionCalling) == true,
-              settingsManager.getIsBuiltInToolEnabled(.webSearch),
+              preferences.builtIns.isEnabled(.webSearch),
               loadedState.isWebSearchToolConfigured else { return }
         let newValue = !loadedState.isWebSearchEnabled
         setWebSearchEnabledUseCase.execute(newValue)
@@ -37,6 +35,6 @@ extension ChatViewModel {
         if loadedState.isDeviceChat { state = .loaded(loadedState) }
         refreshContextUsage(in: &loadedState)
         state = .loaded(loadedState)
-        LogManager.debug("webSearch toggled: \(newValue)")
+        log(.init(.debug, "webSearch toggled: \(newValue)"))
     }
 }

@@ -8,7 +8,11 @@
 
 import Foundation
 
-extension SettingsManager {
+protocol SkillSettingsProtocol: SettingsManagerProtocol {
+    var skillPreferences: [String: [String: String]] { get nonmutating set }
+}
+
+extension SettingsManager: SkillSettingsProtocol {
     static let skillPreferencesKey = "skillPreferences"
 
     // Both dictionary keys and values are opaque digests. Never store names, paths or package content.

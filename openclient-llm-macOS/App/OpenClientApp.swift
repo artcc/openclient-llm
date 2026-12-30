@@ -13,7 +13,7 @@ struct OpenClientApp: App {
     // MARK: - Properties
 
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @AppStorage(SettingsManager.appThemeKey) private var appTheme: AppTheme = .system
+    private let appearance = ManageAppearanceUseCase()
 
     // MARK: - Init
 
@@ -29,7 +29,7 @@ struct OpenClientApp: App {
             MainWindowContent(appDelegate: appDelegate)
         }
         .defaultSize(width: 800, height: 600)
-        .onChange(of: appTheme, initial: true) { _, theme in
+        .onChange(of: appearance.theme, initial: true) { _, theme in
             appDelegate.applyTheme(theme)
         }
         .commands {
@@ -53,9 +53,6 @@ private struct MainWindowContent: View {
                     openWindow(id: "main")
                 }
             }
-            .onOpenURL { url in
-                guard let action = URLSchemeParser.parse(url) else { return }
-                URLSchemeManager.shared.pendingAction = action
-            }
+            .onOpenURL { url in appDelegate.handle(url: url) }
     }
 }

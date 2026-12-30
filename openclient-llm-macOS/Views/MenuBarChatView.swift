@@ -19,7 +19,7 @@ struct MenuBarChatView: View {
     var onAuthorizationStateChanged: (Bool) -> Void = { _ in }
 
     @State private var chatId = UUID()
-    @State private var viewModel = ChatViewModel(skills: .shared)
+    @State private var viewModel = ChatViewModel.standalone(skills: .shared)
     @State private var isOpeningInApp = false
 
     // MARK: - View
@@ -38,7 +38,7 @@ struct MenuBarChatView: View {
         }
         .frame(width: Self.contentSize.width, height: Self.contentSize.height)
         .mcpToolAuthorizationPresentation(viewModel: viewModel, compact: true)
-        .onChange(of: viewModel.mcpAuthorizationCoordinator.pendingBatch != nil, initial: true) { _, isPending in
+        .onChange(of: viewModel.pendingMCPBatch != nil, initial: true) { _, isPending in
             onAuthorizationStateChanged(isPending)
         }
     }
@@ -78,7 +78,7 @@ private extension MenuBarChatView {
             )
             Button {
                 viewModel.send(.stopStreamingTapped)
-                viewModel = ChatViewModel(skills: .shared)
+                viewModel = .standalone(skills: .shared)
                 chatId = UUID()
             } label: {
                 Image(systemName: "square.and.pencil")
@@ -111,7 +111,7 @@ private extension MenuBarChatView {
 
     func completeAppHandoff(conversation: Conversation?) {
         onOpenInApp(conversation)
-        viewModel = ChatViewModel(skills: .shared)
+        viewModel = .standalone(skills: .shared)
         chatId = UUID()
         isOpeningInApp = false
     }

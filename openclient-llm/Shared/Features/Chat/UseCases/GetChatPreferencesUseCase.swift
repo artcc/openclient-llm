@@ -9,6 +9,7 @@
 import Foundation
 
 protocol GetChatPreferencesUseCaseProtocol: Sendable {
+    var requiresModelSelection: Bool { get }
     func getSelectedModelId() -> String?
     func getShowTokenUsage() -> Bool
     func getIsWebSearchEnabled() -> Bool
@@ -28,6 +29,8 @@ struct GetChatPreferencesUseCase: GetChatPreferencesUseCaseProtocol {
     }
 
     // MARK: - Execute
+
+    var requiresModelSelection: Bool { settingsManager.requiresModelSelection }
 
     func getSelectedModelId() -> String? {
         settingsManager.getSelectedModelId()

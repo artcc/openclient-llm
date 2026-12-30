@@ -53,7 +53,7 @@ final class ChatViewModelNativeImageTransportTests: XCTestCase {
         let sut = makeViewModel(model: LLMModel(id: "native", capabilities: [.imageGeneration]))
         let chatID = UUID()
         settings.chatIDHeaderName = "X-Chat-ID"
-        let repository = sut.makeChatRepository(chatID: chatID, generatesImages: true)
+        let repository = settings.chatRepository(id: chatID, attachments: MockAttachmentRepository(), images: true)
         settings.serverBaseURL = "native-image-transport-test://replacement/v2"
         settings.apiKey = "replacement-test-key"
         settings.chatIDHeaderName = nil
@@ -78,8 +78,7 @@ final class ChatViewModelNativeImageTransportTests: XCTestCase {
 
     func test_makeChatRepository_textOnly_preservesDefaultTimeoutAndOmitsModalities() async throws {
         // Given
-        let sut = makeViewModel(model: LLMModel(id: "native"))
-        let repository = sut.makeChatRepository(chatID: UUID(), generatesImages: false)
+        let repository = settings.chatRepository(id: UUID(), attachments: MockAttachmentRepository())
 
         // When
         for usesAgent in [false, true] {
@@ -211,7 +210,6 @@ final class ChatViewModelNativeImageTransportTests: XCTestCase {
             )),
             fetchModelsUseCase: MockFetchModelsUseCase(),
             prepareImageAttachmentUseCase: MockPrepareImageAttachmentUseCase(),
-            attachmentRepository: MockAttachmentRepository(),
             streamMessageUseCase: stream,
             generateImageUseCase: generation,
             agentStreamUseCase: agent,
@@ -220,7 +218,7 @@ final class ChatViewModelNativeImageTransportTests: XCTestCase {
             getChatPreferencesUseCase: MockGetChatPreferencesUseCase(),
             saveSelectedModelUseCase: MockSaveSelectedModelUseCase(),
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
-            settingsManager: settings,
+            preferences: .make(settings: settings, attachments: MockAttachmentRepository()),
             triggerHapticFeedbackUseCase: MockTriggerHapticFeedbackUseCase(),
             streamingBackgroundUseCase: MockStreamingBackgroundUseCase(),
             notifyStreamingCompletedUseCase: MockNotifyStreamingCompletedUseCase(),

@@ -19,11 +19,11 @@ extension ChatViewModel {
             let data = try exportConversationUseCase.execute(conversation)
             loadedState.exportedData = data
             state = .loaded(loadedState)
-            LogManager.success("exportConversation id=\(conversation.id)")
+            log(.init(.success, "exportConversation completed"))
         } catch {
             loadedState.errorMessage = error.localizedDescription
             state = .loaded(loadedState)
-            LogManager.error("exportConversation failed: \(error)")
+            log(.init(.error, "exportConversation failed type=\(type(of: error))"))
             scheduleErrorDismiss()
         }
     }
@@ -41,6 +41,7 @@ extension ChatViewModel {
               let model = loadedState.selectedModel else { return }
 
         guard loadedState.messages.last?.role == .assistant else { return }
+        manageAppReviewUseCase?.invalidateLastResponse()
         guard validateImageEditRegeneration(model: model, loadedState: loadedState) else { return }
         if model.mode == .imageGeneration {
             guard let userMessage = loadedState.messages.last(where: { $0.role == .user }),
@@ -50,7 +51,7 @@ extension ChatViewModel {
                     model: model
                   ) else { return }
         }
-        guard loadedState.messages.count > 1, reserveModel(model, in: loadedState) else { return }
+        guard loadedState.messages.count > 1, let reservation = reserveModel(model, in: loadedState) else { return }
         let previousAssistant = loadedState.messages.removeLast()
         let configuration = captureModelConfiguration(for: loadedState)
         let retainedImages = regenerationAttachments(
@@ -58,15 +59,15 @@ extension ChatViewModel {
         )
         invalidateCompactionIfNeeded(in: &loadedState, changedAt: loadedState.messages.count)
 
-        let assistantMessageId = appendReplacementResponse(in: &loadedState, attachments: retainedImages)
+        let assistantMessageId = appendReplacementResponse(in: &loadedState, model: model, attachments: retainedImages)
         let currentMessages = loadedState.messages.filter { $0.id != assistantMessageId }
-        LogManager.info("regenerateLastResponse model=\(model.id) messages=\(currentMessages.count)")
+        log(.init(.info, "regenerateLastResponse messages=\(currentMessages.count)"))
         streamTask?.cancel()
         activeAssistantMessageId = assistantMessageId
         beginStreamingBackground(for: assistantMessageId)
         streamTask = Task {
             await streamWithWebSearch(SendMessageContext(
-                chatID: loadedState.chatID, text: "",
+                chatID: loadedState.chatID, serverScope: reservation.serverScope, text: "",
                 messages: currentMessages,
                 modelId: model.id,
                 assistantId: assistantMessageId,
@@ -95,6 +96,7 @@ extension ChatViewModel {
         // Find the message index
         guard let messageIndex = loadedState.messages.firstIndex(where: { $0.id == id }),
               loadedState.messages[messageIndex].role == .user else { return }
+        manageAppReviewUseCase?.invalidateLastResponse()
         guard validateImageGenerationInput(
             text: trimmed,
             attachments: loadedState.messages[messageIndex].attachments,
@@ -102,8 +104,8 @@ extension ChatViewModel {
         ) else { return }
 
         guard validateDeviceImages(loadedState.messages[messageIndex].attachments, in: loadedState),
-              reserveModel(model, in: loadedState) else { return }
-        deviceTurn?.edit = RejectedEdit(messageID: id, text: newContent)
+              let reservation = reserveModel(model, in: loadedState) else { return }
+        provisionalTurn?.edit = RejectedEdit(messageID: id, text: newContent)
         loadedState.rejectedEdit = nil
         // Update content and remove all messages after it (including previous assistant response)
         loadedState.messages[messageIndex].content = trimmed
@@ -114,18 +116,18 @@ extension ChatViewModel {
 
         let configuration = captureModelConfiguration(for: loadedState)
 
-        let assistantMessageId = appendReplacementResponse(in: &loadedState)
+        let assistantMessageId = appendReplacementResponse(in: &loadedState, model: model)
         let currentMessages = loadedState.messages.filter { $0.id != assistantMessageId }
         let webSearchEnabled = loadedState.effectiveSearch
         let modelCapabilities = model.capabilities
 
-        LogManager.info("editAndResend id=\(id) model=\(model.id)")
+        log(.init(.info, "editAndResend onDevice=\(model.isOnDevice)"))
         streamTask?.cancel()
         activeAssistantMessageId = assistantMessageId
         beginStreamingBackground(for: assistantMessageId)
         streamTask = Task {
             await streamWithWebSearch(SendMessageContext(
-                chatID: loadedState.chatID, text: trimmed,
+                chatID: loadedState.chatID, serverScope: reservation.serverScope, text: trimmed,
                 messages: currentMessages,
                 modelId: model.id,
                 assistantId: assistantMessageId,
@@ -145,33 +147,41 @@ extension ChatViewModel {
     func forkConversation(fromMessage messageId: UUID) {
         cancelSkillPreparation()
         guard !isPrivateChat, case .loaded(let loadedState) = state,
-              let conversation = (deviceTurn?.original ?? loadedState).conversation else { return }
+              loadedState.provisionalAgentReplyID != messageId else { return }
+        let source = provisionalTurn?.original ?? loadedState
+        guard var conversation = source.conversation else { return }
+        // A visible user message can precede the first persistence checkpoint of the response.
+        conversation.messages = source.messages
+        if let provisionalID = loadedState.provisionalAgentReplyID {
+            conversation.messages.removeAll { $0.id == provisionalID }
+        }
         let pendingSave = queuedPersistenceConversation?.id == conversation.id ? persistenceTask : nil
         let resetGeneration = persistenceResetGeneration
 
-        Task {
+        Task { [conversation, initialFolderID] in
             do {
-                _ = await pendingSave?.value
+                let saved = await pendingSave?.value
                 guard resetGeneration == persistenceResetGeneration else { return }
                 let fork = try await branchConversationUseCase.execute(
                     conversation: conversation,
-                    fromMessageId: messageId
+                    fromMessageId: messageId,
+                    initialFolderID: saved?.lastSave == nil ? initialFolderID : nil
                 )
-                NotificationCenter.default.post(name: .conversationDidUpdate, object: nil)
+                conversationEventsUseCase.publishUpdate()
                 guard case .loaded(var currentState) = state, currentState.conversation?.id == conversation.id else {
                     return
                 }
                 currentState.branchedConversation = fork
                 state = .loaded(currentState)
                 onForkCreated?(fork)
-                LogManager.success("forkConversation fromMessage=\(messageId) newId=\(fork.id)")
+                log(.init(.success, "forkConversation completed"))
             } catch {
                 guard case .loaded(var currentState) = state, currentState.conversation?.id == conversation.id else {
                     return
                 }
                 currentState.errorMessage = error.localizedDescription
                 state = .loaded(currentState)
-                LogManager.error("forkConversation failed: \(error)")
+                log(.init(.error, "forkConversation failed type=\(type(of: error))"))
                 scheduleErrorDismiss()
             }
         }
@@ -213,7 +223,7 @@ extension ChatViewModel {
         loadedState.messages[index].isFavourite.toggle()
         state = .loaded(loadedState)
         scheduleConversationPersistence()
-        LogManager.debug("toggleFavourite id=\(id) isFavourite=\(loadedState.messages[index].isFavourite)")
+        log(.init(.debug, "toggleFavourite isFavourite=\(loadedState.messages[index].isFavourite)"))
     }
 
     func invalidateCompactionIfNeeded(in state: inout LoadedState, changedAt messageIndex: Int) {
@@ -233,17 +243,15 @@ extension ChatViewModel {
 
 private extension ChatViewModel {
     func appendReplacementResponse(
-        in loadedState: inout LoadedState, attachments: [ChatMessage.Attachment] = []
+        in loadedState: inout LoadedState, model: LLMModel, attachments: [ChatMessage.Attachment] = []
     ) -> UUID {
         cancelSpeechIfSourceChanged(in: &loadedState)
         let message = ChatMessage(
             role: .assistant, content: "", attachments: attachments,
             generatedOnDevice: loadedState.isDeviceChat ? true : nil
         )
-        loadedState.messages.append(message)
-        loadedState.isStreaming = true
+        loadedState.beginResponse(message, model: model)
         loadedState.errorMessage = nil
-        loadedState.responseRevision += 1
         refreshContextUsage(in: &loadedState)
         state = .loaded(loadedState)
         return message.id

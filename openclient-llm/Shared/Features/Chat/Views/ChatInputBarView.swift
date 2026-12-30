@@ -29,10 +29,11 @@ struct ChatInputBarView: View {
     let onWebSearchToggled: () -> Void
     let onMCPButtonTapped: () -> Void
     let enabledSkills: [SkillInfo]?
-    let selectedSkill: SkillInfo?
+    let selectedSkills: [SkillInfo]
     let isPreparingSkill: Bool
     let onSkillsButtonTapped: () -> Void
-    let onSelectSkill: (SkillInfo?, String?) -> Void
+    let onSelectSkill: (SkillInfo, String) -> Void
+    let onRemoveSkill: (SkillInfo) -> Void
 
     @State private var isPulsing = false
     @FocusState var isInputFocused: Bool
@@ -373,7 +374,7 @@ private extension ChatInputBarView {
     }
 
     var mustStopBeforeSending: Bool {
-        state.isStreaming && (selectedSkill != nil || state.selectedModel?.isOnDevice == true)
+        state.isStreaming && (!selectedSkills.isEmpty || state.selectedModel?.isOnDevice == true)
     }
 
     @ViewBuilder
@@ -388,8 +389,7 @@ private extension ChatInputBarView {
         if isPreparingSkill {
             ProgressView()
                 .frame(minWidth: 44, minHeight: 44)
-                .accessibilityLabel("Preparing skill...")
-                .accessibilityHidden(selectedSkill != nil)
+                .accessibilityLabel("Preparing skills...")
         } else if state.isPreparingAttachment {
             ProgressView()
                 .frame(minWidth: 44, minHeight: 44)

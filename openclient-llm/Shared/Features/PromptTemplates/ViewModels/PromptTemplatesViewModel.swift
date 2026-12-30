@@ -15,7 +15,9 @@ final class PromptTemplatesViewModel {
 
     enum Event {
         case viewAppeared
-        case saveTapped(title: String, content: String, editingTemplate: PromptTemplate?)
+        case openEditor(PromptTemplate?)
+        case cancelEditing
+        case saveTapped
         case deleteTapped(PromptTemplate)
     }
 
@@ -30,14 +32,38 @@ final class PromptTemplatesViewModel {
         var errorMessage: String?
     }
 
+    @Observable
+    final class Editor: Identifiable {
+        let isNew: Bool
+        let templateID: UUID
+        var title: String
+        var content: String
+        fileprivate var createdAt: Date?
+        fileprivate(set) var isSaving = false
+        fileprivate(set) var errorMessage: String?
+
+        var canSave: Bool {
+            !isSaving && !title.trimmingCharacters(in: .whitespaces).isEmpty
+                && !content.trimmingCharacters(in: .whitespaces).isEmpty
+        }
+
+        init(original: PromptTemplate?) {
+            isNew = original == nil
+            templateID = original?.id ?? UUID()
+            title = original?.title ?? ""
+            content = original?.content ?? ""
+            createdAt = original?.createdAt
+        }
+    }
+
     private(set) var state: State
+    private(set) var editor: Editor?
 
     private let loadTemplatesUseCase: LoadPromptTemplatesUseCaseProtocol
     private let saveTemplateUseCase: SavePromptTemplateUseCaseProtocol
     private let deleteTemplateUseCase: DeletePromptTemplateUseCaseProtocol
-    private let appReviewManager: AppReviewManagerProtocol
-    private let notificationCenter: NotificationCenter
     private var cloudSyncTask: Task<Void, Never>?
+    private var loadGeneration = 0
 
     // MARK: - Init
 
@@ -45,16 +71,12 @@ final class PromptTemplatesViewModel {
         state: State = .loading,
         loadTemplatesUseCase: LoadPromptTemplatesUseCaseProtocol = LoadPromptTemplatesUseCase(),
         saveTemplateUseCase: SavePromptTemplateUseCaseProtocol = SavePromptTemplateUseCase(),
-        deleteTemplateUseCase: DeletePromptTemplateUseCaseProtocol = DeletePromptTemplateUseCase(),
-        appReviewManager: AppReviewManagerProtocol = AppReviewManager(),
-        notificationCenter: NotificationCenter = .default
+        deleteTemplateUseCase: DeletePromptTemplateUseCaseProtocol = DeletePromptTemplateUseCase()
     ) {
         self.state = state
         self.loadTemplatesUseCase = loadTemplatesUseCase
         self.saveTemplateUseCase = saveTemplateUseCase
         self.deleteTemplateUseCase = deleteTemplateUseCase
-        self.appReviewManager = appReviewManager
-        self.notificationCenter = notificationCenter
         startObservingCloudChanges()
     }
 
@@ -68,8 +90,14 @@ final class PromptTemplatesViewModel {
         switch event {
         case .viewAppeared:
             loadTemplates()
-        case .saveTapped(let title, let content, let editingTemplate):
-            saveTemplate(title: title, content: content, editingTemplate: editingTemplate)
+        case .openEditor(let original):
+            guard editor == nil, original?.isBuiltIn != true else { return }
+            editor = Editor(original: original)
+        case .cancelEditing:
+            guard editor?.isSaving != true else { return }
+            editor = nil
+        case .saveTapped:
+            saveTemplate()
         case .deleteTapped(let template):
             deleteTemplate(template)
         }
@@ -79,61 +107,76 @@ final class PromptTemplatesViewModel {
 // MARK: - Private
 
 private extension PromptTemplatesViewModel {
-    func loadTemplates() {
+    func loadTemplates(afterLocalChange: Bool = false) {
+        loadGeneration += 1
+        let generation = loadGeneration
         Task {
             do {
                 let all = try await loadTemplatesUseCase.execute()
+                guard generation == loadGeneration else { return }
                 let builtIns = all.filter(\.isBuiltIn).sorted { $0.title < $1.title }
                 let custom = all.filter { !$0.isBuiltIn }.sorted { $0.title < $1.title }
                 state = .loaded(.init(builtInTemplates: builtIns, customTemplates: custom))
             } catch {
-                state = .loaded(.init(
-                    builtInTemplates: [],
-                    customTemplates: [],
-                    errorMessage: error.localizedDescription
-                ))
+                guard generation == loadGeneration else { return }
+                var existing = LoadedState(builtInTemplates: [], customTemplates: [])
+                if afterLocalChange, case .loaded(let loaded) = state { existing = loaded }
+                existing.errorMessage = error.localizedDescription
+                state = .loaded(existing)
             }
         }
     }
 
     func startObservingCloudChanges() {
-        let notifications = notificationCenter.notifications(named: .promptTemplatesDidChangeExternally)
+        let changes = loadTemplatesUseCase.externalChanges()
         cloudSyncTask = Task { [weak self] in
-            for await _ in notifications {
+            for await _ in changes {
                 guard let self, !Task.isCancelled else { return }
                 self.loadTemplates()
             }
         }
     }
 
-    func saveTemplate(title: String, content: String, editingTemplate: PromptTemplate?) {
-        let template: PromptTemplate
-        if let editing = editingTemplate {
-            template = PromptTemplate(
-                id: editing.id,
-                title: title,
-                content: content,
-                isBuiltIn: false,
-                createdAt: editing.createdAt,
-                updatedAt: Date()
-            )
-        } else {
-            template = PromptTemplate(title: title, content: content)
-        }
+    func saveTemplate() {
+        guard let editor, editor.canSave else { return }
+        let now = Date()
+        let template = PromptTemplate(
+            id: editor.templateID,
+            title: editor.title,
+            content: editor.content,
+            createdAt: editor.createdAt ?? now,
+            updatedAt: now
+        )
+        editor.createdAt = template.createdAt
+        editor.isSaving = true
+        editor.errorMessage = nil
         Task {
+            defer { editor.isSaving = false }
             do {
                 try await saveTemplateUseCase.execute(template)
-                if editingTemplate == nil {
-                    appReviewManager.requestReview()
-                }
-                loadTemplates()
+                self.editor = nil
+                showLocalTemplate(template)
+                loadTemplates(afterLocalChange: true)
+            } catch let failure as PromptTemplateSyncFailure {
+                showLocalTemplate(failure.saved)
+                editor.errorMessage = String(
+                    format: String(localized: "Synchronization failed for: %@. Local data was retained."),
+                    String(localized: "Prompt Library")
+                )
             } catch {
-                if case .loaded(var loadedState) = state {
-                    loadedState.errorMessage = error.localizedDescription
-                    state = .loaded(loadedState)
-                }
+                editor.errorMessage = String(localized: "The draft could not be saved.")
             }
         }
+    }
+
+    func showLocalTemplate(_ saved: PromptTemplate) {
+        loadGeneration += 1
+        var current = LoadedState(builtInTemplates: [], customTemplates: [])
+        if case .loaded(let loaded) = state { current = loaded }
+        current.customTemplates.removeAll { $0.id == saved.id }
+        current.customTemplates.append(saved)
+        current.customTemplates.sort { $0.title < $1.title }
+        state = .loaded(current)
     }
 
     func deleteTemplate(_ template: PromptTemplate) {
@@ -141,7 +184,11 @@ private extension PromptTemplatesViewModel {
         Task {
             do {
                 try await deleteTemplateUseCase.execute(template.id)
-                loadTemplates()
+                if case .loaded(var current) = state {
+                    current.customTemplates.removeAll { $0.id == template.id }
+                    state = .loaded(current)
+                }
+                loadTemplates(afterLocalChange: true)
             } catch {
                 if case .loaded(var loadedState) = state {
                     loadedState.errorMessage = error.localizedDescription

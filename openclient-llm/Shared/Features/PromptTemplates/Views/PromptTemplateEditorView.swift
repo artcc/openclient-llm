@@ -11,11 +11,8 @@ import SwiftUI
 struct PromptTemplateEditorView: View {
     // MARK: - Properties
 
-    let editingTemplate: PromptTemplate?
-    let onSave: (String, String) -> Void
-
-    @State private var title: String = ""
-    @State private var content: String = ""
+    @Bindable var editor: PromptTemplatesViewModel.Editor
+    let onSave: () -> Void
 
     @Environment(\.dismiss) private var dismiss
 
@@ -27,8 +24,8 @@ struct PromptTemplateEditorView: View {
             macOSBody
             #else
             NavigationStack {
-                editor
-                    .navigationTitle(editingTemplate == nil
+                fields
+                    .navigationTitle(editor.isNew
                         ? String(localized: "New Template")
                         : String(localized: "Edit Template"))
                     .navigationBarTitleDisplayMode(.inline)
@@ -37,25 +34,17 @@ struct PromptTemplateEditorView: View {
                             Button(String(localized: "Cancel")) {
                                 dismiss()
                             }
+                            .disabled(editor.isSaving)
                         }
                         ToolbarItem(placement: .confirmationAction) {
-                            Button(String(localized: "Save")) {
-                                onSave(title, content)
-                                dismiss()
-                            }
-                            .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty
-                                || content.trimmingCharacters(in: .whitespaces).isEmpty)
+                            Button(String(localized: "Save"), action: onSave)
+                                .disabled(!editor.canSave)
                         }
                     }
             }
             #endif
         }
-        .onAppear {
-            if let template = editingTemplate {
-                title = template.title
-                content = template.content
-            }
-        }
+        .interactiveDismissDisabled(editor.isSaving)
         #if os(macOS)
         .frame(width: 500, height: 460)
         #endif
@@ -74,10 +63,11 @@ private extension PromptTemplateEditorView {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+                .disabled(editor.isSaving)
 
                 Spacer()
 
-                Text(editingTemplate == nil
+                Text(editor.isNew
                     ? String(localized: "New Template")
                     : String(localized: "Edit Template"))
                     .font(.headline)
@@ -85,33 +75,29 @@ private extension PromptTemplateEditorView {
 
                 Spacer()
 
-                Button(String(localized: "Save")) {
-                    onSave(title, content)
-                    dismiss()
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty
-                    || content.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button(String(localized: "Save"), action: onSave)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(!editor.canSave)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
 
             Divider()
 
-            editor
+            fields
         }
     }
     #endif
 
-    var editor: some View {
+    var fields: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(String(localized: "Title"))
                     .font(.headline)
                     .padding(.horizontal)
 
-                TextField(String(localized: "e.g. Coding Assistant"), text: $title)
+                TextField(String(localized: "e.g. Coding Assistant"), text: $editor.title)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityLabel(String(localized: "Title"))
                     .padding(.horizontal)
@@ -122,7 +108,7 @@ private extension PromptTemplateEditorView {
                     .font(.headline)
                     .padding(.horizontal)
 
-                TextEditor(text: $content)
+                TextEditor(text: $editor.content)
                     .font(.body)
                     .accessibilityLabel(String(localized: "Prompt"))
                     .frame(minHeight: 160, maxHeight: .infinity)
@@ -133,9 +119,17 @@ private extension PromptTemplateEditorView {
             }
         }
         .padding(.vertical)
+        .disabled(editor.isSaving)
+        .safeAreaInset(edge: .bottom) {
+            if let message = editor.errorMessage {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .padding()
+            }
+        }
     }
 }
 
 #Preview {
-    PromptTemplateEditorView(editingTemplate: nil) { _, _ in }
+    PromptTemplateEditorView(editor: .init(original: nil)) {}
 }

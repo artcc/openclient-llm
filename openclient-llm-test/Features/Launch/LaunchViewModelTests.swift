@@ -18,6 +18,7 @@ final class LaunchViewModelTests: XCTestCase {
     private var mockResetAppData: MockResetAppDataUseCase!
     private var mockAttachmentMigration: MockAttachmentMigrationUseCase!
     private var mockRemoteConfigManager: MockRemoteConfigManager!
+    private let logs = MockLogUseCase()
 
     // MARK: - Setup
 
@@ -29,13 +30,15 @@ final class LaunchViewModelTests: XCTestCase {
         mockAttachmentMigration = MockAttachmentMigrationUseCase()
         mockRemoteConfigManager = MockRemoteConfigManager()
         sut = LaunchViewModel(
+            logUseCase: logs,
             checkOnboardingUseCase: mockUseCase,
             resetAppDataUseCase: mockResetAppData,
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: mockAttachmentMigration,
-            remoteConfigManager: mockRemoteConfigManager,
-            settingsManager: MockSettingsManager(),
-            announcementSession: LaunchAnnouncementSession(),
+            loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
+            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(
+                settings: MockSettingsManager(), session: LaunchAnnouncementSession()
+            ),
             currentVersion: "1.0.0",
             launchDelay: .zero
         )
@@ -53,9 +56,80 @@ final class LaunchViewModelTests: XCTestCase {
 
     // MARK: - Tests
 
+    func test_sceneLifecycle_foregroundRefreshesInventoryAndBackgroundReleasesIdleModel() async {
+        let manager = DeviceInventory()
+        let runtime = MockDeviceModelRuntime()
+        let viewModel = LaunchViewModel(
+            manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: manager, runtime: runtime),
+            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(
+                settings: MockSettingsManager(), session: LaunchAnnouncementSession()
+            )
+        )
+
+        await viewModel.sceneBecameActive()
+        XCTAssertEqual(manager.refreshCount, 1)
+        let foregroundReleases = await runtime.releaseCount
+        XCTAssertEqual(foregroundReleases, 0)
+
+        await viewModel.sceneEnteredBackground()
+        XCTAssertEqual(manager.refreshCount, 1)
+        let backgroundReleases = await runtime.releaseCount
+        XCTAssertEqual(backgroundReleases, 1)
+    }
+
     func test_init_defaultState_isLoading() {
         // Then
         XCTAssertEqual(sut.state, .loading)
+    }
+}
+
+// MARK: - Logging
+
+extension LaunchViewModelTests {
+    func test_log_viewEntry_preservesLevelMessageAndSource() throws {
+        let line = #line + 1
+        sut.log(.init(.error, "Failed to configure the launch audio session"))
+
+        XCTAssertEqual(logs.entries.count, 1)
+        let entry = try XCTUnwrap(logs.entries.first)
+        XCTAssertEqual(entry.level, .error)
+        XCTAssertEqual(entry.message, "Failed to configure the launch audio session")
+        XCTAssertEqual(entry.file, #file)
+        XCTAssertEqual(entry.function, #function)
+        XCTAssertEqual(entry.line, line)
+    }
+
+    func test_loadRemoteConfig_failure_logsErrorTypeWithoutPayload() async throws {
+        mockRemoteConfigManager.result = .failure(APIError.networkError("private response"))
+
+        let config = await sut.loadRemoteConfig()
+
+        XCTAssertNil(config)
+        XCTAssertEqual(logs.entries.count, 1)
+        let entry = try XCTUnwrap(logs.entries.first)
+        XCTAssertEqual(entry.level, .error)
+        XCTAssertTrue(entry.message.contains("APIError"))
+        XCTAssertFalse(entry.message.contains("private response"))
+        XCTAssertTrue(entry.file.hasSuffix("LaunchViewModel.swift"))
+        XCTAssertEqual(entry.function, "loadRemoteConfig()")
+    }
+}
+
+// MARK: - Launch events
+
+extension LaunchViewModelTests {
+    func test_send_viewAppeared_remoteConfigUnavailable_continuesToHomeWithoutAnnouncements() async {
+        mockUseCase.result = true
+        mockRemoteConfigManager.result = .failure(APIError.serverUnreachable)
+
+        sut.send(.viewAppeared)
+        await waitForLaunch()
+
+        XCTAssertEqual(sut.state, .home)
+        XCTAssertNil(sut.availableUpdate)
+        XCTAssertNil(sut.remoteBanner)
+        XCTAssertNil(sut.remoteWhatsNew)
+        XCTAssertEqual(mockRemoteConfigManager.loadCallCount, 1)
     }
 
     func test_send_viewAppeared_onboardingNotCompleted_setsOnboardingState() async {
@@ -178,9 +252,10 @@ final class LaunchViewModelTests: XCTestCase {
             resetAppDataUseCase: mockResetAppData,
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: mockAttachmentMigration,
-            remoteConfigManager: mockRemoteConfigManager,
-            settingsManager: MockSettingsManager(),
-            announcementSession: LaunchAnnouncementSession(),
+            loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
+            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(
+                settings: MockSettingsManager(), session: LaunchAnnouncementSession()
+            ),
             currentVersion: "1.0.0",
             launchDelay: .milliseconds(500)
         )
@@ -212,9 +287,10 @@ final class LaunchViewModelTests: XCTestCase {
             resetAppDataUseCase: mockResetAppData,
             configureVoticeUseCase: NoOpConfigureVoticeUseCase(),
             attachmentMigrationUseCase: mockAttachmentMigration,
-            remoteConfigManager: mockRemoteConfigManager,
-            settingsManager: MockSettingsManager(),
-            announcementSession: LaunchAnnouncementSession(),
+            loadRemoteConfigUseCase: LoadRemoteConfigUseCase(manager: mockRemoteConfigManager),
+            manageLaunchAnnouncementsUseCase: ManageLaunchAnnouncementsUseCase(
+                settings: MockSettingsManager(), session: LaunchAnnouncementSession()
+            ),
             currentVersion: "1.0.0",
             launchDelay: .zero
         )
@@ -339,6 +415,15 @@ final class LaunchViewModelTests: XCTestCase {
         // Then
         XCTAssertEqual(sut.state, .home)
         XCTAssertEqual(sut.availableUpdate?.latestVersion, "1.1.0")
+    }
+}
+
+@MainActor
+private final class MockLogUseCase: LogUseCaseProtocol {
+    private(set) var entries: [LogEntry] = []
+
+    func execute(_ entry: LogEntry) {
+        entries.append(entry)
     }
 }
 

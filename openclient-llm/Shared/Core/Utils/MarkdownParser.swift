@@ -13,6 +13,7 @@ import Foundation
 nonisolated enum MessageBlock: Equatable, Sendable {
     case text(String)
     case codeBlock(code: String, language: String?)
+    case mermaid(String)
     case heading(text: String, level: Int)
     case blockquote(String)
     case unorderedList(items: [MarkdownListItem])
@@ -67,10 +68,12 @@ nonisolated struct MarkdownParser: Sendable {
             } else if line.hasPrefix("```") {
                 let language = extractLanguage(from: line)
                 var codeLines: [String] = []
+                var isClosed = false
                 index += 1
 
                 while index < lines.count {
                     if lines[index].hasPrefix("```") {
+                        isClosed = lines[index].trimmingCharacters(in: .whitespacesAndNewlines) == "```"
                         index += 1
                         break
                     }
@@ -79,7 +82,11 @@ nonisolated struct MarkdownParser: Sendable {
                 }
 
                 let code = codeLines.joined(separator: "\n")
-                blocks.append(.codeBlock(code: code, language: language))
+                if isClosed, language?.lowercased() == "mermaid" {
+                    blocks.append(.mermaid(code))
+                } else {
+                    blocks.append(.codeBlock(code: code, language: language))
+                }
             } else if isHorizontalRule(line) {
                 blocks.append(.horizontalRule)
                 index += 1
@@ -419,7 +426,7 @@ private nonisolated extension MarkdownParser {
 
 private nonisolated extension MarkdownParser {
     static func extractLanguage(from fenceLine: String) -> String? {
-        let trimmed = fenceLine.trimmingCharacters(in: .whitespaces)
+        let trimmed = fenceLine.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count > 3 else { return nil }
         let lang = String(trimmed.dropFirst(3)).trimmingCharacters(in: .whitespaces)
         return lang.isEmpty ? nil : lang

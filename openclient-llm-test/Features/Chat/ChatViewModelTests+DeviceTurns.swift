@@ -6,10 +6,82 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Observation
 import XCTest
 @testable import openclient_llm
 
 extension ChatViewModelTests {
+    func test_availabilityChanges_localModelRemoved_keepsDraftWithoutServerFallback() async throws {
+        let inventory = DeviceInventory()
+        let model = textOnlyModel(contextSize: 4_096)
+        let server = LLMModel(id: "server")
+        inventory.readyModels = [model]
+        let sut = try makeDeviceChat(inventory)
+        sut.state = .loaded(.init(inputText: "draft", selectedModel: model, availableModels: [server, model]))
+        let updated = expectation(description: "Chat applied inventory change")
+        withObservationTracking { _ = sut.state } onChange: { updated.fulfill() }
+
+        inventory.readyModels = []
+        inventory.notifications.post(name: .deviceModelsDidChange, object: nil)
+        await fulfillment(of: [updated], timeout: 2)
+
+        guard case .loaded(let state) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertEqual(state.inputText, "draft")
+        XCTAssertNil(state.selectedModel)
+        XCTAssertEqual(state.unavailableDeviceID, model.id)
+        XCTAssertEqual(state.availableModels, [server])
+    }
+
+    func test_enterBackground_activeMLXTurn_interruptsBeforeReturning() async throws {
+        let reset = expectation(description: "MLX runtime reset")
+        let runtime = MockDeviceModelRuntime()
+        await runtime.observeReset { reset.fulfill() }
+        let sut = ChatViewModel(
+            isPrivateChat: true,
+            manageDeviceModelsUseCase: ManageDeviceModelsUseCase(manager: DeviceInventory(), runtime: runtime),
+            preferences: .make(settings: MockSettingsManager()),
+            streamingBackgroundUseCase: mockStreamingBackground,
+            notifyStreamingCompletedUseCase: mockNotifyStreamingCompleted
+        )
+        let reply = ChatMessage(role: .assistant, content: "Partial")
+        sut.state = .loaded(.init(
+            messages: [reply], isStreaming: true, selectedModel: textOnlyModel(contextSize: 4_096)
+        ))
+        sut.activeAssistantMessageId = reply.id
+        sut.beginStreamingBackground(for: reply.id)
+
+        mockStreamingBackground.enterBackground()
+
+        guard case .loaded(let state) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertFalse(state.isStreaming)
+        XCTAssertTrue(state.messages.last?.isInterruptedResponse == true)
+        XCTAssertEqual(mockStreamingBackground.completionResults, [false])
+        XCTAssertNil(sut.backgroundPersistenceObserver)
+        await fulfillment(of: [reset], timeout: 2)
+    }
+
+    func test_willReset_activeLocalTurn_stopsAndRevokesConsentSynchronously() throws {
+        let inventory = DeviceInventory()
+        let settings = MockSettingsManager()
+        settings.serverBaseURL = "https://example.test/v1"
+        let sut = try makeDeviceChat(inventory, settings: settings, isPrivateChat: false)
+        let model = LLMModel.appleDeviceModel(contextSize: 4_096)
+        let chat = Conversation(modelId: model.id, messages: [ChatMessage(role: .user, content: "Question")])
+        var current = ChatViewModel.LoadedState(
+            conversation: chat, messages: chat.messages, isStreaming: true, selectedModel: model,
+            modelCatalogScope: settings.getMCPAuthorizationScope()
+        )
+        current.deviceToolConsent = try XCTUnwrap(sut.serverToolOffer(for: current))
+        sut.state = .loaded(current)
+
+        inventory.notifications.post(name: .deviceModelsWillReset, object: inventory)
+
+        guard case .loaded(let state) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertFalse(state.isStreaming)
+        XCTAssertNil(state.deviceToolConsent)
+        XCTAssertNil(sut.persistenceTask)
+    }
+
     func test_viewAppeared_deviceDraftAfterTemporaryUnavailability_keepsTextAttachmentsAndRoute() async throws {
         let model = textOnlyModel(contextSize: 4_096)
         let inventory = DeviceInventory()
@@ -42,11 +114,11 @@ extension ChatViewModelTests {
         mockStreamMessage.chunks = [.token("Answer")]
 
         sut.send(.sendTapped)
-        XCTAssertEqual(try sut.draftStore.record(for: chat.id)?.text, "Question")
+        XCTAssertEqual(try sut.manageChatDraftsUseCase.record(for: chat.id)?.text, "Question")
         sut.refreshDraft()
         XCTAssertEqual(sut.composerText, "")
         await sut.streamTask?.value
-        XCTAssertEqual(try sut.draftStore.record(for: chat.id)?.text, "")
+        XCTAssertEqual(try sut.manageChatDraftsUseCase.record(for: chat.id)?.text, "")
         XCTAssertEqual(mockSaveConversation.savedConversations.last?.messages.last?.content, "Answer")
     }
 
@@ -77,12 +149,14 @@ extension ChatViewModelTests {
         sut.editComposerText("Question")
         mockStreamMessage.chunks = [.token("Answer")]
         sut.send(.sendTapped)
-        try sut.draftStore.save(text: "Newer", for: chat.id)
+        try sut.manageChatDraftsUseCase.save(
+            text: "Newer", for: chat.id, parentRevision: chat.updatedAt, replacingSubmittedRevision: nil
+        )
         sut.refreshDraft()
         await sut.streamTask?.value
 
         XCTAssertEqual(sut.composerText, "Newer")
-        XCTAssertEqual(try sut.draftStore.record(for: chat.id)?.text, "Newer")
+        XCTAssertEqual(try sut.manageChatDraftsUseCase.record(for: chat.id)?.text, "Newer")
     }
 
     func test_send_retypedSameTextDuringGeneration_keepsNewDraft() async throws {
@@ -101,7 +175,7 @@ extension ChatViewModelTests {
         sut.refreshDraft()
 
         XCTAssertEqual(sut.composerText, "Continue")
-        XCTAssertEqual(try sut.draftStore.record(for: chat.id)?.text, "Continue")
+        XCTAssertEqual(try sut.manageChatDraftsUseCase.record(for: chat.id)?.text, "Continue")
     }
 
     func test_send_rejectedAfterAnotherWindowClearedDraft_respectsNewerRevision() async throws {
@@ -114,13 +188,15 @@ extension ChatViewModelTests {
         sut.editComposerText("Question")
         mockStreamMessage.error = MLXChatError.contextExceeded
         sut.send(.sendTapped)
-        try sut.draftStore.save(text: "", for: chat.id)
+        try sut.manageChatDraftsUseCase.save(
+            text: "", for: chat.id, parentRevision: chat.updatedAt, replacingSubmittedRevision: nil
+        )
         sut.refreshDraft()
         await sut.streamTask?.value
         sut.flushDraft()
 
         XCTAssertEqual(sut.composerText, "")
-        XCTAssertEqual(try sut.draftStore.record(for: chat.id)?.text, "")
+        XCTAssertEqual(try sut.manageChatDraftsUseCase.record(for: chat.id)?.text, "")
         XCTAssertEqual(mockSaveConversation.savedConversations.last?.messages.last?.content, "Question")
     }
 
@@ -129,7 +205,7 @@ extension ChatViewModelTests {
         let previous = ChatMessage(role: .user, content: "Earlier")
         let chat = Conversation(modelId: model.id, messages: [previous])
         var current = ChatViewModel.LoadedState(conversation: chat, messages: chat.messages, selectedModel: model)
-        sut.deviceTurn = .init(original: current, sendingDraft: true)
+        sut.provisionalTurn = .init(original: current, sendingDraft: true)
         current.conversation?.contextSummary = "Provisional"
         current.conversation?.contextSummaryCursorMessageId = previous.id
         sut.state = .loaded(current)
@@ -144,12 +220,11 @@ extension ChatViewModelTests {
 
     func test_updateDeviceModels_removedDefaultInEmptyChat_requiresSelectionAfterReinstall() throws {
         let model = textOnlyModel(contextSize: 4_096)
-        let settings = MockSettingsManager()
         let inventory = DeviceInventory()
-        let sut = try makeDeviceChat(inventory, settings: settings, isPrivateChat: false)
+        let sut = try makeDeviceChat(inventory, isPrivateChat: false)
         let chat = Conversation(modelId: model.id)
         sut.state = .loaded(.init(conversation: chat, inputText: "Draft", selectedModel: model))
-        settings.setSelectedModelId(nil)
+        mockGetChatPreferences.requiresModelSelection = true
         sut.updateDeviceModels()
         inventory.readyModels = [model]
         sut.updateDeviceModels()

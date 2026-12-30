@@ -14,6 +14,7 @@ final class ChatViewModelAgentStreamingTests: XCTestCase {
     private let agent = MockAgentStreamUseCase()
     private let background = MockStreamingBackgroundUseCase()
     private let save = MockSaveConversationUseCase()
+    private let memory = MockMemoryManager()
     private var viewModels: [ChatViewModel] = []
 
     override func tearDown() async throws {
@@ -28,6 +29,50 @@ final class ChatViewModelAgentStreamingTests: XCTestCase {
         }
         viewModels = []
         try await super.tearDown()
+    }
+
+    func test_send_memoryTools_useInjectedStoreAndRespectContextEnablement() async throws {
+        // Given
+        let hidden = MemoryItem(content: "Disabled fact", isEnabled: false)
+        memory.items = [hidden]
+        agent.events = [.token("Answer"), .completed]
+        let sut = makeViewModel(isPrivateChat: false)
+        _ = try await send(sut)
+        let registry = try XCTUnwrap(agent.receivedToolContext?.toolRegistry)
+        let calls = ["save_memory", "delete_memory"].map { name in
+            ToolCall(id: name, type: "function", function: .init(name: name, arguments: #"{"content":"New fact"}"#))
+        }
+
+        // When
+        let plan = registry.makeAuthorizationPlan(for: calls, advertised: registry.definitions)
+        let outcomes = try await registry.resolveAuthorization(plan)
+        guard case .authorized(let add) = try XCTUnwrap(outcomes.first),
+              case .authorized(let remove) = try XCTUnwrap(outcomes.last) else {
+            return XCTFail("Expected both memory tools")
+        }
+        _ = try await registry.execute(add)
+
+        // Then
+        XCTAssertEqual(memory.addedItem?.source, .model)
+        XCTAssertEqual(sut.getMemoryContextUseCase?.execute(), "## Memory\n- New fact")
+        _ = try await registry.execute(remove)
+        XCTAssertEqual(memory.items, [hidden])
+        XCTAssertEqual(sut.getMemoryContextUseCase?.execute(), "")
+    }
+
+    func test_send_privateChat_excludesInjectedMemoryContextAndTools() async throws {
+        memory.items = [MemoryItem(content: "Excluded fact")]
+        agent.events = [.token("Answer"), .completed]
+        let sut = makeViewModel(isPrivateChat: true)
+
+        _ = try await send(sut)
+
+        XCTAssertEqual(agent.executeCallCount, 1)
+        XCTAssertFalse(agent.receivedToolNames.contains("save_memory"))
+        XCTAssertFalse(agent.receivedToolNames.contains("delete_memory"))
+        XCTAssertFalse(agent.receivedMessages.joined().contains { $0.content.contains("Excluded fact") })
+        XCTAssertNil(sut.getMemoryContextUseCase)
+        XCTAssertNil(sut.manageMemoryUseCase)
     }
 
     func test_send_discardedRound_doesNotLeakBufferedProgressIntoFinalResponse() async throws {
@@ -162,7 +207,6 @@ final class ChatViewModelAgentStreamingTests: XCTestCase {
             isPrivateChat: isPrivateChat,
             state: .loaded(.init(selectedModel: model, availableModels: [model])),
             fetchModelsUseCase: MockFetchModelsUseCase(),
-            attachmentRepository: MockAttachmentRepository(),
             streamMessageUseCase: MockStreamMessageUseCase(),
             agentStreamUseCase: agentStreamUseCase ?? agent,
             webSearchUseCase: MockWebSearchUseCase(),
@@ -170,10 +214,10 @@ final class ChatViewModelAgentStreamingTests: XCTestCase {
             getChatPreferencesUseCase: MockGetChatPreferencesUseCase(),
             saveSelectedModelUseCase: MockSaveSelectedModelUseCase(),
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
-            settingsManager: settings,
+            preferences: .make(settings: settings, attachments: MockAttachmentRepository()),
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
-            getMemoryContextUseCase: MockGetMemoryContextUseCase(),
-            memoryManager: MockMemoryManager(),
+            getMemoryContextUseCase: GetMemoryContextUseCase(manager: memory),
+            manageMemoryUseCase: ManageMemoryUseCase(manager: memory, notificationCenter: NotificationCenter()),
             triggerHapticFeedbackUseCase: MockTriggerHapticFeedbackUseCase(),
             streamingBackgroundUseCase: background,
             notifyStreamingCompletedUseCase: MockNotifyStreamingCompletedUseCase(),

@@ -19,21 +19,17 @@ extension SettingsViewModel {
             handleCloudSyncEvent(event)
         case .showTokenUsageToggled, .privacyScreenToggled:
             handlePreferenceToggleEvent(event)
-        case .appThemeSelected(let theme):
-            guard case .loaded(var loadedState) = state else { return }
-            settingsManager.appTheme = theme
-            loadedState.appTheme = theme
-            state = .loaded(loadedState)
+        case .appThemeSelected, .messageBubbleColorSelected, .messageTextColorSelected,
+             .customBubbleColorChanged, .messageBubbleColorRefreshed:
+            handleAppearanceEvent(event)
         case .appIconSelected(let icon):
             changeAppIcon(to: icon)
         case .modelConfigurationChanged(let configuration):
             guard case .loaded(var loadedState) = state else { return }
-            settingsManager.setGlobalChatModelConfiguration(configuration)
-            loadedState.modelConfiguration = settingsManager.getGlobalChatModelConfiguration()
+            loadedState.modelConfiguration = preferences.model.save(configuration)
             state = .loaded(loadedState)
         case .webSearchToolNameChanged, .webSearchMaxResultsChanged, .fetchSearchToolsTapped,
-             .fetchMCPToolsTapped, .mcpToolToggled, .mcpToolsToggled,
-             .mcpToolPermissionChanged, .mcpToolsPermissionChanged:
+             .fetchMCPToolsTapped, .mcpToolsToggled, .mcpToolsPermissionChanged:
             handleServerDiscoveryEvent(event)
         default:
             handleCoreEvent(event)
@@ -42,10 +38,34 @@ extension SettingsViewModel {
 
     // MARK: - Private
 
+    private func handleAppearanceEvent(_ event: Event) {
+        guard case .loaded(var loadedState) = state else { return }
+        switch event {
+        case .appThemeSelected(let theme):
+            preferences.appearance.selectTheme(theme)
+            loadedState.appTheme = theme
+        case .messageBubbleColorSelected(let selection):
+            // Preserve the most recent custom color, even when another window edited it.
+            preferences.appearance.selectBubbleColor(selection)
+        case .messageTextColorSelected(let textColor):
+            preferences.appearance.selectTextColor(textColor)
+        case .customBubbleColorChanged(let color):
+            guard storedBubbleColor.selection == .custom else { return }
+            preferences.appearance.updateCustomColor(color)
+        case .messageBubbleColorRefreshed:
+            guard loadedState.messageBubbleColor != storedBubbleColor else { return }
+        default:
+            return
+        }
+        loadedState.messageBubbleColor = storedBubbleColor
+        state = .loaded(loadedState)
+    }
+
     private func handleCoreEvent(_ event: Event) {
         switch event {
         case .viewAppeared:
             loadSettings()
+            canShowMemoryTip = preferences.memoryTip.isEligible
         case .serverURLChanged(let url):
             updateServerURL(url)
         case .apiKeyChanged(let key):
@@ -61,6 +81,7 @@ extension SettingsViewModel {
         case .cloudAvailabilityRefresh:
             refreshCloudAvailability()
         case .resetConfirmed:
+            canShowMemoryTip = false
             resetApp()
         case .requestNotificationPermissionTapped, .notificationStatusRefresh:
             handleNotificationEvent(event)
@@ -96,21 +117,13 @@ extension SettingsViewModel {
         switch event {
         case .fetchMCPToolsTapped:
             fetchMCPTools()
-        case .mcpToolToggled(let toolId, let enabled):
-            toggleMCPTool(toolId: toolId, enabled: enabled)
-        case .mcpToolsToggled(let toolIds, let enabled):
-            toggleMCPTools(toolIds: toolIds, enabled: enabled)
-        case .mcpToolPermissionChanged(let toolId, let permission):
-            updateMCPToolPermission(toolId: toolId, permission: permission)
-        case .mcpToolsPermissionChanged(let toolIds, let permission):
-            updateMCPToolPermissions(toolIds: toolIds, permission: permission)
+        case .mcpToolsToggled(let toolIds, let enabled, let catalog):
+            toggleMCPTools(toolIds: toolIds, enabled: enabled, catalog: catalog)
+        case .mcpToolsPermissionChanged(let toolIds, let permission, let catalog):
+            updateMCPToolPermissions(toolIds: toolIds, permission: permission, catalog: catalog)
         default:
             break
         }
-    }
-
-    func enabledMCPToolIds(savedIds: [String], tools: [MCPToolInfo]) -> Set<String> {
-        MCPToolInfo.migratedEnabledToolIds(savedIds: savedIds, tools: tools)
     }
 
     private func changeAppIcon(to icon: AppIcon) {
@@ -125,13 +138,12 @@ extension SettingsViewModel {
 
         Task {
             do {
-                try await appIconManager.setIcon(icon)
+                try await manageAppIconUseCase.select(icon)
                 guard case .loaded(var currentState) = state else { return }
                 currentState.selectedAppIcon = icon
                 currentState.isChangingAppIcon = false
                 state = .loaded(currentState)
             } catch {
-                LogManager.error("Unable to change app icon: \(error.localizedDescription)")
                 guard case .loaded(var currentState) = state else { return }
                 currentState.isChangingAppIcon = false
                 currentState.appIconError = String(localized: "The app icon could not be changed. Please try again.")

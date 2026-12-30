@@ -15,6 +15,7 @@ final class CloudDataManagementUseCaseTests: XCTestCase {
 
     private var cloud: MockCloudSyncManager!
     private var conversations: MockConversationRepository!
+    private let index = MockConversationIndex()
     private var profile: MockUserProfileManager!
     private var memory: MockMemoryManager!
     private var templates: MockPromptTemplateRepository!
@@ -36,6 +37,7 @@ final class CloudDataManagementUseCaseTests: XCTestCase {
         sut = CloudDataManagementUseCase(
             cloudSyncManager: cloud,
             conversationRepository: conversations,
+            index: index,
             userProfileManager: profile,
             memoryManager: memory,
             promptTemplateRepository: templates,
@@ -97,6 +99,139 @@ final class CloudDataManagementUseCaseTests: XCTestCase {
         XCTAssertEqual(conversations.purgeLocalDataCallCount, 0)
     }
 
+    func test_retryDeleteAll_markerPersistedWithoutJournal_preservesNewerData() async throws {
+        // Given
+        let interruption = try await interruptedDeletion()
+        let marker = CloudPurgeMarker(id: UUID(), deletedAt: Date(timeIntervalSince1970: 100))
+        cloud.purgeMarker = marker
+        let newer = MemoryItem(content: "Newer", updatedAt: marker.deletedAt.addingTimeInterval(1))
+        memory.items = [newer]
+
+        // When
+        let result = try await sut.retryDeleteAll(interruption)
+
+        // Then
+        XCTAssertEqual(result.marker, marker)
+        XCTAssertEqual(cloud.requestedDeletionCategories, [Set(CloudDataCategory.allCases)])
+        XCTAssertEqual(memory.items, [newer])
+    }
+
+    func test_retryDeleteAll_newMarkerAlreadyCompleted_cleansOnlyLocalDataThroughMarker() async throws {
+        // Given
+        let interruption = try await interruptedDeletion()
+        let marker = CloudPurgeMarker(id: UUID(), deletedAt: Date())
+        cloud.purgeMarker = marker
+        cloud.purgeJournal = CloudPurgeJournal(
+            marker: marker,
+            categoryStates: Dictionary(uniqueKeysWithValues: CloudDataCategory.allCases.map { ($0, .completed) })
+        )
+        let newer = MemoryItem(content: "Newer", updatedAt: marker.deletedAt.addingTimeInterval(1))
+        memory.items = [MemoryItem(content: "Older", updatedAt: marker.deletedAt.addingTimeInterval(-1)), newer]
+
+        // When
+        let result = try await sut.retryDeleteAll(interruption)
+
+        // Then
+        XCTAssertEqual(result.marker, marker)
+        XCTAssertEqual(result.outcomes.count, CloudDataCategory.allCases.count)
+        XCTAssertTrue(result.failedCategories.isEmpty)
+        XCTAssertTrue(cloud.requestedDeletionCategories.isEmpty)
+        XCTAssertEqual(memory.items, [newer])
+        XCTAssertEqual(conversations.purgeLocalDataCallCount, 1)
+    }
+
+    func test_retryDeleteAll_failureBeforeMarker_doesNotReusePriorCompletedPurge() async throws {
+        // Given
+        let previous = try await sut.deleteAll()
+        let interruption = try await interruptedDeletion()
+
+        // When
+        let result = try await sut.retryDeleteAll(interruption)
+
+        // Then
+        XCTAssertNotEqual(result.marker, previous.marker)
+        XCTAssertEqual(cloud.requestedDeletionCategories.count, 2)
+    }
+
+    func test_retryDeletion_cloudFailureCompletedElsewhere_cleansOnlyLocalData() async throws {
+        // Given
+        cloud.deletionOutcomes[.memory] = .failed(.fileAccess)
+        let initial = try await sut.deleteAll()
+        cloud.purgeJournal?.categoryStates[.memory] = .completed
+
+        // When
+        let result = try await sut.retryDeletion(initial)
+
+        // Then
+        XCTAssertEqual(result.outcomes[.memory], .deleted)
+        XCTAssertTrue(result.failedCategories.isEmpty)
+        XCTAssertEqual(cloud.requestedDeletionCategories.count, 1)
+        XCTAssertTrue(memory.deleteLocalDataCalled)
+        XCTAssertEqual(conversations.purgeLocalDataCallCount, 1)
+    }
+
+    func test_retryDeletion_localFailureCompletedElsewhere_requiresLocalCleanupBeforeSuccess() async throws {
+        // Given
+        let older = MemoryItem(content: "Older", updatedAt: Date(timeIntervalSince1970: 100))
+        memory.items = [older]
+        memory.mutationError = CocoaError(.fileWriteUnknown)
+        let initial = try await sut.deleteAll()
+        XCTAssertEqual(initial.failedCategories, [.memory])
+        XCTAssertEqual(cloud.purgeJournal?.categoryStates[.memory], .cloudCleanupCompleted)
+        cloud.purgeJournal?.categoryStates[.memory] = .completed
+        let newer = MemoryItem(content: "Newer", updatedAt: initial.marker.deletedAt.addingTimeInterval(1))
+        memory.items.append(newer)
+
+        // When
+        let failedRetry = try await sut.retryDeletion(initial)
+        XCTAssertEqual(failedRetry.failedCategories, [.memory])
+        XCTAssertEqual(memory.items, [older, newer])
+        memory.mutationError = nil
+        let result = try await sut.retryDeletion(failedRetry)
+
+        // Then
+        XCTAssertEqual(result.marker, initial.marker)
+        XCTAssertEqual(result.outcomes[.memory], .deleted)
+        XCTAssertEqual(memory.items, [newer])
+        XCTAssertEqual(cloud.requestedDeletionCategories.count, 1)
+        XCTAssertEqual(conversations.purgeLocalDataCallCount, 1)
+    }
+
+    func test_retryDeletion_someFailuresCompletedElsewhere_retriesOnlyUnfinishedCategories() async throws {
+        // Given
+        cloud.deletionOutcomes = [.profile: .failed(.fileAccess), .memory: .failed(.pendingDownload)]
+        let initial = try await sut.deleteAll()
+        cloud.purgeJournal?.categoryStates[.profile] = .completed
+
+        // When
+        let result = try await sut.retryDeletion(initial)
+
+        // Then
+        XCTAssertEqual(result.outcomes[.profile], .deleted)
+        XCTAssertEqual(result.failedCategories, [.memory])
+        XCTAssertEqual(cloud.requestedDeletionCategories.last, [.memory])
+    }
+
+    func test_retryDeletion_completedJournalWithoutCurrentMarker_rejectsLocalCleanup() async throws {
+        // Given
+        memory.mutationError = CocoaError(.fileWriteUnknown)
+        let initial = try await sut.deleteAll()
+        cloud.purgeJournal?.categoryStates[.memory] = .completed
+        cloud.purgeMarker = nil
+        memory.mutationError = nil
+
+        // When
+        do {
+            _ = try await sut.retryDeletion(initial)
+            XCTFail("Expected missing purge marker to prevent cleanup")
+        } catch {
+            // Then
+            XCTAssertEqual(error as? CloudSyncError, .cloudContentChanged)
+            XCTAssertFalse(memory.deleteLocalDataCalled)
+            XCTAssertEqual(cloud.requestedDeletionCategories.count, 1)
+        }
+    }
+
     func test_resumeDeletion_markerOnlyCompletion_retriesEveryCategory() async throws {
         // Given
         let marker = CloudPurgeMarker(id: UUID(), deletedAt: Date())
@@ -135,6 +270,21 @@ final class CloudDataManagementUseCaseTests: XCTestCase {
         // Then
         XCTAssertEqual(memory.deletedId, id)
         XCTAssertTrue(memory.items.isEmpty)
+    }
+
+    func test_deleteConversationAndPurge_removeOnlyDeletedEntriesFromSpotlight() async throws {
+        let one = Conversation(modelId: "chat", updatedAt: .distantPast)
+        let two = Conversation(modelId: "chat", updatedAt: .distantPast)
+        let newer = Conversation(modelId: "chat", updatedAt: .distantFuture)
+        conversations.conversations = [one, two, newer]
+
+        try await sut.deleteConversation(id: one.id)
+        XCTAssertEqual(index.removedIDs, [one.id])
+        _ = try await sut.deleteAll()
+
+        XCTAssertEqual(index.removedIDs, [one.id, two.id])
+        XCTAssertFalse(index.didClear)
+        XCTAssertEqual(conversations.conversations, [newer])
     }
 
     func test_deleteConversation_cloudSyncDisabled_rejectsWithoutLocalDeletion() async {
@@ -216,5 +366,19 @@ final class CloudDataManagementUseCaseTests: XCTestCase {
         // Then
         XCTAssertNil(result)
         XCTAssertTrue(cloud.requestedDeletionCategories.isEmpty)
+    }
+
+    // MARK: - Private
+
+    private func interruptedDeletion() async throws -> InterruptedCloudDeletion {
+        cloud.syncError = CocoaError(.fileWriteUnknown)
+        defer { cloud.syncError = nil }
+        do {
+            _ = try await sut.deleteAll()
+            XCTFail("Expected an interrupted purge")
+            throw CocoaError(.fileWriteUnknown)
+        } catch let interruption as InterruptedCloudDeletion {
+            return interruption
+        }
     }
 }

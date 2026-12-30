@@ -17,13 +17,7 @@ extension DeviceModelManager {
         var task: Task<Void, Never>?
     }
 
-    enum Action {
-        case prepare
-        case install
-        case pause
-        case discard
-        case remove
-    }
+    typealias Action = DeviceModelEntry.Action
 
     // Work belongs to the process, not the sheet or window that initiated it.
     @discardableResult

@@ -13,6 +13,7 @@ import Foundation
 final class ToolsViewModel {
     enum Event {
         case viewAppeared
+        case viewDisappeared
         case toolToggled(BuiltInTool, enabled: Bool)
     }
 
@@ -26,25 +27,39 @@ final class ToolsViewModel {
     }
 
     private(set) var state: State = .loading
-    private let settingsManager: SettingsManagerProtocol
+    private let builtIns: ManageBuiltInToolsUseCaseProtocol
+    private var observation: Task<Void, Never>?
 
-    init(settingsManager: SettingsManagerProtocol = SettingsManager()) {
-        self.settingsManager = settingsManager
+    init(builtIns: ManageBuiltInToolsUseCaseProtocol = ManageBuiltInToolsUseCase()) {
+        self.builtIns = builtIns
     }
+
+    isolated deinit { observation?.cancel() }
 
     func send(_ event: Event) {
         switch event {
         case .viewAppeared:
             loadSettings()
+            guard observation == nil else { return }
+            let changes = builtIns.changes()
+            observation = Task { [weak self] in
+                for await _ in changes {
+                    guard !Task.isCancelled, let self else { return }
+                    loadSettings()
+                }
+            }
+        case .viewDisappeared:
+            observation?.cancel()
+            observation = nil
         case .toolToggled(let tool, let enabled):
-            settingsManager.setIsBuiltInToolEnabled(enabled, for: tool)
+            builtIns.setEnabled(enabled, for: tool)
             loadSettings()
         }
     }
 
     private func loadSettings() {
         state = .loaded(LoadedState(enabledTools: Set(
-            BuiltInTool.allCases.filter { settingsManager.getIsBuiltInToolEnabled($0) }
+            BuiltInTool.allCases.filter { builtIns.isEnabled($0) }
         )))
     }
 }

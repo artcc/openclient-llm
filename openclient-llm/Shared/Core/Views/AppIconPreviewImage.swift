@@ -12,6 +12,7 @@ import UIKit
 
 struct AppIconPreviewImage: View {
     let icon: AppIcon
+    var fallbackPadding: CGFloat?
 
     var body: some View {
         Group {
@@ -22,7 +23,7 @@ struct AppIconPreviewImage: View {
                 Image(systemName: "app.dashed")
                     .resizable()
                     .scaledToFit()
-                    .padding()
+                    .padding(.all, fallbackPadding)
                     .foregroundStyle(.secondary)
             }
         }

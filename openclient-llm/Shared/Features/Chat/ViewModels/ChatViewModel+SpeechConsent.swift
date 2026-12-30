@@ -37,12 +37,8 @@ extension ChatViewModel {
         if action == .record && audioModelID == LLMModel.appleSpeechRecognition.id {
             destination = .appleSpeech
         } else {
-            guard let scope = current.modelCatalogScope, !scope.isEmpty,
-                  scope == settingsManager.getMCPAuthorizationScope(),
-                  let url = URLComponents(string: settingsManager.getServerBaseURL()),
-                  let scheme = url.scheme, ["http", "https"].contains(scheme.lowercased()),
-                  let host = url.host, !host.isEmpty else { return nil }
-            let server = "\(scheme)://\(host)" + (url.port.map { ":\($0)" } ?? "")
+            guard let scope = current.modelCatalogScope,
+                  let server = preferences.identity.origin(for: .voice, scope: scope) else { return nil }
             destination = action == .record
                 ? .transcription(server: server, scope: scope)
                 : .synthesis(server: server, scope: scope)
@@ -54,7 +50,13 @@ extension ChatViewModel {
 
     func allowsVoice(_ action: VoiceAction, consent: VoiceConsent?) -> Bool {
         guard case .loaded(let current) = state else { return false }
-        guard let consent else { return !current.isDeviceChat }
+        guard let consent else {
+            guard !current.isDeviceChat else { return false }
+            if action == .record, current.transcriptionModelId == LLMModel.appleSpeechRecognition.id { return true }
+            // A server change may already be committed while its catalog notification is still queued.
+            guard let scope = current.modelCatalogScope else { return true }
+            return !scope.isEmpty && scope == preferences.identity.scope
+        }
         return consent == voiceOffer(for: action, in: current)
     }
 }

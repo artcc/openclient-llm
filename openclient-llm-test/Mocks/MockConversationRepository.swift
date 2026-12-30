@@ -7,7 +7,19 @@
 //
 
 import Foundation
+import Synchronization
 @testable import openclient_llm
+
+nonisolated final class MockConversationIndex: ConversationIndexCleaning {
+    private let removed = Mutex<[UUID]>([])
+    private let cleared = Mutex(false)
+
+    var removedIDs: [UUID] { removed.withLock { $0 } }
+    var didClear: Bool { cleared.withLock { $0 } }
+
+    func remove(ids: [UUID]) { removed.withLock { $0.append(contentsOf: ids) } }
+    func removeAll() { cleared.withLock { $0 = true } }
+}
 
 // Safety: Only used within serialized @MainActor test methods.
 final class MockConversationRepository: ConversationRepositoryProtocol, @unchecked Sendable {
@@ -60,11 +72,11 @@ final class MockConversationRepository: ConversationRepositoryProtocol, @uncheck
     func importBatch(
         _ conversations: [Conversation],
         organization: ConversationFolderSnapshot
-    ) async throws -> [Conversation] {
+    ) async throws -> CommittedConversationBatch {
         if let saveError { throw saveError }
         savedConversations.append(contentsOf: conversations)
         self.conversations.append(contentsOf: conversations)
-        return conversations
+        return CommittedConversationBatch(conversations: conversations, synchronization: nil)
     }
 
     func setPinned(_ isPinned: Bool, conversationId: UUID) async throws -> Conversation? {
@@ -127,10 +139,12 @@ final class MockConversationRepository: ConversationRepositoryProtocol, @uncheck
         try await deleteAll()
     }
 
-    func purgeLocalData(through marker: CloudPurgeMarker) async throws {
+    func purgeLocalData(through marker: CloudPurgeMarker, onCommit: @Sendable ([UUID]) -> Void) async throws {
         if let deleteAllError { throw deleteAllError }
         purgeLocalDataCallCount += 1
+        let removed = conversations.filter { $0.updatedAt <= marker.deletedAt }.map(\.id)
         conversations.removeAll { $0.updatedAt <= marker.deletedAt }
+        onCommit(removed)
     }
 
     func validateLocalReset() async throws {

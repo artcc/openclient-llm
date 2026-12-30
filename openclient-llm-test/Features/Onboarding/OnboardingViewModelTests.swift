@@ -18,6 +18,7 @@ final class OnboardingViewModelTests: XCTestCase {
     private var mockSaveServerConfig: MockSaveServerConfigurationUseCase!
     private var mockTestConnection: MockTestServerConnectionUseCase!
     private var mockCheckLiteLLMHealth: MockCheckLiteLLMHealthUseCase!
+    private let notifications = MockLocalNotificationManager()
 
     // MARK: - Setup
 
@@ -32,7 +33,8 @@ final class OnboardingViewModelTests: XCTestCase {
             completeOnboardingUseCase: mockCompleteOnboarding,
             saveServerConfigurationUseCase: mockSaveServerConfig,
             testServerConnectionUseCase: mockTestConnection,
-            checkLiteLLMHealthUseCase: mockCheckLiteLLMHealth
+            checkLiteLLMHealthUseCase: mockCheckLiteLLMHealth,
+            requestNotificationPermissionUseCase: NotificationPermissionUseCase(localNotificationManager: notifications)
         )
     }
 
@@ -144,8 +146,10 @@ final class OnboardingViewModelTests: XCTestCase {
 
     // MARK: - Tests — skipTapped
 
-    func test_send_skipTapped_completesOnboarding() {
+    func test_send_skipTapped_completesOnboardingAndRequestsNotifications() async {
         // Given
+        let requested = expectation(description: "Notification authorization requested")
+        notifications.onRequestAuthorization = { requested.fulfill() }
         sut.send(.viewAppeared)
         var onCompleteCalled = false
         sut.onComplete = { onCompleteCalled = true }
@@ -156,6 +160,7 @@ final class OnboardingViewModelTests: XCTestCase {
         // Then
         XCTAssertTrue(mockCompleteOnboarding.executeCalled)
         XCTAssertTrue(onCompleteCalled)
+        await fulfillment(of: [requested], timeout: 1)
     }
 
     func test_send_skipTapped_doesNotSaveServerConfiguration() {
@@ -271,7 +276,7 @@ final class OnboardingViewModelTests: XCTestCase {
 
         // When
         sut.send(.testConnectionTapped)
-        try await Task.sleep(for: .milliseconds(100))
+        await sut.connectionTask?.value
 
         // Then
         guard case .loaded(let loaded) = sut.state else {
@@ -289,7 +294,7 @@ final class OnboardingViewModelTests: XCTestCase {
 
         // When
         sut.send(.testConnectionTapped)
-        try await Task.sleep(for: .milliseconds(100))
+        await sut.connectionTask?.value
 
         // Then
         guard case .loaded(let loaded) = sut.state else {
@@ -350,5 +355,118 @@ final class OnboardingViewModelTests: XCTestCase {
         // Then
         XCTAssertTrue(mockCompleteOnboarding.executeCalled)
         XCTAssertTrue(onCompleteCalled)
+    }
+}
+
+// MARK: - Server checks
+
+extension OnboardingViewModelTests {
+    func test_send_urlEditedDuringConnection_ignoresLateSuccess() async throws {
+        // Given
+        let check = PendingServerCheck(started: expectation(description: "Testing connection"))
+        sut = makeServerSetup(connection: check, health: mockCheckLiteLLMHealth)
+        sut.send(.testConnectionTapped)
+        let task = try XCTUnwrap(sut.connectionTask)
+        await fulfillment(of: [check.started], timeout: 2)
+
+        // When
+        sut.send(.serverURLChanged("https://new.example"))
+        await check.gate.open()
+        await task.value
+
+        // Then
+        XCTAssertTrue(task.isCancelled)
+        guard case .loaded(let state) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertEqual(state.serverURL, "https://new.example")
+        XCTAssertEqual(state.connectionStatus, .idle)
+    }
+
+    func test_send_keyEditedAndRestoredDuringConnection_ignoresLateFailure() async throws {
+        // Given
+        let check = PendingServerCheck(started: expectation(description: "Testing connection"), fails: true)
+        sut = makeServerSetup(connection: check, health: mockCheckLiteLLMHealth)
+        sut.send(.testConnectionTapped)
+        let task = try XCTUnwrap(sut.connectionTask)
+        await fulfillment(of: [check.started], timeout: 2)
+
+        // When
+        sut.send(.apiKeyChanged("replacement"))
+        sut.send(.apiKeyChanged(""))
+        await check.gate.open()
+        await task.value
+
+        // Then
+        XCTAssertTrue(task.isCancelled)
+        guard case .loaded(let state) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertEqual(state.connectionStatus, .idle)
+    }
+
+    func test_send_urlEditedDuringHealthCheck_ignoresLateHint() async throws {
+        // Given
+        let check = PendingServerCheck(started: expectation(description: "Checking LiteLLM"))
+        sut = makeServerSetup(connection: mockTestConnection, health: check)
+        sut.send(.testConnectionTapped)
+        await sut.connectionTask?.value
+        let task = try XCTUnwrap(sut.healthTask)
+        await fulfillment(of: [check.started], timeout: 2)
+
+        // When
+        sut.send(.serverURLChanged("https://new.example"))
+        await check.gate.open()
+        await task.value
+
+        // Then
+        XCTAssertTrue(task.isCancelled)
+        guard case .loaded(let state) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertFalse(state.showLiteLLMHint)
+    }
+
+    func test_send_urlEditedAfterHealthCheck_clearsVisibleHint() async {
+        // Given
+        mockCheckLiteLLMHealth.result = false
+        sut = makeServerSetup(connection: mockTestConnection, health: mockCheckLiteLLMHealth)
+        sut.send(.testConnectionTapped)
+        await sut.connectionTask?.value
+        await sut.healthTask?.value
+        guard case .loaded(let before) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertTrue(before.showLiteLLMHint)
+
+        // When
+        sut.send(.serverURLChanged("https://new.example"))
+
+        // Then
+        guard case .loaded(let after) = sut.state else { return XCTFail("Expected loaded state") }
+        XCTAssertFalse(after.showLiteLLMHint)
+    }
+
+    private func makeServerSetup(
+        connection: TestServerConnectionUseCaseProtocol, health: CheckLiteLLMHealthUseCaseProtocol
+    ) -> OnboardingViewModel {
+        OnboardingViewModel(
+            state: .loaded(.init(currentStep: .serverConfiguration, serverURL: "https://old.example")),
+            completeOnboardingUseCase: mockCompleteOnboarding,
+            saveServerConfigurationUseCase: mockSaveServerConfig,
+            testServerConnectionUseCase: connection,
+            checkLiteLLMHealthUseCase: health,
+            requestNotificationPermissionUseCase: NotificationPermissionUseCase(localNotificationManager: notifications)
+        )
+    }
+}
+
+private struct PendingServerCheck: TestServerConnectionUseCaseProtocol, CheckLiteLLMHealthUseCaseProtocol {
+    let started: XCTestExpectation
+    let gate = TestAsyncGate()
+    var fails = false
+
+    func execute(serverURL: String, apiKey: String, customHeaders: [ServerHTTPHeader]) async throws {
+        started.fulfill()
+        await gate.wait()
+        if fails { throw OnboardingRepositoryError.serverUnreachable }
+    }
+
+    func execute(serverURL: String, customHeaders: [ServerHTTPHeader]) async -> Bool {
+        started.fulfill()
+        await gate.wait()
+        return false
     }
 }

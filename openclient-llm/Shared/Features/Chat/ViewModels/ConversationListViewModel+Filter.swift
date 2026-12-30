@@ -16,6 +16,20 @@ extension ConversationListViewModel {
         case searchAllFolders(Bool)
     }
 
+    func updateSearch(_ query: String) {
+        guard case .loaded(var loadedState) = state else { return }
+        loadedState.searchQuery = query
+        applySearchFilter(&loadedState)
+        updateLoadedState(loadedState)
+    }
+
+    func updateTagFilter(_ tag: String?) {
+        guard case .loaded(var loadedState) = state else { return }
+        loadedState.activeTagFilter = tag
+        applySearchFilter(&loadedState)
+        updateLoadedState(loadedState)
+    }
+
     func applySearchFilter(_ loadedState: inout LoadedState) {
         let query = loadedState.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if query.isEmpty {

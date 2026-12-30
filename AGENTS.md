@@ -28,13 +28,13 @@ then update both in the same change. If intent remains unclear, stop and ask for
 - Preserve the architecture, conventions, and nearby implementation patterns unless the task explicitly changes them.
 - Keep applicable specs synchronized whenever behavior, compatibility, architecture, or a documented invariant changes.
   Do not leave a known mismatch for a later documentation pass.
-- Keep pending improvements and technical debt in `IMPROVEMENTS.md`, not in specifications. Specs contain only current
-  contracts and guidance.
+- Keep specifications focused on current contracts and guidance. Exclude pending improvements and technical debt.
 - Do not discard, overwrite, or reformat unrelated user changes. Limit edits to the requested scope.
 - Do not add or update dependencies without explicit permission. Read package declarations from the Xcode project rather
   than duplicating their inventory here.
-- Ask before builds, tests, SwiftLint, formatters, type checks, or other validation commands. Use the smallest relevant
-  validation once authorized.
+- Requests to implement features, fixes, or other code changes include local review and verification by default unless
+  the user limits them. See Change Completion. Ask before unrelated validation, formatting, launching the app outside
+  tests, or checks requiring external services, accounts, credentials, or destructive operations.
 - Use the project `xcode-verify` skill for Xcode validation; it owns setup and fallback details, while
   `.xcodebuildmcp/config.yaml` owns the default project, scheme, and simulator selection.
 - Do not commit, push, amend, or perform destructive Git operations unless explicitly requested.
@@ -65,7 +65,7 @@ scope is expressible by path. Update this table when adding or removing a spec.
 | File | Read when |
 |---|---|
 | `specs/agent-tool-calling.instructions.md` | Implementing tool calling, tool UI, or the agent loop. |
-| `specs/architecture.instructions.md` | Creating Swift files, features, targets, changing layer boundaries, or updating `ARCHITECTURE.md`. |
+| `specs/architecture.instructions.md` | Creating Swift files, features or targets, changing dependencies or layer boundaries, or updating `ARCHITECTURE.md`. |
 | `specs/changelog.instructions.md` | Updating `CHANGELOG.md`. |
 | `specs/chat-visual-style.instructions.md` | Designing chat-specific SwiftUI. |
 | `specs/code-style.instructions.md` | Writing or reviewing Swift style. |
@@ -82,7 +82,7 @@ scope is expressible by path. Update this table when adding or removing a spec.
 | `specs/skills.instructions.md` | Implementing LiteLLM Skills Hub discovery, controls, activation, ZIP resources, or agent integration. |
 | `specs/swiftui-multiplatform.instructions.md` | Building shared iOS, iPadOS, or macOS SwiftUI. |
 | `specs/testing.instructions.md` | Adding or changing tests, fixtures, or mocks. |
-| `specs/version.instructions.md` | Changing release versions, build metadata, or shared TestFlight and App Store release notes. |
+| `specs/version.instructions.md` | Changing release versions, build metadata, TestFlight and App Store notes, or localized Remote Config content. |
 | `specs/web-browsing.instructions.md` | Implementing web search or browsing features. |
 
 ## Architecture At A Glance
@@ -93,16 +93,38 @@ scope is expressible by path. Update this table when adding or removing a spec.
 - `ShareExtension` is standalone and does not link the shared feature layer. `WidgetsShared/` is compiled by both widget
   extensions; widget targets likewise do not link the shared feature layer.
 - Cross-target App Group models and stores must retain intentional target membership and compatible persisted formats.
-- The usual flow is View -> ViewModel -> UseCase -> Repository -> APIClient/local storage, with Managers for transversal
-  services. Do not add pass-through layers solely to satisfy the diagram.
+- Follow [Layering](specs/architecture.instructions.md#layering): View → ViewModel → UseCase. Views and ViewModels
+  must not access Managers, Repositories or infrastructure directly. Inject protocol-backed UseCases into ViewModels.
+- Follow [Incremental migration](specs/architecture.instructions.md#incremental-migration) for legacy dependencies.
+  Keep migrations within the explicitly approved scope.
 - ViewModels use `@Observable`, remain explicitly `@MainActor`, own asynchronous state mutation, and generally receive UI
   events through `send(_:)`. Do not introduce `ObservableObject` or `@Published`.
 - `SettingsManager` is the app-facing settings facade: its credential and authorization-scope APIs delegate to
   `KeychainManager`, while non-sensitive preferences use `UserDefaults`. Preserve that storage boundary.
 
+## Code Review
+
+- Check the agreed scope for regressions, unintended behavior changes, and verifiable bugs, including pre-existing
+  defects. Distinguish new defects from existing ones and intentional changes.
+- For each finding, identify the trigger, expected behavior and actual impact. Verify it with a failing test,
+  reproducible steps or a concrete code path that demonstrates the failure. Prioritize realistic user flows and
+  high-impact risks such as data loss, privacy breaches or unintended charges.
+- When fixes are authorized, correct confirmed defects in scope, rerun affected checks and review the result.
+  Stop when a pass finds no further verifiable defects in scope. Speculative scenarios, optional improvements
+  and unrelated issues do not justify another review cycle.
+
 ## Change Completion
 
-- Keep user-facing source strings in English and localize them. Do not edit `Localizable.xcstrings` manually.
+- For implementation work, apply [Code Review](#code-review) to the complete change, including new files, against
+  the request, applicable specs and affected platforms. Add or update focused regression tests for changed behavior.
+- Run the smallest relevant local tests first, then the affected builds and required broader checks per `xcode-verify`.
+  Inspect compiler and SwiftLint diagnostics. If blocked, report the blocker and remaining gaps. Keep unrelated
+  findings separate.
+- Keep user-facing source strings in English. Translate and verify every new or changed `Localizable.xcstrings`
+  entry in all supported project languages in the same change, following
+  [Accessibility And Localization](specs/design-ui.instructions.md#accessibility-and-localization).
+- When editing localized text in `TestFlight/*.txt`, `config-dev.json` or `config.json`, cover all languages
+  for that resource as defined in `specs/version.instructions.md`.
 - Follow `.swiftlint.yml` rather than copying its numeric thresholds into guidance.
 - Verify target membership when creating or moving source files.
 - Before completing any change, check that `ARCHITECTURE.md` still matches the project. Update it in the same change

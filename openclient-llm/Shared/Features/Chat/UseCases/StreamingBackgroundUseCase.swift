@@ -6,14 +6,20 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
 import Foundation
+#if os(iOS)
+import UIKit
+#endif
 
 // MARK: - StreamingBackgroundUseCaseProtocol
 
 @MainActor
 protocol StreamingBackgroundUseCaseProtocol: AnyObject {
     var shouldSendCompletionNotification: Bool { get }
+    var isInBackground: Bool { get }
 
+    func observeBackgroundEntry(_ handler: @escaping @MainActor @Sendable () -> Void) -> AnyCancellable?
     func begin(expirationHandler: @escaping @MainActor @Sendable () -> Void)
     func update(_ phase: StreamingBackgroundPhase)
     func end(success: Bool)
@@ -67,19 +73,46 @@ final class StreamingBackgroundUseCase: StreamingBackgroundUseCaseProtocol {
     // MARK: - Properties
 
     private let backgroundTaskManager: BackgroundTaskManagerProtocol
+    private let center: NotificationCenter
     private var activityEventCount = 0
     private var reportedProgress: Int64 = 0
 
     // MARK: - Init
 
-    init(backgroundTaskManager: BackgroundTaskManagerProtocol = BackgroundTaskManager()) {
+    init(
+        backgroundTaskManager: BackgroundTaskManagerProtocol = BackgroundTaskManager(),
+        center: NotificationCenter = .default
+    ) {
         self.backgroundTaskManager = backgroundTaskManager
+        self.center = center
     }
 
     // MARK: - Execute
 
     var shouldSendCompletionNotification: Bool {
         !backgroundTaskManager.isUsingContinuedTask
+    }
+
+    var isInBackground: Bool {
+        #if os(iOS)
+        UIApplication.shared.applicationState == .background
+        #else
+        false
+        #endif
+    }
+
+    func observeBackgroundEntry(_ handler: @escaping @MainActor @Sendable () -> Void) -> AnyCancellable? {
+        #if os(iOS)
+        // Interrupt Metal work before the main queue returns from the background transition.
+        let token = center.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { handler() }
+        }
+        return AnyCancellable { [center] in center.removeObserver(token) }
+        #else
+        return nil
+        #endif
     }
 
     func begin(expirationHandler: @escaping @MainActor @Sendable () -> Void) {

@@ -16,16 +16,15 @@ protocol NotificationPermissionUseCaseProtocol: Sendable {
 
 // MARK: - NotificationPermissionUseCase
 
-/// @unchecked Sendable — LocalNotificationManager has no mutable state;
-/// UNUserNotificationCenter is internally thread-safe.
-struct NotificationPermissionUseCase: NotificationPermissionUseCaseProtocol, @unchecked Sendable {
+@MainActor
+struct NotificationPermissionUseCase: NotificationPermissionUseCaseProtocol {
     // MARK: - Properties
 
-    private let localNotificationManager: LocalNotificationManager
+    private let localNotificationManager: LocalNotificationManagerProtocol
 
     // MARK: - Init
 
-    init(localNotificationManager: LocalNotificationManager = LocalNotificationManager()) {
+    init(localNotificationManager: LocalNotificationManagerProtocol = LocalNotificationManager()) {
         self.localNotificationManager = localNotificationManager
     }
 

@@ -14,6 +14,7 @@ final class MockGetChatPreferencesUseCase: GetChatPreferencesUseCaseProtocol, @u
     // MARK: - Properties
 
     var selectedModelId: String?
+    var requiresModelSelection = false
     var showTokenUsage: Bool = true
     var isWebSearchEnabled: Bool = false
     var webSearchToolName: String = ""

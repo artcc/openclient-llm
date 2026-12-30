@@ -72,7 +72,7 @@ extension ConversationListViewModelTests {
         ])
 
         // When
-        NotificationCenter.default.post(name: .conversationDidUpdate, object: nil)
+        ConversationEventsUseCase(center: historyEvents).publishUpdate()
         await waitUntil {
             guard case .loaded(let loadedState) = self.sut.state else { return false }
             return loadedState.conversations == [remoteConversation]
@@ -86,6 +86,83 @@ extension ConversationListViewModelTests {
             return
         }
         XCTAssertEqual(loadedState.conversations, [remoteConversation])
+    }
+
+    func test_refreshAsync_syncDisabledDuringPendingDownload_skipsScheduledRetry() async {
+        // Given
+        mockSettingsManager.isCloudSyncEnabled = true
+        let gate = TestAsyncGate()
+        let started = expectation(description: "Synchronization in flight")
+        mockSyncConversations.executeHandler = {
+            started.fulfill()
+            await gate.wait()
+            return .pendingDownload
+        }
+        let refresh = Task { await sut.refreshAsync() }
+        await fulfillment(of: [started], timeout: 2)
+
+        // When
+        mockSettingsManager.isCloudSyncEnabled = false
+        await gate.open()
+        await refresh.value
+
+        // Then
+        XCTAssertNil(sut.cloudRetryTask)
+        XCTAssertEqual(mockSyncConversations.executeCallCount, 1)
+    }
+
+    func test_refreshAsync_disableAndReenable_cancelsScheduledRetryWithoutStartingAnotherSync() async throws {
+        // Given
+        sut = makeViewModel(state: .loaded(.init()), retryDelays: [.seconds(60)])
+        mockSettingsManager.isCloudSyncEnabled = true
+        mockSyncConversations.results = [.pendingDownload, .synchronized]
+        await sut.refreshAsync()
+        let retry = try XCTUnwrap(sut.cloudRetryTask)
+        defer { retry.cancel() }
+
+        // When
+        setSyncIntent(false)
+        setSyncIntent(true)
+
+        // Then
+        guard retry.isCancelled else { return XCTFail("Expected immediate cancellation of the old retry") }
+        await retry.value
+        XCTAssertNil(sut.cloudRetryTask)
+        XCTAssertEqual(mockSyncConversations.executeCallCount, 1)
+        XCTAssertEqual(mockLoadConversations.executeLocallyCallCount, 1)
+        await sut.refreshAsync()
+        XCTAssertEqual(mockSyncConversations.executeCallCount, 2)
+    }
+
+    func test_refreshAsync_oldDownloadAfterReenable_doesNotScheduleRetryOrReload() async {
+        // Given
+        sut = makeViewModel(state: .loaded(.init()))
+        mockSettingsManager.isCloudSyncEnabled = true
+        let gate = TestAsyncGate()
+        let started = expectation(description: "Download started before intent change")
+        mockSyncConversations.executeHandler = {
+            started.fulfill()
+            await gate.wait()
+            return .pendingDownload
+        }
+        let refresh = Task { await sut.refreshAsync() }
+        await fulfillment(of: [started], timeout: 2)
+
+        // When
+        setSyncIntent(false)
+        setSyncIntent(true)
+        await gate.open()
+        await refresh.value
+
+        // Then
+        XCTAssertEqual(mockLoadConversations.executeLocallyCallCount, 0)
+        XCTAssertEqual(mockSyncConversations.executeCallCount, 1)
+        XCTAssertNil(sut.cloudRetryTask)
+    }
+
+    private func setSyncIntent(_ enabled: Bool) {
+        mockSettingsManager.isCloudSyncEnabled = enabled
+        historyEvents.post(name: .cloudSyncIntentDidChange, object: nil)
     }
 
     func test_send_viewAppeared_withPendingDownload_retriesSynchronizationOnce() async throws {

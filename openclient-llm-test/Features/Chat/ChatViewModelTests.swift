@@ -24,7 +24,7 @@ final class ChatViewModelTests: XCTestCase {
     var mockSaveSelectedModel: MockSaveSelectedModelUseCase!
     var mockSetWebSearchEnabled: MockSetWebSearchEnabledUseCase!
     var mockResolveAudioModelIds: MockResolveAudioModelIdsUseCase!
-    var mockPlayAudio: MockPlayAudioUseCase!
+    var mockPlayAudio: MockAudioPlayerManager!
     var mockGetUserProfileContext: MockGetUserProfileContextUseCase!
     var mockGetMemoryContext: MockGetMemoryContextUseCase!
     var mockGetConversationStarters: MockGetConversationStartersUseCase!
@@ -33,6 +33,7 @@ final class ChatViewModelTests: XCTestCase {
     var mockAttachmentRepository: MockAttachmentRepository!
     var mockCompactConversation: MockCompactConversationUseCase!
     var mockFetchMCPTools: MockFetchMCPToolsUseCase!
+    let chatSettings = MockSettingsManager()
     var mockStreamingBackground: MockStreamingBackgroundUseCase!
     var mockNotifyStreamingCompleted: MockNotifyStreamingCompletedUseCase!
 
@@ -51,7 +52,7 @@ final class ChatViewModelTests: XCTestCase {
         mockSaveSelectedModel = MockSaveSelectedModelUseCase()
         mockSetWebSearchEnabled = MockSetWebSearchEnabledUseCase()
         mockResolveAudioModelIds = MockResolveAudioModelIdsUseCase()
-        mockPlayAudio = MockPlayAudioUseCase()
+        mockPlayAudio = MockAudioPlayerManager()
         mockGetUserProfileContext = MockGetUserProfileContextUseCase()
         mockGetMemoryContext = MockGetMemoryContextUseCase()
         mockGetConversationStarters = MockGetConversationStartersUseCase()
@@ -63,10 +64,9 @@ final class ChatViewModelTests: XCTestCase {
         mockStreamingBackground = MockStreamingBackgroundUseCase()
         mockNotifyStreamingCompleted = MockNotifyStreamingCompletedUseCase()
         sut = ChatViewModel(
-            draftStore: try makeTemporaryChatDraftStore(),
+            manageChatDraftsUseCase: try makeDraftsUseCase(),
             fetchModelsUseCase: mockFetchModels,
             prepareImageAttachmentUseCase: mockPrepareImageAttachment,
-            attachmentRepository: mockAttachmentRepository,
             streamMessageUseCase: mockStreamMessage,
             generateImageUseCase: mockGenerateImage,
             webSearchUseCase: mockWebSearch,
@@ -77,12 +77,12 @@ final class ChatViewModelTests: XCTestCase {
             saveSelectedModelUseCase: mockSaveSelectedModel,
             setWebSearchEnabledUseCase: mockSetWebSearchEnabled,
             fetchMCPToolsUseCase: mockFetchMCPTools,
-            settingsManager: MockSettingsManager(),
+            preferences: .make(settings: chatSettings, attachments: mockAttachmentRepository),
             resolveAudioModelIdsUseCase: mockResolveAudioModelIds,
             getUserProfileContextUseCase: mockGetUserProfileContext,
             getMemoryContextUseCase: mockGetMemoryContext,
             getConversationStartersUseCase: mockGetConversationStarters,
-            playAudioUseCase: mockPlayAudio,
+            readAloudUseCase: ReadAloudUseCase(player: PlayAudioUseCase(manager: mockPlayAudio)),
             streamingBackgroundUseCase: mockStreamingBackground,
             notifyStreamingCompletedUseCase: mockNotifyStreamingCompleted,
             compactConversationUseCase: mockCompactConversation
@@ -115,7 +115,9 @@ final class ChatViewModelTests: XCTestCase {
 
         try await super.tearDown()
     }
+}
 
+extension ChatViewModelTests {
     // MARK: - Tests — Init
 
     func test_init_defaultState_isLoading() {
@@ -143,6 +145,54 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(loadedState.selectedModel?.id, "gpt-4")
         XCTAssertTrue(loadedState.messages.isEmpty)
         XCTAssertEqual(loadedState.conversationStarters.count, 4)
+    }
+
+    func test_viewAppeared_unsentServerDraft_preservesTextAttachmentsAndChatID() async throws {
+        let model = LLMModel(id: "chat")
+        mockFetchModels.result = .success([model])
+        let attachment = ChatMessage.Attachment(
+            type: .pdf, fileName: "draft.pdf", mimeType: "application/pdf", fileRelativePath: "",
+            transientData: Data([1])
+        )
+        let original = ChatViewModel.LoadedState(
+            inputText: "Unsent", selectedModel: model, availableModels: [model],
+            modelCatalogScope: chatSettings.mcpAuthorizationScope, pendingAttachments: [attachment]
+        )
+        sut.state = .loaded(original)
+        sut.send(.viewDisappeared)
+        sut.send(.viewAppeared)
+        await sut.loadTask?.value
+
+        guard case .loaded(let current) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertEqual(current.inputText, original.inputText)
+        XCTAssertEqual(current.pendingAttachments, [attachment])
+        XCTAssertEqual(current.chatID, original.chatID)
+    }
+
+    func test_serverChange_openRemoteChat_invalidatesOldCatalogAndPreservesDraft() async {
+        let first = LLMModel(id: "first")
+        let next = LLMModel(id: "new")
+        mockFetchModels.result = .success([first])
+        sut.send(.viewAppeared)
+        await sut.loadTask?.value
+        await sut.mcpDiscoveryTask?.value
+        sut.send(.inputChanged("Unsent"))
+
+        mockFetchModels.result = .success([next])
+        chatSettings.setAPIKey("replacement")
+        // A discovery retry can observe the new credentials before the configuration event arrives.
+        sut.refreshMCPTools()
+        NotificationCenter.default.post(name: .mcpToolSettingsDidChange, object: nil)
+        await waitUntil {
+            guard case .loaded(let current) = self.sut.state else { return false }
+            return current.modelCatalogScope == self.chatSettings.mcpAuthorizationScope
+        }
+
+        guard case .loaded(let current) = sut.state else { return XCTFail("Missing chat") }
+        XCTAssertEqual(current.selectedModel, next)
+        XCTAssertFalse(current.availableModels.contains(first))
+        XCTAssertEqual(current.inputText, "Unsent")
+        XCTAssertTrue(mockStreamMessage.receivedMessages.isEmpty)
     }
 
     func test_makeLoadedState_withImageGenerationModel_includesItInSelectableModels() {
@@ -362,74 +412,6 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertFalse(loadedState.isStreaming)
     }
 
-    // MARK: - Tests — Model persistence
-
-    func test_send_modelSelected_savesModelIdToSettings() async throws {
-        // Given
-        let models = [LLMModel(id: "gpt-4"), LLMModel(id: "llama3")]
-        mockFetchModels.result = .success(models)
-        sut.send(.viewAppeared)
-        try await Task.sleep(for: .milliseconds(100))
-
-        // When
-        sut.send(.modelSelected(models[1]))
-
-        // Then
-        XCTAssertEqual(mockSaveSelectedModel.savedModelId, "llama3")
-    }
-
-    func test_send_viewAppeared_restoresSavedModel() async throws {
-        // Given
-        let models = [LLMModel(id: "gpt-4"), LLMModel(id: "llama3")]
-        mockFetchModels.result = .success(models)
-        mockGetChatPreferences.selectedModelId = "llama3"
-
-        // When
-        sut.send(.viewAppeared)
-        try await Task.sleep(for: .milliseconds(100))
-
-        // Then
-        guard case .loaded(let loadedState) = sut.state else {
-            XCTFail("Expected loaded state")
-            return
-        }
-        XCTAssertEqual(loadedState.selectedModel?.id, "llama3")
-    }
-
-    func test_send_removedDeviceDefault_waitsForExplicitSelection() async {
-        let server = LLMModel(id: "server")
-        sut.settingsManager.setSelectedModelId(nil)
-        mockFetchModels.result = .success([server])
-        sut.send(.viewAppeared)
-        await sut.loadTask?.value
-        guard case .loaded(let state) = sut.state else { return XCTFail("Missing chat") }
-        XCTAssertEqual(state.availableModels, [server])
-        XCTAssertNil(state.selectedModel)
-        XCTAssertNil(sut.mcpDiscoveryTask)
-        sut.send(.modelSelected(server))
-        XCTAssertEqual(mockSaveSelectedModel.savedModelId, server.id)
-    }
-
-    func test_send_viewAppeared_withInvalidSavedModel_fallsBackToFirst() async throws {
-        // Given
-        let models = [LLMModel(id: "gpt-4"), LLMModel(id: "llama3")]
-        mockFetchModels.result = .success(models)
-        mockGetChatPreferences.selectedModelId = "deleted-model"
-
-        // When
-        sut.send(.viewAppeared)
-        try await Task.sleep(for: .milliseconds(100))
-
-        // Then
-        guard case .loaded(let loadedState) = sut.state else {
-            XCTFail("Expected loaded state")
-            return
-        }
-        XCTAssertEqual(loadedState.selectedModel?.id, "gpt-4")
-    }
-}
-
-extension ChatViewModelTests {
     // MARK: - Tests — stopStreamingTapped
 
     func test_send_stopStreamingTapped_stopsStreaming() async throws {

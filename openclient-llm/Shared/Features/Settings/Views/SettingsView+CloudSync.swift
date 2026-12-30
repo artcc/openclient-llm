@@ -90,7 +90,7 @@ private extension SettingsView {
 #endif
         } else {
             Button(String(localized: "Sync Now")) {
-                synchronizeAppData()
+                viewModel.send(.syncNowTapped)
             }
             .disabled(presentation.showsProgress)
 #if os(macOS)

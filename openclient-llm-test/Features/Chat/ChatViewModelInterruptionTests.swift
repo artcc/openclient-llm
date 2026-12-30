@@ -34,6 +34,24 @@ final class ChatViewModelInterruptionTests: XCTestCase {
         try await super.tearDown()
     }
 
+    func test_enterBackground_serverTurn_savesBufferedReplyAndContinuesStreaming() async throws {
+        makeViewModel()
+        _ = try await startResponse()
+        _ = await sut.persistenceTask?.value
+        let id = try XCTUnwrap(sut.activeAssistantMessageId)
+        sut.enqueueStreamingTextUpdate(.token("Partial"), assistantMessageId: id)
+
+        background.enterBackground()
+        _ = await sut.persistenceTask?.value
+
+        let reply = try XCTUnwrap(save.savedConversations.last?.messages.last)
+        XCTAssertEqual(reply.id, id)
+        XCTAssertEqual(reply.content, "Partial")
+        XCTAssertNil(reply.responseInterruption)
+        XCTAssertTrue(try loadedState().isStreaming)
+        XCTAssertTrue(background.isActive)
+    }
+
     func test_expiration_beforeFirstToken_persistsVisibleInterruptedResponse() async throws {
         // Given
         makeViewModel()
@@ -162,7 +180,6 @@ final class ChatViewModelInterruptionTests: XCTestCase {
             )),
             fetchModelsUseCase: MockFetchModelsUseCase(),
             prepareImageAttachmentUseCase: MockPrepareImageAttachmentUseCase(),
-            attachmentRepository: MockAttachmentRepository(),
             streamMessageUseCase: stream,
             generateImageUseCase: images,
             agentStreamUseCase: agent,
@@ -171,10 +188,10 @@ final class ChatViewModelInterruptionTests: XCTestCase {
             getChatPreferencesUseCase: MockGetChatPreferencesUseCase(),
             saveSelectedModelUseCase: MockSaveSelectedModelUseCase(),
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
-            settingsManager: settings,
+            preferences: .make(settings: settings, attachments: MockAttachmentRepository()),
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
             getMemoryContextUseCase: MockGetMemoryContextUseCase(),
-            memoryManager: MockMemoryManager(),
+            manageMemoryUseCase: ManageMemoryUseCase(manager: MockMemoryManager()),
             recordAudioUseCase: MockRecordAudioUseCase(),
             streamingBackgroundUseCase: background,
             notifyStreamingCompletedUseCase: notifications,

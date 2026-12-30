@@ -53,8 +53,8 @@ extension ChatViewModel {
         guard let message = loadedState.messages.first(where: { $0.id == messageId }) else { return }
         let matches = message.attachments.filter { $0.id == attachmentId && $0.type == .image }
         guard matches.count == 1, let attachment = matches.first else { return }
-        prepareImages([ImageInput(fileName: attachment.fileName) { [attachmentRepository] in
-            try attachment.transientData ?? attachmentRepository.load(attachment: attachment)
+        prepareImages([ImageInput(fileName: attachment.fileName) { [media = preferences.media] in
+            try media.imageData(attachment)
         }])
     }
 
@@ -64,15 +64,10 @@ extension ChatViewModel {
         })
     }
 
-    func prepareSharedAttachments(
-        _ attachments: [ShareExtensionItem.Attachment],
-        loadData: (ShareExtensionItem.Attachment) -> Data?
-    ) {
-        // Take ownership of the bytes before the share inbox is cleared.
-        let inputs = attachments.compactMap { attachment -> AttachmentInput? in
-            guard let data = loadData(attachment) else { return nil }
-            let type: ChatMessage.AttachmentType = attachment.mimeType.hasPrefix("image/") ? .image : .pdf
-            return AttachmentInput { .file(data, attachment.fileName, type) }
+    func applySharedInput(_ input: SharedChatInput) {
+        if let text = input.text { send(.inputChanged(text)) }
+        let inputs = input.attachments.map { attachment in
+            AttachmentInput { .file(attachment.data, attachment.fileName, attachment.type) }
         }
         prepareAttachments(inputs, fromShare: true)
     }

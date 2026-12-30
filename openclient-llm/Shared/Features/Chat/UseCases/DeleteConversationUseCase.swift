@@ -16,17 +16,23 @@ struct DeleteConversationUseCase: DeleteConversationUseCaseProtocol {
     // MARK: - Properties
 
     private let repository: ConversationRepositoryProtocol
+    private let index: ConversationIndexCleaning
 
     // MARK: - Init
 
-    init(repository: ConversationRepositoryProtocol = ConversationRepository()) {
+    init(
+        repository: ConversationRepositoryProtocol = ConversationRepository(),
+        index: ConversationIndexCleaning = SpotlightManager()
+    ) {
         self.repository = repository
+        self.index = index
     }
 
     // MARK: - Execute
 
     func execute(_ conversationId: UUID) async throws {
         try await repository.delete(conversationId)
-        SpotlightManager.deindex(id: conversationId)
+        index.remove(ids: [conversationId])
+        NotificationCenter.default.post(name: .conversationDidUpdate, object: nil)
     }
 }

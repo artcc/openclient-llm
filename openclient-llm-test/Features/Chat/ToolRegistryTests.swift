@@ -25,6 +25,33 @@ final class ToolRegistryTests: XCTestCase {
         XCTAssertEqual(sut.definitions.first?.function.name, "test_tool")
     }
 
+    func test_definitions_differentRegistrationAndSelectionOrders_produceSameToolList() {
+        // Given
+        let names = ["mcp_write", "mcp_read"]
+        let remote = names.map { name in
+            MCPTool(
+                serverId: "test", toolName: name, rawName: name, description: name,
+                parameters: ToolParameters(type: "object", properties: [:], required: []),
+                repository: MockRegistryMCPRepository()
+            )
+        }
+        let tools: [any ChatToolProtocol] = [
+            MockChatTool(name: "web_search"), MockChatTool(name: "save_memory"), MockChatTool(name: "delete_memory")
+        ] + remote
+        let first = ToolRegistry(tools: tools)
+        let second = ToolRegistry(tools: tools.reversed())
+
+        // When
+        let initial = first.definitions.map(\.function.name)
+        let loaded = first.definitions(loadingMCP: names).map(\.function.name)
+        let reordered = second.definitions(loadingMCP: names.reversed()).map(\.function.name)
+
+        // Then
+        XCTAssertEqual(initial, ["delete_memory", "save_memory", "search_mcp_tools", "web_search"])
+        XCTAssertEqual(loaded, initial + ["mcp_read", "mcp_write"])
+        XCTAssertEqual(reordered, loaded)
+    }
+
     // MARK: - Tests — execute
 
     func test_execute_knownTool_delegatesToTool() async throws {
@@ -282,7 +309,9 @@ final class ToolRegistryTests: XCTestCase {
         let settings = MockSettingsManager()
         settings.setIsBuiltInToolEnabled(false, for: .saveMemory)
         let tool = MockChatTool(name: "save_memory")
-        let registry = ToolRegistry(tools: [ConfiguredBuiltInTool(tool: tool, settingsManager: settings)])
+        let registry = ToolRegistry(tools: [
+            ConfiguredBuiltInTool(tool: tool, builtIns: ManageBuiltInToolsUseCase(settings: settings))
+        ])
         let advertised = registry.definitions
         let call = ToolCall(id: "call", type: "function", function: .init(name: "save_memory", arguments: "{}"))
 
@@ -298,7 +327,9 @@ final class ToolRegistryTests: XCTestCase {
         // Given
         let settings = MockSettingsManager()
         let tool = MockChatTool(name: "save_memory")
-        let sut = ToolRegistry(tools: [ConfiguredBuiltInTool(tool: tool, settingsManager: settings)])
+        let sut = ToolRegistry(tools: [
+            ConfiguredBuiltInTool(tool: tool, builtIns: ManageBuiltInToolsUseCase(settings: settings))
+        ])
         let invocation = try await authorizedInvocation(in: sut, toolName: "save_memory", arguments: "{}")
 
         // When
@@ -316,7 +347,9 @@ final class ToolRegistryTests: XCTestCase {
         let settings = MockSettingsManager()
         settings.setIsBuiltInToolEnabled(false, for: .saveMemory)
         let tool = MockChatTool(name: "save_memory")
-        let sut = ToolRegistry(tools: [ConfiguredBuiltInTool(tool: tool, settingsManager: settings)])
+        let sut = ToolRegistry(tools: [
+            ConfiguredBuiltInTool(tool: tool, builtIns: ManageBuiltInToolsUseCase(settings: settings))
+        ])
         XCTAssertTrue(sut.definitions.isEmpty)
 
         // When
@@ -333,7 +366,9 @@ final class ToolRegistryTests: XCTestCase {
         // Given
         let settings = MockSettingsManager()
         let tool = ListImageAttachmentsTool(attachments: [], isAvailable: { false })
-        let sut = ToolRegistry(tools: [ConfiguredBuiltInTool(tool: tool, settingsManager: settings)])
+        let sut = ToolRegistry(tools: [
+            ConfiguredBuiltInTool(tool: tool, builtIns: ManageBuiltInToolsUseCase(settings: settings))
+        ])
 
         // When
         let definitions = sut.definitions

@@ -17,8 +17,6 @@ final class PromptTemplatesViewModelTests: XCTestCase {
     var mockLoadTemplates: MockLoadPromptTemplatesUseCase!
     var mockSaveTemplate: MockSavePromptTemplateUseCase!
     var mockDeleteTemplate: MockDeletePromptTemplateUseCase!
-    var mockAppReviewManager: MockAppReviewManager!
-    var notificationCenter: NotificationCenter!
 
     // MARK: - Setup
 
@@ -28,14 +26,10 @@ final class PromptTemplatesViewModelTests: XCTestCase {
         mockLoadTemplates = MockLoadPromptTemplatesUseCase()
         mockSaveTemplate = MockSavePromptTemplateUseCase()
         mockDeleteTemplate = MockDeletePromptTemplateUseCase()
-        mockAppReviewManager = MockAppReviewManager()
-        notificationCenter = NotificationCenter()
         sut = PromptTemplatesViewModel(
             loadTemplatesUseCase: mockLoadTemplates,
             saveTemplateUseCase: mockSaveTemplate,
-            deleteTemplateUseCase: mockDeleteTemplate,
-            appReviewManager: mockAppReviewManager,
-            notificationCenter: notificationCenter
+            deleteTemplateUseCase: mockDeleteTemplate
         )
     }
 
@@ -44,8 +38,6 @@ final class PromptTemplatesViewModelTests: XCTestCase {
         mockLoadTemplates = nil
         mockSaveTemplate = nil
         mockDeleteTemplate = nil
-        mockAppReviewManager = nil
-        notificationCenter = nil
 
         try await super.tearDown()
     }
@@ -115,7 +107,7 @@ final class PromptTemplatesViewModelTests: XCTestCase {
         mockLoadTemplates.result = .success([])
 
         // When
-        notificationCenter.post(name: .promptTemplatesDidChangeExternally, object: nil)
+        mockLoadTemplates.publishChange()
         await waitUntil { self.mockLoadTemplates.executeCallCount == 1 }
 
         // Then
@@ -126,7 +118,7 @@ final class PromptTemplatesViewModelTests: XCTestCase {
         // Given
         mockLoadTemplates.result = .success([])
         weak let weakSUT = sut
-        notificationCenter.post(name: .promptTemplatesDidChangeExternally, object: nil)
+        mockLoadTemplates.publishChange()
         await waitUntil {
             self.mockLoadTemplates.executeCallCount == 1
                 && self.sut.state == .loaded(.init(builtInTemplates: [], customTemplates: []))
@@ -141,46 +133,118 @@ final class PromptTemplatesViewModelTests: XCTestCase {
 
     // MARK: - Tests — saveTapped (create)
 
-    func test_send_saveTapped_newTemplate_savesAndReloads() async {
+    func test_send_saveTapped_newTemplate_savesAndReloads() async throws {
         // Given
         mockLoadTemplates.result = .success([])
-        sut.send(.viewAppeared)
-
-        let newTemplate = PromptTemplate(title: "New", content: "Content")
-        mockLoadTemplates.result = .success([newTemplate])
-
-        // When
-        sut.send(.saveTapped(title: "New", content: "Content", editingTemplate: nil))
-        await waitUntil { self.mockSaveTemplate.savedTemplates.count == 1 }
-
-        // Then
-        XCTAssertEqual(mockSaveTemplate.savedTemplates.count, 1)
-        XCTAssertEqual(mockSaveTemplate.savedTemplates.first?.title, "New")
-        XCTAssertFalse(mockSaveTemplate.savedTemplates.first?.isBuiltIn ?? true)
-        XCTAssertEqual(mockAppReviewManager.requestReviewCallCount, 1)
-    }
-
-    func test_send_saveTapped_newTemplate_reloadsAfterSave() async {
-        // Given
-        mockLoadTemplates.result = .success([])
+        sut.send(.openEditor(nil))
+        let editor = try XCTUnwrap(sut.editor)
+        editor.title = "New"
+        editor.content = "Content"
 
         // When
-        sut.send(.saveTapped(title: "Title", content: "Body", editingTemplate: nil))
+        sut.send(.saveTapped)
         await waitUntil { self.mockLoadTemplates.executeCallCount == 1 }
 
         // Then
-        XCTAssertEqual(mockLoadTemplates.executeCallCount, 1)
+        XCTAssertNil(sut.editor)
+        XCTAssertEqual(mockSaveTemplate.savedTemplates.count, 1)
+        XCTAssertEqual(mockSaveTemplate.savedTemplates.first?.title, "New")
+        XCTAssertFalse(mockSaveTemplate.savedTemplates.first?.isBuiltIn ?? true)
+    }
+
+    func test_send_saveTapped_whileSaving_ignoresDuplicateSaveAndCancellation() async throws {
+        // Given
+        mockLoadTemplates.result = .success([])
+        sut.send(.openEditor(nil))
+        let editor = try XCTUnwrap(sut.editor)
+        editor.title = "Title"
+        editor.content = "Body"
+
+        // When
+        sut.send(.saveTapped)
+        sut.send(.saveTapped)
+        sut.send(.cancelEditing)
+
+        // Then
+        XCTAssertTrue(sut.editor === editor)
+        XCTAssertTrue(editor.isSaving)
+        XCTAssertFalse(editor.canSave)
+        await waitUntil { self.mockLoadTemplates.executeCallCount == 1 }
+        XCTAssertEqual(mockSaveTemplate.savedTemplates.count, 1)
+    }
+
+    func test_send_saveTapped_cloudWriteFails_keepsLocalTemplateVisibleAfterClosingEditor() async throws {
+        // Given
+        sut.send(.openEditor(nil))
+        let editor = try XCTUnwrap(sut.editor)
+        editor.title = "Local"
+        editor.content = "Draft"
+        let saved = PromptTemplate(id: editor.templateID, title: editor.title, content: editor.content)
+        mockSaveTemplate.error = PromptTemplateSyncFailure(
+            saved: saved, underlyingError: CloudSyncError.containerUnavailable
+        )
+
+        // When
+        sut.send(.saveTapped)
+        await waitUntil { !editor.isSaving }
+
+        // Then
+        XCTAssertNotNil(editor.errorMessage)
+        XCTAssertNotEqual(editor.errorMessage, String(localized: "The draft could not be saved."))
+        sut.send(.cancelEditing)
+        guard case .loaded(let loaded) = sut.state else { return XCTFail("Missing local template") }
+        XCTAssertEqual(loaded.customTemplates, [saved])
+    }
+
+    func test_send_saveTapped_failureThenRetry_keepsDraftAndReusesTemplateID() async throws {
+        // Given
+        let save = FailFirstSaveUseCase()
+        sut = PromptTemplatesViewModel(
+            loadTemplatesUseCase: mockLoadTemplates,
+            saveTemplateUseCase: save,
+            deleteTemplateUseCase: mockDeleteTemplate
+        )
+        sut.send(.openEditor(nil))
+        let editor = try XCTUnwrap(sut.editor)
+        editor.title = "New"
+        editor.content = "Draft"
+
+        // When
+        sut.send(.saveTapped)
+        await waitUntil { !editor.isSaving }
+
+        // Then
+        XCTAssertTrue(sut.editor === editor)
+        XCTAssertEqual(editor.title, "New")
+        XCTAssertEqual(editor.content, "Draft")
+        XCTAssertEqual(editor.errorMessage, String(localized: "The draft could not be saved."))
+        XCTAssertTrue(editor.canSave)
+        XCTAssertEqual(mockLoadTemplates.executeCallCount, 0)
+        let first = try XCTUnwrap(save.attempts.first)
+
+        editor.content = "Revised"
+        sut.send(.saveTapped)
+        XCTAssertNil(editor.errorMessage)
+        await waitUntil { self.sut.editor == nil }
+        XCTAssertEqual(save.attempts.count, 2)
+        XCTAssertEqual(save.attempts.last?.id, first.id)
+        XCTAssertEqual(save.attempts.last?.createdAt, first.createdAt)
+        XCTAssertEqual(save.attempts.last?.content, "Revised")
     }
 
     // MARK: - Tests — saveTapped (edit)
 
-    func test_send_saveTapped_editingTemplate_preservesIdAndCreatedAt() async {
+    func test_send_saveTapped_editingTemplate_preservesIdAndCreatedAt() async throws {
         // Given
         let existing = PromptTemplate(id: UUID(), title: "Old", content: "Old content", isBuiltIn: false)
         mockLoadTemplates.result = .success([])
+        sut.send(.openEditor(existing))
+        let editor = try XCTUnwrap(sut.editor)
+        editor.title = "Updated"
+        editor.content = "Updated content"
 
         // When
-        sut.send(.saveTapped(title: "Updated", content: "Updated content", editingTemplate: existing))
+        sut.send(.saveTapped)
         await waitUntil { self.mockSaveTemplate.savedTemplates.count == 1 }
 
         // Then
@@ -188,28 +252,6 @@ final class PromptTemplatesViewModelTests: XCTestCase {
         XCTAssertEqual(mockSaveTemplate.savedTemplates.first?.createdAt, existing.createdAt)
         XCTAssertGreaterThan(mockSaveTemplate.savedTemplates.first?.updatedAt ?? .distantPast, existing.updatedAt)
         XCTAssertEqual(mockSaveTemplate.savedTemplates.first?.title, "Updated")
-        XCTAssertEqual(mockAppReviewManager.requestReviewCallCount, 0)
-    }
-
-    func test_send_saveTapped_whenSaveFails_setsErrorMessage() async {
-        // Given
-        mockLoadTemplates.result = .success([])
-        sut.send(.viewAppeared)
-        mockSaveTemplate.error = NSError(domain: "test", code: 1, userInfo: [NSLocalizedDescriptionKey: "Save failed"])
-
-        // When
-        sut.send(.saveTapped(title: "T", content: "C", editingTemplate: nil))
-        await waitUntil {
-            guard case .loaded(let state) = self.sut.state else { return false }
-            return state.errorMessage == "Save failed"
-        }
-
-        // Then
-        guard case .loaded(let loadedState) = sut.state else {
-            return XCTFail("Expected loaded state")
-        }
-        XCTAssertEqual(loadedState.errorMessage, "Save failed")
-        XCTAssertEqual(mockAppReviewManager.requestReviewCallCount, 0)
     }
 
     // MARK: - Tests — deleteTapped
@@ -229,6 +271,30 @@ final class PromptTemplatesViewModelTests: XCTestCase {
         // Then
         XCTAssertEqual(mockDeleteTemplate.deletedIds, [template.id])
         XCTAssertEqual(mockLoadTemplates.executeCallCount, 1)
+    }
+
+    func test_send_deleteTapped_reloadFails_keepsOnlySurvivingTemplates() async {
+        // Given
+        let removed = PromptTemplate(title: "Removed", content: "Old")
+        let survivor = PromptTemplate(title: "Survivor", content: "Current")
+        mockLoadTemplates.result = .success([removed, survivor])
+        sut.send(.viewAppeared)
+        await waitUntil {
+            guard case .loaded(let loaded) = self.sut.state else { return false }
+            return loaded.customTemplates.count == 2
+        }
+
+        // When
+        mockLoadTemplates.result = .failure(CloudSyncError.containerUnavailable)
+        sut.send(.deleteTapped(removed))
+        await waitUntil {
+            guard case .loaded(let loaded) = self.sut.state else { return false }
+            return loaded.errorMessage != nil
+        }
+
+        // Then
+        guard case .loaded(let loaded) = sut.state else { return XCTFail("Missing library") }
+        XCTAssertEqual(loaded.customTemplates, [survivor])
     }
 
     func test_send_deleteTapped_builtInTemplate_doesNotDelete() {
@@ -271,5 +337,15 @@ final class PromptTemplatesViewModelTests: XCTestCase {
             await Task.yield()
         }
         XCTFail("Condition was not satisfied")
+    }
+}
+
+@MainActor
+private final class FailFirstSaveUseCase: SavePromptTemplateUseCaseProtocol {
+    private(set) var attempts: [PromptTemplate] = []
+
+    func execute(_ template: PromptTemplate) async throws {
+        attempts.append(template)
+        if attempts.count == 1 { throw CloudSyncError.cloudContentChanged }
     }
 }

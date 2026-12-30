@@ -11,6 +11,11 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 - Use the surrounding feature code for concrete details not specified here, such as exact icons, copy, spacing, navigation,
   and animation values. Those details do not override this contract.
 - Do not use this specification as a reason to redesign unrelated UI.
+- Follow [Layering](architecture.instructions.md#layering). Render presentation state and send user actions and
+  lifecycle events to the ViewModel. Pass values and UI event callbacks to subviews. Keep business services out of
+  view initializers, SwiftUI environments and bindings.
+- Keep native presentation in the View. For example, when integrating StoreKit's `requestReview`, let SwiftUI
+  present in the active window on a ViewModel signal. Assign eligibility, timing and limits to a UseCase.
 - Accessibility, motion, preview, and state-presentation rules apply to new or materially changed surfaces; they do not
   require unrelated retrofits of untouched views.
 
@@ -23,11 +28,21 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   composition requires it.
 - Apply interactive glass only to interactive elements; preserve legibility over changing backgrounds and appearances.
 - Use semantic system colors and semantic asset colors. Do not hardcode RGB or hexadecimal colors in views.
-- Follow the system appearance by default. Settings > Appearance > Theme offers System, Light, and Dark on iOS,
-  iPadOS, and macOS. On iOS and iPadOS, place Theme below App Icon with matching icon sizes and aligned titles.
+- Always show Theme first in Settings > Appearance. Sort the remaining settings by their localized titles.
+  Keep the live preview and any contrast warning at the end. On iOS and iPadOS, use native labels for App Icon,
+  Theme and the color menus so their titles and symbols align with other Settings rows. Scale the App Icon
+  thumbnail with Dynamic Type.
+- Follow the system appearance by default. Theme offers System, Light, and Dark on iOS, iPadOS, and macOS.
   The Theme icon reflects the selected preference, even when System follows a change in device appearance.
   Apply the selection immediately throughout the app, including the macOS menu bar chat. Store it per installation
   and restore System on Reset App Data.
+- Message Bubble Color offers Blue (default), Purple, Green, Orange, Gray and Custom, a native opaque color picker
+  for Custom, and a live sample using the chat's user message style. Presets adapt to appearance. Message Text Color
+  offers Automatic (default), White or Black. Sort both color menus by localized title, keeping Custom last in
+  every language. Show a nonblocking warning below the preview when contrast in the current appearance falls
+  below 4.5:1. Preserve the text choice
+  when changing backgrounds. Store both choices and the last custom sRGB color per installation, apply them
+  immediately in all chats including the macOS menu bar, and restore defaults on Reset App Data.
 
 ## Typography And Symbols
 
@@ -68,6 +83,9 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 - For draft editors, use native Cancel and Save or Done actions in `.cancellationAction` and `.confirmationAction`.
   Disable confirmation for invalid input. Only explicit confirmation applies edits. Keep the Model Parameters
   editor's Reset and Done behavior described below.
+- In Personal Context, refresh the form on external profile changes only while it has no unsaved edits.
+  Preserve the entire draft during editing. While saving, block edits and dismissal. Dismiss on success; on failure, keep
+  the draft visible with a localized error and allow an explicit retry.
 - For a detail pushed within a sheet, use native Back and keep search and filters on the list. When a separate
   sheet is needed, present it from the current sheet and dismiss only that level. Follow `skills.instructions.md`
   for skill preview navigation and preserve the parent state when returning.
@@ -84,12 +102,18 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 
 ## Accessibility And Localization
 
-- Localize every user-facing source string in English according to the repository localization rules.
+- Use English source strings. For the project's `Localizable.xcstrings`, translate new or changed entries, including
+  accessibility labels, in the same change. Use the project's `knownRegions` excluding `Base`, including English.
+- Let Xcode extract keys into `Localizable.xcstrings`. Use localization tooling or a scoped, structured catalog
+  update to populate translations. Preserve unrelated entries, comments, substitutions, plural forms and formatting.
+  Reuse existing translations when they fit the context.
+- Check that each affected key has nonempty, translated values in all supported languages, with matching format
+  arguments and appropriate plural forms. Compile the catalog and review the diff. Report any gaps explicitly.
 - Write ellipses as three ASCII periods (`...`), never as `…` (U+2026), in app-authored UI strings, including
   localization keys and translations in `Localizable.xcstrings`. Keep Swift literals and catalog keys identical.
 - Use localized SwiftUI literals, `String(localized:)`, or `LocalizedStringResource` according to the receiving API. Keep
   user, model, server, tag, and filename data verbatim. Permission prompts are maintained in localized
-  `InfoPlist.strings`; do not edit `Localizable.xcstrings` manually.
+  `InfoPlist.strings`.
 - Support VoiceOver with meaningful labels, values, hints when needed, logical reading order, and no interaction available
   only through visual position, color, hover, or gesture.
 - Preserve sufficient contrast, Dynamic Type reflow, text selection where expected, and platform-appropriate target sizes.
@@ -134,6 +158,20 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 - Show at most one kind of announcement per app process, including across windows. After What's New closes, leave the
   banner eligible for a later launch without recording a banner dismissal.
 
+## Automatic App Store Reviews
+
+- Request only on return to visible history from a non-private chat whose latest turn in that visit completed
+  with a saved, nonempty reply. Discard the opportunity on a new attempt, navigation away or user interaction.
+  Wait 1.5 seconds in active history; cancel on inactivity and recheck eligibility before calling StoreKit.
+- Require 10 successful replies across at least 3 distinct local days. Allow at most one request per process and
+  marketing version, at least 120 days apart. Count calls to StoreKit, which controls actual display. Keep the
+  manual rating link independent of these limits.
+- Count a completed local reply once when saved, including a successful retry or a save that finishes after
+  navigation. Late saves must not restore an invalidated visit. Keep pending requests and input cancellation
+  scoped to the originating window; all windows share usage and request limits.
+- Start from zero without scanning existing chats. Store only response and day counts, the last active day and
+  the last request date and version in local defaults. Clear them on Reset App Data. Exclude Private Chat and DMG.
+
 ## Settings Support
 
 - Show the Votice “Suggest Features” row unless `settings_section.feedback_option` is `false`.
@@ -159,19 +197,22 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 ## Models Catalog
 
 - When the saved chat default resolves to an installed or system device model or a chat choice in the server catalog,
-  show a compact card above On Device. Fill the entire row with the monthly Settings supporter card's accent
+  show a compact card above all sections. Fill the entire row with the monthly Settings supporter card's accent
   gradient. Center the source badge (On Device, Local, or Cloud) vertically with the chevron when inline, and let
   it wrap below the text when needed. Show the model name, its usual logo, and “Default for new chats”; indicate
   known device unavailability. Tapping the card opens the existing model details.
+- Show any Server status immediately below the default model card, or first when the card is absent.
+  Sort the remaining sections, including On Device, alphabetically by their titles in the app's language.
+  Explain the default for new chats in the Local and Cloud footers.
 - Show the first five models in catalog order in each On Device, Local, Cloud, and audio list. Only longer lists
   have a Show All (total) / Show Less button after the rows. Expand and collapse each section independently.
 - Use the same provider logo in model rows, audio rows, and model details. Match the provider, not the model ID.
   Tint monochrome templates (OpenAI, Groq, xAI, LM Studio) with the primary color in both appearances;
   preserve full-color artwork.
-- While the initial server catalog loads, center one spinner below the storage text in the On Device footer so it
-  has no row background, separator or visible label. Keep available models interactive. For subsequent refreshes,
-  center progress over the refresh icon without resizing the button or inserting rows. During pull-to-refresh,
-  use only the native list indicator.
+- Center one spinner in the content area during the initial catalog load. Show the list as soon as server
+  discovery finishes, fails or is skipped. After three seconds, reveal available on-device models even if the
+  server is still loading. Move progress to the refresh icon and keep the list interactive. Subsequent refreshes
+  use the same toolbar indicator without hiding the list. During pull-to-refresh, use only the native list indicator.
 - Show the initial on-device inventory check in the storage footer. Keep download progress with its model.
 - Present model details from the Models screen so catalog updates keep the sheet open. Resolve on-device details
   by model ID to reflect live download progress.

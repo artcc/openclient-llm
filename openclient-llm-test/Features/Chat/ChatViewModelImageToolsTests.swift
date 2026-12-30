@@ -203,7 +203,6 @@ final class ChatViewModelImageToolsTests: XCTestCase {
             )),
             fetchModelsUseCase: MockFetchModelsUseCase(),
             prepareImageAttachmentUseCase: preparation,
-            attachmentRepository: attachments,
             streamMessageUseCase: stream,
             generateImageUseCase: nativeGeneration,
             agentStreamUseCase: agent,
@@ -212,15 +211,17 @@ final class ChatViewModelImageToolsTests: XCTestCase {
             getChatPreferencesUseCase: preferences,
             saveSelectedModelUseCase: saveSelectedModel,
             fetchMCPToolsUseCase: MockFetchMCPToolsUseCase(),
-            settingsManager: settings,
+            preferences: .make(
+                settings: settings, attachments: attachments,
+                imageToolChat: ChatRepository(apiClient: apiClient, attachmentRepository: attachments)
+            ),
             getUserProfileContextUseCase: MockGetUserProfileContextUseCase(),
             getMemoryContextUseCase: MockGetMemoryContextUseCase(),
-            memoryManager: MockMemoryManager(),
+            manageMemoryUseCase: ManageMemoryUseCase(manager: MockMemoryManager()),
             triggerHapticFeedbackUseCase: MockTriggerHapticFeedbackUseCase(),
             streamingBackgroundUseCase: background,
             notifyStreamingCompletedUseCase: MockNotifyStreamingCompletedUseCase(),
             compactConversationUseCase: MockCompactConversationUseCase(),
-            imageToolChatRepository: ChatRepository(apiClient: apiClient, attachmentRepository: attachments),
             imageToolGenerationUseCase: specialistGeneration
         )
         viewModels.append(sut)

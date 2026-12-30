@@ -15,6 +15,50 @@ import XCTest
 extension ChatViewModelTests {
     // MARK: - forkFromMessage
 
+    func test_fork_duringAgentRound_excludesProvisionalAssistantProgress() async {
+        // Given
+        let model = LLMModel(id: "agent", capabilities: [.functionCalling])
+        var loaded = ChatViewModel.LoadedState(conversation: Conversation(modelId: model.id), selectedModel: model)
+        let progressID = sut.prepareMessageState(text: "Question", model: model, loadedState: &loaded)
+        sut.activeAssistantMessageId = progressID
+        sut.applyAgentEvent(.token("Provisional"), to: &loaded, assistantMessageId: progressID)
+        let remoteReply = ChatMessage(role: .assistant, content: "Remote reply")
+        loaded.messages += [ChatMessage(role: .user, content: "Remote question"), remoteReply]
+        sut.state = .loaded(loaded)
+
+        // When
+        sut.send(.forkFromMessage(progressID))
+        sut.send(.forkFromMessage(remoteReply.id))
+        await waitUntil { !self.mockBranchConversation.executedFromMessageIds.isEmpty }
+
+        // Then
+        let list = ChatMessageListState(loadedState: loaded, activeID: progressID)
+        XCTAssertEqual(list.provisionalAgentReplyID, progressID)
+        XCTAssertEqual(mockBranchConversation.executedFromMessageIds, [remoteReply.id])
+        let contents = mockBranchConversation.executedConversations.first?.messages.map(\.content)
+        XCTAssertEqual(contents, ["Question", "Remote question", "Remote reply"])
+        loaded.isStreaming = false
+        XCTAssertNil(loaded.provisionalAgentReplyID)
+    }
+
+    func test_fork_beforeFirstCheckpoint_includesTheVisibleUserMessage() async {
+        let chat = Conversation(modelId: "chat")
+        let user = ChatMessage(role: .user, content: "Branch here")
+        let folder = UUID()
+        sut.initialFolderID = folder
+        sut.state = .loaded(.init(
+            conversation: chat, messages: [user, .init(role: .assistant, content: "")], isStreaming: true
+        ))
+        mockBranchConversation.branchResult = .success(Conversation(modelId: chat.modelId))
+
+        sut.send(.forkFromMessage(user.id))
+        await waitUntil { !self.mockBranchConversation.executedConversations.isEmpty }
+
+        XCTAssertEqual(mockBranchConversation.executedConversations.first?.messages.first, user)
+        XCTAssertEqual(mockBranchConversation.executedFromMessageIds, [user.id])
+        XCTAssertEqual(mockBranchConversation.initialFolderID, folder)
+    }
+
     func test_send_forkFromMessage_withValidMessage_createsFork() async throws {
         // Given
         mockFetchModels.result = .success([LLMModel(id: "gpt-4")])

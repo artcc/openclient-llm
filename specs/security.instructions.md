@@ -49,6 +49,17 @@ Apply these rules to new or materially changed paths while keeping reviews and e
 - Render external text as data. Do not interpret it as HTML, script, Markdown extensions, or commands unless the feature
   explicitly requires that behavior and applies suitable sanitization and authorization.
 
+### Mermaid Diagrams
+
+- Both apps bundle the unmodified `dist/mermaid.min.js` and license from the official `mermaid@13.0.0` npm package
+  under `Shared/Resources/Mermaid/`. Verify the package integrity and preserve its notices when updating.
+  The JavaScript file's SHA-256 is `bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5`.
+- Use only bundled scripts in an isolated WebKit content world, a nonpersistent store, and a fresh local document.
+  Block page scripts, external resources and navigation. Pass source as a structured argument, reject configuration
+  directives, use strict security and rasterize the SVG as an image without mounting active content.
+- Bound input, layout work, output size and time. Serialize renders, discard failed or cancelled jobs and ignore
+  stale results. Keep only a bounded memory cache and bypass it entirely for Private Chat.
+
 ## Networking
 
 - Prefer HTTPS with normal certificate validation for internet-reachable endpoints. Never add trust-all delegates.

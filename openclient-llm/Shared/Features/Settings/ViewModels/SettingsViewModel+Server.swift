@@ -88,14 +88,19 @@ extension SettingsViewModel {
             state = .loaded(loadedState)
             return
         }
-        let configurationChanged = loadedState.serverURL != settingsManager.getServerBaseURL()
-            || loadedState.apiKey != settingsManager.getAPIKey()
-            || !ServerHTTPHeader.hasSameValues(loadedState.customHeaders, settingsManager.getCustomHeaders())
-            || loadedState.chatIDHeaderName?.lowercased() != settingsManager.getChatIDHeaderName()?.lowercased()
-        guard saveServerConfigurationUseCase.execute(
+        let configurationChanged = preferences.server.hasChanges(EditableServerSettings(
             serverURL: loadedState.serverURL, apiKey: loadedState.apiKey,
             customHeaders: loadedState.customHeaders, chatIDHeaderName: loadedState.chatIDHeaderName
-        ) else {
+        ))
+        let previousScope = preferences.discovery.scope
+        let saved = saveServerConfigurationUseCase.execute(
+            serverURL: loadedState.serverURL, apiKey: loadedState.apiKey,
+            customHeaders: loadedState.customHeaders, chatIDHeaderName: loadedState.chatIDHeaderName
+        )
+        if previousScope != preferences.discovery.scope {
+            reloadSearchCatalog(in: &loadedState)
+        }
+        guard saved else {
             loadedState.isSaved = false
             loadedState.serverPersistenceFailureCount += 1
             loadedState.serverPersistenceError = String(localized: "The server configuration could not be saved.")

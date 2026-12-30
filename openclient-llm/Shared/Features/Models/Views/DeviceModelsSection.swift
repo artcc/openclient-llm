@@ -9,13 +9,12 @@
 import SwiftUI
 
 struct DeviceModelsSection: View {
+    let title: String
     let viewModel: ModelsViewModel
-    let showsServerProgress: Bool
     let onShowDetail: (String) -> Void
 
     var body: some View {
-        let manager = viewModel.deviceModels
-        let entries = manager.entries
+        let entries = viewModel.deviceEntries
         Section {
             ExpandableModelRows(models: entries) { entry in
                 let installed = entry.offer == nil || entry.installation != nil
@@ -29,38 +28,19 @@ struct DeviceModelsSection: View {
                     onShowDetail(entry.id)
                 }
             }
-            if let error = manager.inventoryError {
+            if let error = viewModel.deviceInventoryError {
                 Label(error, systemImage: "exclamationmark.triangle")
                 Button("Retry") { viewModel.send(.refreshTapped) }
             }
         } header: {
-#if os(macOS)
-            HStack(spacing: 7) {
-                Image(systemName: "cpu")
-                    .foregroundStyle(.secondary)
-                Text("On Device")
-                Spacer()
-                Text(entries.count, format: .number)
-                    .monospacedDigit()
-                    .foregroundStyle(.tertiary)
-            }
-#else
-            Text("On Device")
-#endif
+            ModelSectionHeader(title: title, systemImage: "cpu", count: entries.count)
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Choose a ready model as the default for new chats. Text generation runs on this device.")
-                if let bytes = manager.totalBytes {
+                if let bytes = viewModel.deviceStorageBytes {
                     Text("Model storage including partial downloads: \(deviceModelBytes(bytes))")
-                } else if manager.inventoryError == nil {
+                } else if viewModel.deviceInventoryError == nil {
                     Text("Checking on-device models...")
-                }
-                if showsServerProgress {
-                    ProgressView()
-                        .progressViewStyle(.circular)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 16)
-                        .accessibilityLabel("Loading...")
                 }
             }
         }
@@ -68,7 +48,7 @@ struct DeviceModelsSection: View {
 }
 
 private struct DeviceModelRow: View {
-    let entry: DeviceModelManager.Entry
+    let entry: DeviceModelEntry
     let isSelected: Bool
     let select: () -> Void
     let showDetail: () -> Void
@@ -116,7 +96,7 @@ private struct DeviceModelRow: View {
 }
 
 struct DeviceModelStatusView: View {
-    let entry: DeviceModelManager.Entry
+    let entry: DeviceModelEntry
 
     var body: some View {
         Group {

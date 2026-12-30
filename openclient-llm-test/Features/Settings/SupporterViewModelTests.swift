@@ -26,7 +26,8 @@ final class SupporterViewModelTests: XCTestCase {
             ),
             SupporterStatus(requestDate: now.addingTimeInterval(2), activeProductID: nil, expirationDate: nil)
         ]
-        let sut = SupporterViewModel { _ in updates.removeFirst() }
+        let useCase = MockManageSupporterUseCase { _ in updates.removeFirst() }
+        let sut = SupporterViewModel(manageSupporterUseCase: useCase)
 
         await sut.refresh()
         XCTAssertEqual(sut.plan, .monthly)
@@ -46,7 +47,8 @@ final class SupporterViewModelTests: XCTestCase {
         var results: [Result<SupporterStatus, Error>] = [
             .success(active), .success(stale), .failure(URLError(.notConnectedToInternet))
         ]
-        let sut = SupporterViewModel { _ in try results.removeFirst().get() }
+        let useCase = MockManageSupporterUseCase { _ in try results.removeFirst().get() }
+        let sut = SupporterViewModel(manageSupporterUseCase: useCase)
 
         await sut.refresh()
         await sut.refresh()
@@ -61,7 +63,9 @@ final class SupporterViewModelTests: XCTestCase {
             activeProductID: "com.artcc.openclient.support.monthly",
             expirationDate: .distantPast
         )
-        let sut = SupporterViewModel { forceRefresh in
+        var refreshRequests: [Bool] = []
+        let useCase = MockManageSupporterUseCase { forceRefresh in
+            refreshRequests.append(forceRefresh)
             guard forceRefresh else { return expired }
             return SupporterStatus(
                 requestDate: .now,
@@ -70,12 +74,15 @@ final class SupporterViewModelTests: XCTestCase {
             )
         }
 
+        let sut = SupporterViewModel(manageSupporterUseCase: useCase)
         await sut.refresh()
+        XCTAssertEqual(refreshRequests, [false, true])
         XCTAssertEqual(sut.plan, .monthly)
     }
 
     func test_refresh_offlineWithExpiredPlan_doesNotAssumeSubscriptionEnded() async {
-        let sut = SupporterViewModel { _ in throw URLError(.notConnectedToInternet) }
+        let useCase = MockManageSupporterUseCase { _ in throw URLError(.notConnectedToInternet) }
+        let sut = SupporterViewModel(manageSupporterUseCase: useCase)
         sut.apply(SupporterStatus(
             requestDate: .distantPast,
             activeProductID: "com.artcc.openclient.support.monthly",
@@ -102,6 +109,21 @@ final class SupporterViewModelTests: XCTestCase {
         XCTAssertEqual(sut.state, .inactive)
         sut.apply(offline, fromObservation: true)
         XCTAssertEqual(sut.state, .inactive)
+    }
+
+    func test_refresh_replayedOfflineEstimateAfterServerInactivity_finishesWithoutOfferingSubscription() async {
+        let offline = SupporterStatus(
+            requestDate: .distantFuture, activeProductID: "com.artcc.openclient.support.annual",
+            expirationDate: .distantFuture, isOffline: true
+        )
+        let sut = SupporterViewModel(manageSupporterUseCase: MockManageSupporterUseCase { _ in offline })
+        sut.apply(offline)
+        sut.apply(SupporterStatus(requestDate: .now, activeProductID: nil, expirationDate: nil))
+        XCTAssertEqual(sut.state, .inactive)
+
+        await sut.refresh()
+
+        XCTAssertEqual(sut.state, .unavailable)
     }
 
     func test_apply_lateOfflineEstimate_doesNotReplaceRestoredPlan() {
@@ -144,16 +166,17 @@ final class SupporterViewModelTests: XCTestCase {
     }
 
     func test_refresh_newerObservedInactivity_doesNotReactivateOlderPlan() async {
-        let sut = SupporterViewModel { _ in
+        let inactive = SupporterStatus(requestDate: .now, activeProductID: nil, expirationDate: nil)
+        let useCase = MockManageSupporterUseCase(observedStatuses: [inactive]) { _ in
             SupporterStatus(
                 requestDate: .distantPast,
                 activeProductID: "com.artcc.openclient.support.monthly",
                 expirationDate: .distantFuture
             )
         }
-        let inactive = SupporterStatus(requestDate: .now, activeProductID: nil, expirationDate: nil)
+        let sut = SupporterViewModel(manageSupporterUseCase: useCase)
 
-        sut.apply(inactive, fromObservation: true)
+        await sut.observe()
         XCTAssertEqual(sut.state, .checking)
         await sut.refresh()
 
@@ -161,7 +184,8 @@ final class SupporterViewModelTests: XCTestCase {
     }
 
     func test_refresh_failedCheckThenCachedAbsence_doesNotOfferSubscription() async {
-        let sut = SupporterViewModel { _ in throw URLError(.notConnectedToInternet) }
+        let useCase = MockManageSupporterUseCase { _ in throw URLError(.notConnectedToInternet) }
+        let sut = SupporterViewModel(manageSupporterUseCase: useCase)
 
         await sut.refresh(forceRefresh: true)
         sut.apply(
@@ -187,9 +211,10 @@ final class SupporterViewModelTests: XCTestCase {
     }
 
     func test_refresh_unknownActiveProduct_recognizesSupportWithoutGuessingPeriod() async {
-        let sut = SupporterViewModel { _ in
+        let useCase = MockManageSupporterUseCase { _ in
             SupporterStatus(requestDate: .now, activeProductID: "other.support", expirationDate: .distantFuture)
         }
+        let sut = SupporterViewModel(manageSupporterUseCase: useCase)
 
         await sut.refresh()
 

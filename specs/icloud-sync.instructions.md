@@ -140,6 +140,10 @@ deterministically; persist and verify local then cloud output; and apply deletio
   membership edit. The provisional marker is neither synchronized nor exported.
 - Memory is merged by `MemoryItem.id`, and custom templates by `PromptTemplate.id`, using their modification values and
   durable per-item deletion metadata. Built-in templates are not cloud user data.
+- Keep the template draft and its ID on a failed save. If only upload or verification fails, display the saved
+  local revision and identify the synchronization failure. Reuse the ID when retrying.
+- Keep an unsaved memory draft and its ID on local failure. Assign creation time at save. For editor updates, check
+  the original item inside the serialized mutation. Retry only synchronization if the local mutation already succeeded.
 - The profile is a singleton resolved by modification metadata and `UserProfileDeletion.json`. Unsafe automatic choices
   remain conflicts.
 - Equal modification values with different content are deterministic conflicts; the losing valid representation is
@@ -155,9 +159,16 @@ deterministically; persist and verify local then cloud output; and apply deletio
 - Deletion is idempotent. An absent payload is success only when the required deletion metadata exists. Metadata is not an
   independently deletable user record.
 - Partial purge failures preserve the marker and unfinished categories for retry; they never report complete deletion.
+  Refresh the inventory after partial success. If journal creation failed after writing the marker, reuse that marker
+  on retry. Another device completing a category does not satisfy this device's pending local cleanup.
+- Queue Spotlight removal for the conversation IDs deleted at local commit, even if recovery cleanup later fails.
+  Reset clears the conversation index domain.
 
 ## Availability, Recovery, And Privacy
 
+- The Settings window changing sync intent coordinates the runtime transition once, including any explicit account
+  approval. Other windows update their controls and invalidate pending work. Reset also stops the coordinator.
+- Disabling sync invalidates pending history retries and their results, even if sync is immediately re-enabled.
 - Availability requires a current ubiquity identity and resolvable container URL. Identity changes and app activation
   invalidate the snapshot and require a new preflight.
 - Metadata observation exists only while intent is enabled and the container is available. It establishes an initial

@@ -21,6 +21,13 @@ final class UserProfileViewModel {
     enum State: Equatable {
         case loading
         case loaded(LoadedState)
+
+        func hasChanges(name: String, description: String, extraInfo: String) -> Bool {
+            guard case .loaded(let original) = self else { return false }
+            return name != original.originalName
+                || description != original.originalDescription
+                || extraInfo != original.originalExtraInfo
+        }
     }
 
     struct LoadedState: Equatable {
@@ -32,19 +39,31 @@ final class UserProfileViewModel {
         var originalExtraInfo: String = ""
     }
 
-    private(set) var state: State
+    enum SaveState: Equatable {
+        case idle
+        case saving
+        case saved
+        case failed(String)
+    }
 
-    private let userProfileManager: UserProfileManagerProtocol
+    private(set) var state: State
+    private(set) var saveState: SaveState = .idle
+
+    private let manageUserProfileUseCase: ManageUserProfileUseCaseProtocol
     private var cloudSyncTask: Task<Void, Never>?
 
     // MARK: - Init
 
     init(
         state: State = .loading,
-        userProfileManager: UserProfileManagerProtocol = UserProfileManager()
+        manageUserProfileUseCase: ManageUserProfileUseCaseProtocol = ManageUserProfileUseCase()
     ) {
         self.state = state
-        self.userProfileManager = userProfileManager
+        self.manageUserProfileUseCase = manageUserProfileUseCase
+    }
+
+    isolated deinit {
+        cloudSyncTask?.cancel()
     }
 
     // MARK: - Input functions
@@ -52,10 +71,23 @@ final class UserProfileViewModel {
     func send(_ event: Event) {
         switch event {
         case .viewAppeared:
-            loadProfile()
             startObservingCloudChanges()
+            loadProfile()
         case .save(let name, let description, let extraInfo):
             saveProfile(name: name, description: description, extraInfo: extraInfo)
+        }
+    }
+
+    func canSave(name: String, description: String, extraInfo: String) -> Bool {
+        guard case .loaded = state else { return false }
+        switch saveState {
+        case .idle:
+            return state.hasChanges(name: name, description: description, extraInfo: extraInfo)
+        case .failed:
+            // A local write can succeed before the cloud write fails.
+            return true
+        case .saving, .saved:
+            return false
         }
     }
 }
@@ -65,10 +97,9 @@ final class UserProfileViewModel {
 private extension UserProfileViewModel {
     func startObservingCloudChanges() {
         cloudSyncTask?.cancel()
+        let changes = manageUserProfileUseCase.externalChanges()
         cloudSyncTask = Task { [weak self] in
-            for await _ in NotificationCenter.default.notifications(
-                named: UserProfileManager.profileDidChangeExternallyNotification
-            ) {
+            for await _ in changes {
                 guard let self, !Task.isCancelled else { break }
                 self.loadProfile()
             }
@@ -76,7 +107,10 @@ private extension UserProfileViewModel {
     }
 
     func loadProfile() {
-        let profile = userProfileManager.getProfile()
+        showProfile(manageUserProfileUseCase.load())
+    }
+
+    func showProfile(_ profile: UserProfile) {
         state = .loaded(LoadedState(
             name: profile.name,
             profileDescription: profile.profileDescription,
@@ -88,6 +122,9 @@ private extension UserProfileViewModel {
     }
 
     func saveProfile(name: String, description: String, extraInfo: String) {
+        guard canSave(name: name, description: description, extraInfo: extraInfo) else { return }
+        let previous = state
+        saveState = .saving
         let profile = UserProfile(
             name: name,
             profileDescription: description,
@@ -95,18 +132,16 @@ private extension UserProfileViewModel {
         )
         Task {
             do {
-                try await userProfileManager.saveProfile(profile)
+                try await manageUserProfileUseCase.save(profile)
+                if state == previous { showProfile(profile) }
+                saveState = .saved
+            } catch is CancellationError {
+                saveState = .idle
             } catch {
-                return
+                let message = (error as? CloudSyncError)?.errorDescription
+                    ?? String(localized: "Something went wrong. Please try again.")
+                saveState = .failed(message)
             }
-            guard case .loaded(var loadedState) = state else { return }
-            loadedState.name = name
-            loadedState.profileDescription = description
-            loadedState.extraInfo = extraInfo
-            loadedState.originalName = name
-            loadedState.originalDescription = description
-            loadedState.originalExtraInfo = extraInfo
-            state = .loaded(loadedState)
         }
     }
 }

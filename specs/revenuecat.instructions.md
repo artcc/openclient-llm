@@ -1,6 +1,6 @@
 ---
 description: "RevenueCat configuration, Tip Jar offerings, purchase ownership, subscription migration, and restoration."
-applyTo: "**/{RevenueCatManager*,TipJar*,SupporterViewModel*,SettingsView+TipJar,PurchaseTipUseCase*,OpenClientApp,AppDelegate}.swift"
+applyTo: "**/{RevenueCatManager*,TipJar*,SupporterViewModel*,ManageSupporterUseCase*,SettingsView+TipJar,PurchaseTipUseCase*,OpenClientApp,AppDelegate}.swift"
 ---
 
 # RevenueCat
@@ -37,7 +37,9 @@ applyTo: "**/{RevenueCatManager*,TipJar*,SupporterViewModel*,SettingsView+TipJar
 
 ## Supporter status
 
-- Settings and its Tip Jar share a `SupporterViewModel`. When the Tip Jar is enabled, use RevenueCat's cached
+- Launch and Settings check local Tip Jar availability through `ManageSupporterUseCase`. Settings passes the same
+  dependency to the `SupporterViewModel` it shares with the Tip Jar for status refresh and observation.
+- When the Tip Jar is enabled, use RevenueCat's cached
   `CustomerInfo`, refresh stale data on appearance and observe changes. Request current data when opening
   the Tip Jar, returning from subscription management and at expiration. Never persist a separate subscription
   flag or restore just to check status.

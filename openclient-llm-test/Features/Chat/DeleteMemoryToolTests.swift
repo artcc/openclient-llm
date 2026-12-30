@@ -22,7 +22,7 @@ final class DeleteMemoryToolTests: XCTestCase {
         try await super.setUp()
 
         mockMemoryManager = MockMemoryManager()
-        sut = DeleteMemoryTool(memoryManager: mockMemoryManager)
+        sut = DeleteMemoryTool(manageMemoryUseCase: ManageMemoryUseCase(manager: mockMemoryManager))
     }
 
     override func tearDown() async throws {
@@ -114,7 +114,7 @@ final class DeleteMemoryToolTests: XCTestCase {
         // Given
         let exactItem = MemoryItem(content: "iOS")
         let substringItem = MemoryItem(content: "iOS development tools")
-        mockMemoryManager.items = [exactItem, substringItem]
+        mockMemoryManager.items = [substringItem, exactItem]
         let arguments = #"{"content": "iOS"}"#
 
         // When
@@ -122,6 +122,17 @@ final class DeleteMemoryToolTests: XCTestCase {
 
         // Then
         XCTAssertEqual(mockMemoryManager.deletedId, exactItem.id)
+    }
+
+    func test_execute_multipleSubstrings_deletesFirstStoredMatchRegardlessOfCreationDate() async throws {
+        let first = MemoryItem(content: "Swift developer", createdAt: .distantPast)
+        let second = MemoryItem(content: "Swift projects", createdAt: .now)
+        mockMemoryManager.items = [first, second]
+
+        _ = try await sut.execute(arguments: #"{"content": "  SWIFT  "}"#)
+
+        XCTAssertEqual(mockMemoryManager.deletedId, first.id)
+        XCTAssertEqual(mockMemoryManager.items, [second])
     }
 
     func test_execute_caseInsensitiveMatching() async throws {

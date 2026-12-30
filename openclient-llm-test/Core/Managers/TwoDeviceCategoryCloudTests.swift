@@ -123,6 +123,31 @@ final class TwoDeviceProfileCloudTests: XCTestCase {
 
 @MainActor
 final class TwoDeviceMemoryCloudTests: XCTestCase {
+    func test_memoryTools_saveThenDelete_propagatesToSecondDeviceWithoutResurrection() async throws {
+        // Given
+        let harness = try TwoDeviceCloudHarness()
+        let first = ManageMemoryUseCase(manager: harness.deviceA.memory, notificationCenter: NotificationCenter())
+        let second = ManageMemoryUseCase(manager: harness.deviceB.memory, notificationCenter: NotificationCenter())
+        let context = GetMemoryContextUseCase(manager: harness.deviceB.memory)
+        let arguments = #"{"content":"Shared fact"}"#
+
+        // When
+        _ = try await SaveMemoryTool(manageMemoryUseCase: first).execute(arguments: arguments)
+        try await second.synchronize()
+        let stored = try XCTUnwrap(second.load().first)
+        XCTAssertEqual(stored.source, .model)
+        XCTAssertEqual(context.execute(), "## Memory\n- Shared fact")
+
+        _ = try await DeleteMemoryTool(manageMemoryUseCase: first).execute(arguments: arguments)
+        try await second.synchronize()
+        try await first.synchronize()
+
+        // Then
+        XCTAssertTrue(first.load().isEmpty)
+        XCTAssertTrue(second.load().isEmpty)
+        XCTAssertEqual(context.execute(), "")
+    }
+
     func test_synchronize_disjointItemsAndSameRecordConflict_convergesDeterministically() async throws {
         // Given
         let harness = try TwoDeviceCloudHarness()

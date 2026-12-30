@@ -6,7 +6,6 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
-import Combine
 import SwiftUI
 import TipKit
 
@@ -36,50 +35,33 @@ struct ChatView: View {
 
     private let conversationInput: ChatConversationInput?
     var isPrivateChat: Bool
-    var shareItem: ShareExtensionItem?
-    var urlSchemeText: String?
     var onConversationUpdated: (() -> Void)?
     var onForkCreated: ((Conversation) -> Void)?
-    var onShareItemProcessed: (() -> Void)?
-    var onURLSchemeTextProcessed: (() -> Void)?
     var isMenuBarPresentation: Bool
     var presentsMCPAuthorization: Bool
-    private let appReviewManager: AppReviewManagerProtocol
 
     // MARK: - Init
 
     init(
         conversation: Conversation? = nil,
-        initialFolderID: UUID? = nil,
         isPrivateChat: Bool = false,
-        shareItem: ShareExtensionItem? = nil,
-        urlSchemeText: String? = nil,
-        appReviewManager: AppReviewManagerProtocol = AppReviewManager(),
         isMenuBarPresentation: Bool = false,
         presentsMCPAuthorization: Bool = true,
         viewModel: ChatViewModel? = nil,
         onConversationUpdated: (() -> Void)? = nil,
-        onForkCreated: ((Conversation) -> Void)? = nil,
-        onShareItemProcessed: (() -> Void)? = nil,
-        onURLSchemeTextProcessed: (() -> Void)? = nil
+        onForkCreated: ((Conversation) -> Void)? = nil
     ) {
-        _viewModel = State(initialValue: viewModel ?? ChatViewModel(
-            conversation: conversation,
-            initialFolderID: shareItem == nil && urlSchemeText == nil && !isMenuBarPresentation ? initialFolderID : nil,
-            isPrivateChat: isPrivateChat,
-            skills: .shared
+        _viewModel = State(initialValue: viewModel ?? (
+            isPrivateChat
+                ? ChatViewModel(conversation: conversation, isPrivateChat: true, skills: .shared)
+                : .standalone(conversation: conversation, skills: .shared)
         ))
         conversationInput = conversation.map(ChatConversationInput.init)
         self.isPrivateChat = isPrivateChat
-        self.shareItem = shareItem
-        self.urlSchemeText = urlSchemeText
-        self.appReviewManager = appReviewManager
         self.isMenuBarPresentation = isMenuBarPresentation
         self.presentsMCPAuthorization = presentsMCPAuthorization
         self.onConversationUpdated = onConversationUpdated
         self.onForkCreated = onForkCreated
-        self.onShareItemProcessed = onShareItemProcessed
-        self.onURLSchemeTextProcessed = onURLSchemeTextProcessed
     }
 
     // MARK: - View
@@ -91,6 +73,7 @@ struct ChatView: View {
             compact: isMenuBarPresentation,
             isEnabled: presentsMCPAuthorization
         )
+        .environment(viewModel)
 #else
         iOSBody.mcpToolAuthorizationPresentation(
             viewModel: viewModel,
@@ -187,23 +170,13 @@ private extension ChatView {
             viewModel.onConversationUpdated = onConversationUpdated
             viewModel.onForkCreated = onForkCreated
             viewModel.send(.viewAppeared)
-            await processShareItemIfNeeded(
-                viewModel: viewModel,
-                shareItem: shareItem,
-                onShareItemProcessed: onShareItemProcessed
-            )
-            await processURLSchemeTextIfNeeded(
-                viewModel: viewModel,
-                urlSchemeText: urlSchemeText,
-                onURLSchemeTextProcessed: onURLSchemeTextProcessed
-            )
         }
         .onChange(of: conversationInput?.revision) {
             if let conversation = conversationInput?.conversation {
                 viewModel.send(.conversationLoaded(conversation))
             }
         }
-        .onDisappear(perform: handleViewDisappeared)
+        .onDisappear { viewModel.send(.viewDisappeared) }
     }
 #endif
 
@@ -280,23 +253,13 @@ private extension ChatView {
             viewModel.onConversationUpdated = onConversationUpdated
             viewModel.onForkCreated = onForkCreated
             viewModel.send(.viewAppeared)
-            await processShareItemIfNeeded(
-                viewModel: viewModel,
-                shareItem: shareItem,
-                onShareItemProcessed: onShareItemProcessed
-            )
-            await processURLSchemeTextIfNeeded(
-                viewModel: viewModel,
-                urlSchemeText: urlSchemeText,
-                onURLSchemeTextProcessed: onURLSchemeTextProcessed
-            )
         }
         .onChange(of: conversationInput?.revision) {
             if let conversation = conversationInput?.conversation {
                 viewModel.send(.conversationLoaded(conversation))
             }
         }
-        .onDisappear(perform: handleViewDisappeared)
+        .onDisappear { viewModel.send(.viewDisappeared) }
         .imagePicker(isPresented: $showImagePicker) { images in
             viewModel.send(.imagesSelected(images))
         }
@@ -326,7 +289,14 @@ private extension ChatView {
                         viewModel.refreshSkills()
                     },
                     hasAccess: { canPresentSkills(for: presentation.id) },
-                    onSelect: { viewModel.selectSkill($0) }
+                    selectedIDs: Set(viewModel.selectedSkills.map(\.id)),
+                    onSelect: { skill, selected in
+                        if selected {
+                            viewModel.selectSkill(skill)
+                        } else {
+                            viewModel.removeSkill(skill)
+                        }
+                    }
                 )
             }
             .modifier(ChatDropModifier(
@@ -348,11 +318,7 @@ private extension ChatView {
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { viewModel.flushDraft() }
             }
-            .onReceive(
-                NotificationCenter.default.publisher(for: .chatDraftsDidChange).receive(on: DispatchQueue.main)
-            ) { notification in
-                viewModel.refreshDraft(for: notification.object as? UUID)
-            }
+            .task(id: ObjectIdentifier(viewModel)) { await viewModel.observeDraftChanges() }
     }
 
     func composer(_ loadedState: ChatViewModel.LoadedState) -> some View {
@@ -384,7 +350,7 @@ private extension ChatView {
                     showActions = false
                 },
                 enabledSkills: canUseSkills ? enabledSkills(in: loadedState) : nil,
-                selectedSkill: canUseSkills ? viewModel.selectedSkill : nil,
+                selectedSkills: canUseSkills ? viewModel.selectedSkills : [],
                 isPreparingSkill: viewModel.isPreparingSkill,
                 onSkillsButtonTapped: {
                     guard canPresentSkills(for: chatID) else { return }
@@ -395,6 +361,10 @@ private extension ChatView {
                 onSelectSkill: { skill, prefix in
                     guard canPresentSkills(for: chatID) else { return }
                     viewModel.selectSkill(skill, replacingPrefix: prefix)
+                },
+                onRemoveSkill: { skill in
+                    guard canPresentSkills(for: chatID) else { return }
+                    viewModel.removeSkill(skill)
                 },
                 showActions: $showActions,
                 showImageFilePicker: $showImageFilePicker
@@ -417,11 +387,6 @@ private extension ChatView {
         let skills = viewModel.skills
         guard !current.isStreaming, !skills.isLoading, skills.errorMessage == nil else { return [] }
         return skills.enabled
-    }
-
-    func handleViewDisappeared() {
-        viewModel.send(.viewDisappeared)
-        appReviewManager.requestReview()
     }
 
     // MARK: - Menu Content

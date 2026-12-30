@@ -26,7 +26,7 @@ final class ModelsViewModelSTTTests: XCTestCase {
         mockSettingsManager = MockSettingsManager()
         sut = ModelsViewModel(
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
     }
 
@@ -200,7 +200,7 @@ final class ModelsViewModelSTTTests: XCTestCase {
         sut = ModelsViewModel(
             state: .loaded(.init()),
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
 
         // When
@@ -223,7 +223,7 @@ final class ModelsViewModelSTTTests: XCTestCase {
         sut = ModelsViewModel(
             state: .loaded(.init(models: [sttModel], selectedSTTModelId: sttModel.id)),
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
 
         // When
@@ -246,7 +246,7 @@ final class ModelsViewModelSTTTests: XCTestCase {
         sut = ModelsViewModel(
             state: .loaded(.init(models: [sttModel], selectedSTTModelId: sttModel.id)),
             fetchModelsUseCase: mockFetchModels,
-            settingsManager: mockSettingsManager
+            preferences: .make(settings: mockSettingsManager)
         )
 
         // When

@@ -8,7 +8,16 @@
 
 import Foundation
 
-nonisolated struct ChatDraftStore: Sendable {
+nonisolated protocol ChatDraftStoreProtocol: Sendable {
+    func record(for conversationId: UUID) throws -> ChatDraftRecord?
+    func save(
+        text: String, for conversationId: UUID, parentRevision: Date,
+        matchingRevision: Date?, replacingSubmittedRevision: Date?
+    ) throws
+    func changes() -> any AsyncSequence<UUID?, Never>
+}
+
+nonisolated struct ChatDraftStore: ChatDraftStoreProtocol {
     typealias Snapshot = [UUID: ChatDraftRecord]
 
     struct Removal: Codable, Equatable, Sendable {
@@ -42,6 +51,10 @@ nonisolated struct ChatDraftStore: Sendable {
 
     func record(for conversationId: UUID) throws -> ChatDraftRecord? {
         try snapshot()[conversationId]
+    }
+
+    func changes() -> any AsyncSequence<UUID?, Never> {
+        notificationCenter.notifications(named: .chatDraftsDidChange).map { $0.object as? UUID }
     }
 
     func save(

@@ -6,7 +6,20 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
-import Foundation
+import SwiftUI
+import UniformTypeIdentifiers
+
+nonisolated struct ConversationTransfer: Transferable {
+    let filename: String
+    let export: @MainActor @Sendable () throws -> Data
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .json) { item in
+            try await item.export()
+        }
+        .suggestedFileName { $0.filename }
+    }
+}
 
 extension ConversationListView {
     // MARK: - Export
@@ -24,16 +37,13 @@ extension ConversationListView {
         return String(localized: "New Chat")
     }
 
-    func exportURL(for conversation: Conversation) -> URL? {
-        guard let data = try? ExportConversationUseCase().execute(conversation) else { return nil }
+    func transfer(for conversation: Conversation) -> ConversationTransfer {
         let raw = conversationTitle(conversation)
         let sanitized = raw
             .replacingOccurrences(of: "[\\\\/:*?\"<>|]", with: "_", options: .regularExpression)
             .prefix(50)
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent(String(sanitized))
-            .appendingPathExtension("json")
-        try? data.write(to: url)
-        return url
+        return ConversationTransfer(filename: "\(sanitized).json") { [viewModel] in
+            try viewModel.exportConversation(conversation)
+        }
     }
 }

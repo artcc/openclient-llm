@@ -6,18 +6,8 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Combine
 import Foundation
-
-@MainActor
-protocol DeviceChatModels: AnyObject {
-    var readyModels: [LLMModel] { get }
-    func refresh() async
-    func beginUse(_ modelID: String) -> Bool
-    func endUse(_ modelID: String)
-    func directory(for modelID: String) -> URL?
-}
-
-extension DeviceModelManager: DeviceChatModels {}
 
 extension LLMModel {
     var isChatChoice: Bool {
@@ -66,7 +56,7 @@ extension ChatViewModel {
     func resolveInitialSelection(in current: inout LoadedState) {
         current.resolveSelection(
             preferred: getChatPreferencesUseCase.getSelectedModelId(),
-            requiresSelection: settingsManager.requiresModelSelection
+            requiresSelection: getChatPreferencesUseCase.requiresModelSelection
         )
     }
 
@@ -78,22 +68,16 @@ extension ChatViewModel {
     }
 
     func observeDeviceModels() {
-        deviceResetObserver = NotificationCenter.default.addObserver(
-            forName: .deviceModelsWillReset, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, case .loaded(let current) = self.state, current.isDeviceChat else { return }
-                self.cancelActiveStreaming(shouldPersist: false)
-                self.setServerTools(nil)
-            }
-        }
-        let changes = NotificationCenter.default.notifications(named: .deviceModelsDidChange)
-        deviceObservationTask = Task { [weak self] in
-            for await _ in changes {
-                guard let self else { return }
-                updateDeviceModels()
-            }
-        }
+        // Reset must interrupt the turn synchronously. Catalog updates can arrive during reservation.
+        manageDeviceModelsUseCase.willReset.sink { [weak self] in
+            guard let self, case .loaded(let current) = self.state, current.isDeviceChat else { return }
+            self.cancelActiveStreaming(shouldPersist: false)
+            self.setServerTools(nil)
+        }.store(in: &deviceModelObservers)
+        manageDeviceModelsUseCase.availabilityChanges
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.updateDeviceModels() }
+            .store(in: &deviceModelObservers)
     }
 
     func publishInitialState(models: [LLMModel], localOnly: Bool = false, error: String? = nil) {
@@ -103,16 +87,20 @@ extension ChatViewModel {
         pendingConversation = nil
         restoreDraft(in: &current)
         state = .loaded(current)
+        if let input = consumeChatInputUseCase?.consume(for: current.chatID) {
+            applySharedInput(input)
+        }
         if error != nil { scheduleErrorDismiss() }
     }
 
-    func resumeDeviceDraft() -> Bool {
-        guard case .loaded(let current) = state, current.isDeviceChat, current.messages.isEmpty,
-              !composerText.isEmpty || !current.pendingAttachments.isEmpty else { return false }
-        // A new chat has no durable draft yet. Refresh availability without replacing its composer or route.
-        Task { [deviceModels] in await deviceModels.refresh() }
+    func resumeDraft() -> Bool {
+        guard case .loaded(let current) = state,
+              (current.messages.isEmpty && !composerText.isEmpty) || !current.pendingAttachments.isEmpty
+        else { return false }
+        // New chats and pending attachments have no durable draft yet.
+        Task { [manageDeviceModelsUseCase] in await manageDeviceModelsUseCase.refresh() }
         updateDeviceModels()
-        reloadServerCatalogForDeviceChat()
+        reloadServerCatalog()
         return true
     }
 
@@ -120,27 +108,39 @@ extension ChatViewModel {
         if !current.isDeviceChat {
             refreshMCPTools()
         } else if loadTask == nil, current.modelCatalogScope != nil || fetchModelsUseCase.isConfigured,
-                  current.modelCatalogScope != settingsManager.getMCPAuthorizationScope() {
-            reloadServerCatalogForDeviceChat()
+                  current.modelCatalogScope != preferences.identity.scope {
+            reloadServerCatalog()
         }
     }
 
-    func reloadServerCatalogForDeviceChat() {
-        setServerTools(nil)
+    func reloadServerCatalog() {
+        guard case .loaded(let previous) = state else { return }
+        if previous.isDeviceChat {
+            setServerTools(nil)
+        } else {
+            cancelActiveStreaming()
+            resetSkillSelection()
+        }
+        cancelMCPDiscovery()
         stopSpeaking()
-        cancelRecording()
-        guard case .loaded(var current) = state, current.isDeviceChat else { return }
+        if previous.recordingContext?.audioModelID != LLMModel.appleSpeechRecognition.id {
+            cancelRecording()
+        }
+        guard case .loaded(var current) = state else { return }
+        if !current.isDeviceChat { current.selectedModel = nil }
         current.availableModels.removeAll { !$0.isOnDevice }
         current.modelCatalogScope = nil
         current.ttsModelId = nil
         current.transcriptionModelId = resolveAudioModelIdsUseCase.execute(from: []).transcriptionModelId
+        current.mcpToolsError = nil
+        clearMCPTools(scope: "", in: &current)
         state = .loaded(current)
         loadTask?.cancel()
         loadTask = Task { await fetchAndBuildServerCatalog() }
     }
 
     func mergeServerCatalog(_ models: [LLMModel], scope: String, error: String?, into current: inout LoadedState) {
-        current.availableModels = models.filter(\.isChatChoice) + deviceModels.readyModels
+        current.availableModels = models.filter(\.isChatChoice) + manageDeviceModelsUseCase.readyModels
         current.modelCatalogScope = scope
         if current.selectedModel == nil && !current.isDeviceChat {
             resolveInitialSelection(in: &current)
@@ -160,14 +160,14 @@ extension ChatViewModel {
             publishLocalCatalogIfReady()
             return
         }
-        let local = deviceModels.readyModels
+        let local = manageDeviceModelsUseCase.readyModels
         current.availableModels = current.availableModels.filter { !$0.isOnDevice } + local
         if !current.isStreaming, current.isDeviceChat,
            let id = current.unavailableDeviceID ?? current.selectedModel?.id {
             let previous = current.selectedModel
             current.selectedModel = local.first { $0.id == id }
             current.unavailableDeviceID = current.selectedModel == nil ? id : nil
-            if current.messages.isEmpty && settingsManager.requiresModelSelection {
+            if current.messages.isEmpty && getChatPreferencesUseCase.requiresModelSelection {
                 current.resolveSelection(preferred: nil, requiresSelection: true)
             }
             if current.deviceToolConsent != nil,
@@ -187,14 +187,8 @@ extension ChatViewModel {
     func serverToolOffer(for current: LoadedState) -> DeviceToolConsent? {
         guard let model = current.selectedModel, model.isOnDevice,
               model.capabilities.contains(.functionCalling),
-              let scope = current.modelCatalogScope, !scope.isEmpty,
-              scope == settingsManager.getMCPAuthorizationScope(),
-              let url = URLComponents(string: settingsManager.getServerBaseURL().trimmingCharacters(
-                  in: .whitespacesAndNewlines
-              )),
-              let scheme = url.scheme?.lowercased(), ["https", "http"].contains(scheme),
-              let host = url.host, !host.isEmpty else { return nil }
-        let server = "\(scheme)://\(host)" + (url.port.map { ":\($0)" } ?? "")
+              let scope = current.modelCatalogScope,
+              let server = preferences.identity.origin(for: .tools, scope: scope) else { return nil }
         return DeviceToolConsent(chatID: current.chatID, modelID: model.id, scope: scope, server: server)
     }
 
@@ -216,13 +210,13 @@ extension ChatViewModel {
         }
         guard case .loaded(var current) = state else { return }
         current.deviceToolConsent = consent
-        current.isWebSearchToolConfigured = !settingsManager.getWebSearchToolName().isEmpty
+        current.isWebSearchToolConfigured = !preferences.search.name.isEmpty
         current.isLoadingMCPTools = false
         // Tool availability closures recheck the live chat while estimating the updated context.
         state = .loaded(current)
         clearMCPTools(scope: "", in: &current)
         state = .loaded(current)
-        LogManager.info("On-device chat server tools enabled=\(consent != nil)")
+        log(.init(.info, "On-device chat server tools enabled=\(consent != nil)"))
         if consent != nil {
             refreshMCPTools()
             refreshSkills()
@@ -232,11 +226,11 @@ extension ChatViewModel {
     func canUseDeviceImages(in current: LoadedState) -> Bool {
         guard current.isDeviceChat, allowsServerTools(in: current) else { return false }
         return current.availableModels.contains { model in
-            (model.isVisionSpecialist && settingsManager.getIsBuiltInToolEnabled(.analyzeImages)
-                && model.id == settingsManager.getSelectedVisionModelId())
+            (model.isVisionSpecialist && preferences.builtIns.isEnabled(.analyzeImages)
+                && model.id == preferences.images.visionID)
                 || (model.mode == .imageGeneration && model.supportsNativeVision
-                    && settingsManager.getIsBuiltInToolEnabled(.editImage)
-                    && model.id == settingsManager.getSelectedImageGenerationModelId())
+                    && preferences.builtIns.isEnabled(.editImage)
+                    && model.id == preferences.images.generationID)
         }
     }
 
@@ -252,33 +246,61 @@ extension ChatViewModel {
         return false
     }
 
+    struct ReservedModel {
+        let model: LLMModel
+        let serverScope: String?
+    }
+
     // Reserve the engine synchronously, before mutating drafts or replacing a previous response.
-    func reserveModel(_ model: LLMModel, in current: LoadedState, sendingDraft: Bool = false) -> Bool {
-        guard model.isOnDevice else { return !LLMModel.isDeviceID(model.id) }
-        guard !current.isStreaming, activeAssistantMessageId == nil, deviceModels.readyModels.contains(model),
-              deviceModels.beginUse(model.id) else {
-            LogManager.warning("On-device model reservation rejected engine=\(model.providerName)")
+    func reserveModel(_ model: LLMModel, in current: LoadedState, sendingDraft: Bool = false) -> ReservedModel? {
+        guard model.isOnDevice else {
+            guard !LLMModel.isDeviceID(model.id) else { return nil }
+            let scope = preferences.identity.scope
+            if model.mode != .imageGeneration, model.capabilities.contains(.functionCalling), scope.isEmpty {
+                var update = current
+                update.errorMessage = String(localized: "Server tools require access to secure storage.")
+                state = .loaded(update)
+                scheduleErrorDismiss()
+                return nil
+            }
+            if let catalogScope = current.modelCatalogScope, scope != catalogScope {
+                reloadServerCatalog()
+                return nil
+            }
+            if !sendingDraft { provisionalTurn = TurnCheckpoint(original: current, sendingDraft: false) }
+            return ReservedModel(model: model, serverScope: scope)
+        }
+        guard !current.isStreaming, activeAssistantMessageId == nil, manageDeviceModelsUseCase.reserve(model) else {
+            log(.init(.warning, "On-device model reservation rejected engine=\(model.providerName)"))
             var update = current
             update.errorMessage = String(
                 localized: "The on-device model is busy or unavailable. Check Models and retry."
             )
             state = .loaded(update)
             scheduleErrorDismiss()
-            return false
+            return nil
         }
-        deviceTurn = DeviceTurn(original: current, sendingDraft: sendingDraft)
-        return true
+        provisionalTurn = TurnCheckpoint(original: current, sendingDraft: sendingDraft)
+        return ReservedModel(model: model, serverScope: nil)
     }
 }
 
 extension ChatViewModel {
-    // Keep a copy-on-write checkpoint until inference accepts the prompt or a tool starts.
-    struct DeviceTurn {
+    // Keep the original transcript until remote dispatch or local engine acceptance.
+    struct TurnCheckpoint {
         let original: LoadedState
         let sendingDraft: Bool
         var provisionalIDs: Set<UUID> = []
         var edit: RejectedEdit?
         var hasProvisionalText = false
+
+        func restoreImageReservation(in current: inout LoadedState) {
+            // A native regeneration can clear the prior user message's billable reservation.
+            guard !sendingDraft, edit == nil,
+                  let index = original.messages.lastIndex(where: { $0.role == .user }) else { return }
+            current.messages[index].imageGenerationAttempted = original.messages[index].imageGenerationAttempted
+            current.messages[index].imageOperationAttempted = original.messages[index].imageOperationAttempted
+        }
 
         func restoreSummary(in current: inout LoadedState) {
             if let cursor = original.conversation?.contextSummaryCursorMessageId,
@@ -298,23 +320,23 @@ extension ChatViewModel {
     }
 
     func updateDeviceTurn(for event: AgentEvent) {
-        guard deviceTurn != nil else { return }
+        guard provisionalTurn != nil else { return }
         // A tool-call marker can invalidate preceding text before the call is validated.
         switch event {
         case .token(let text), .reasoning(let text):
-            if !text.isEmpty { deviceTurn?.hasProvisionalText = true }
+            if !text.isEmpty { provisionalTurn?.hasProvisionalText = true }
         case .responseDiscarded:
-            deviceTurn?.hasProvisionalText = false
+            provisionalTurn?.hasProvisionalText = false
         case .usage, .promptUsage:
             break
         case .completed, .toolCallStarted, .toolCallCompleted, .transcriptAppended, .image, .generatedImage:
-            deviceTurn = nil
+            provisionalTurn = nil
         }
     }
 
-    func restoreRejectedDeviceTurn(in current: inout LoadedState, keepSentMessage: Bool = false) {
-        guard let turn = deviceTurn, current.chatID == turn.original.chatID else { return }
-        deviceTurn = nil
+    func restoreRejectedTurn(in current: inout LoadedState, keepSentMessage: Bool = false) {
+        guard let turn = provisionalTurn, current.chatID == turn.original.chatID else { return }
+        provisionalTurn = nil
         guard !turn.hasProvisionalText else { return }
         if turn.sendingDraft, keepSentMessage || hasNewerDraft(in: &current, since: turn.original) {
             // Cancellation can close the composer. Retain the sent message and its attachments together.
@@ -334,12 +356,13 @@ extension ChatViewModel {
             restored.isFavourite = live[message.id]?.isFavourite ?? message.isFavourite
             return restored
         } + concurrent
+        turn.restoreImageReservation(in: &current)
         if let edit = turn.edit { current.rejectedEdit = edit }
         turn.restoreSummary(in: &current)
         if original.conversation == nil && concurrent.isEmpty { current.conversation = nil }
         guard turn.sendingDraft else { return }
-        if let name = activeSkillRun?.manual?.name, allowsServerTools(in: current), skills.isCurrent {
-            selectedSkill = skills.enabled.first { $0.name == name }
+        if let run = activeSkillRun, allowsServerTools(in: current), skills.isCurrent {
+            selectedSkills = run.restorableSelection
         }
         if original.conversation?.title.isEmpty == true && concurrent.isEmpty { current.conversation?.title = "" }
         current.inputText = original.inputText

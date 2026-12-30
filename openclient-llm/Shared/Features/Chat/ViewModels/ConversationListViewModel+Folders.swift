@@ -71,7 +71,7 @@ extension ConversationListViewModel {
     }
 
     func retryLoadingFolders() {
-        Task { await reloadFolders() }
+        runUntilReset { [self] in await reloadFolders() }
     }
 
     func activateRow(_ conversation: Conversation) {
@@ -90,7 +90,7 @@ extension ConversationListViewModel {
         let id = UUID()
         folderLoadID = id
         do {
-            let snapshot = try await folderRepository.load()
+            let snapshot = try await manageFoldersUseCase.load()
             guard folderLoadID == id, case .loaded(var loaded) = state else { return }
             loaded.folders = snapshot.folders.sorted {
                 let order = $0.name.localizedStandardCompare($1.name)
@@ -125,35 +125,42 @@ extension ConversationListViewModel {
         guard !isSavingFolderChange else { return nil }
         isSavingFolderChange = true
         let originalScope = requestedScope
-        return Task {
-            defer { isSavingFolderChange = false }
+        return runUntilReset(onFinish: { self.isSavingFolderChange = false }, { [self] in
             do {
-                switch change {
-                case .create(let name, let ids):
-                    try await createFolder(name: name, moving: ids, originalScope: originalScope)
-                case .rename(let id, let name):
-                    try await folderRepository.rename(id, name: name)
-                case .delete(let id):
-                    try await folderRepository.delete(id)
-                case .move(let ids, let destination):
-                    try await folderRepository.move(ids, to: destination)
-                    moveSelection = nil
-                }
+                try await applyFolderChange(change, originalScope: originalScope)
+                try Task.checkCancellation()
                 folderIssue = nil
                 await reloadFolders()
             } catch is CancellationError {
                 return
             } catch let issue as FolderIssue {
+                guard !Task.isCancelled else { return }
                 await reloadFolders()
-                folderIssue = issue
+                if !Task.isCancelled { folderIssue = issue }
             } catch {
-                folderIssue = .saving
+                if !Task.isCancelled { folderIssue = .saving }
             }
+        })
+    }
+
+    private func applyFolderChange(_ change: FolderChange, originalScope: ConversationFolderScope) async throws {
+        switch change {
+        case .create(let name, let ids):
+            try await createFolder(name: name, moving: ids, originalScope: originalScope)
+        case .rename(let id, let name):
+            try await manageFoldersUseCase.rename(id, name: name)
+        case .delete(let id):
+            try await manageFoldersUseCase.delete(id)
+        case .move(let ids, let destination):
+            try await manageFoldersUseCase.move(ids, to: destination)
+            try Task.checkCancellation()
+            moveSelection = nil
         }
     }
 
     private func createFolder(name: String, moving ids: [UUID], originalScope: ConversationFolderScope) async throws {
-        let folder = try await folderRepository.create(name: name)
+        let folder = try await manageFoldersUseCase.create(name: name)
+        try Task.checkCancellation()
         guard !ids.isEmpty else {
             if originalScope == requestedScope {
                 setFolderScope(.folder(folder.id))
@@ -161,7 +168,8 @@ extension ConversationListViewModel {
             return
         }
         do {
-            try await folderRepository.move(ids, to: folder.id)
+            try await manageFoldersUseCase.move(ids, to: folder.id)
+            try Task.checkCancellation()
             moveSelection = nil
         } catch is CancellationError {
             throw CancellationError()

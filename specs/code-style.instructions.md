@@ -55,10 +55,16 @@ applyTo: "**/*.swift"
 - Localize every user-facing source string. Write source strings in English.
 - Use `String(localized:)` when an API requires `String`; localized literals are appropriate for APIs accepting
   `LocalizedStringKey` or `LocalizedStringResource`.
-- Do not edit `Localizable.xcstrings` manually; translations are maintained separately by the project author.
+- For `Localizable.xcstrings`, follow the translation and verification rules in
+  [Accessibility And Localization](design-ui.instructions.md#accessibility-and-localization).
 
 ## Dependencies
 
+- Follow [Dependency boundaries](architecture.instructions.md#dependency-boundaries). Name the operation, protocol and
+  injected property consistently: `ManageAppIconUseCase`, `ManageAppIconUseCaseProtocol`, `manageAppIconUseCase`.
+- Store injected dependencies as immutable properties with the narrowest access needed by the type and its extensions.
+  A ViewModel initializer may default a UseCase parameter to its concrete implementation, e.g.
+  `manageAppIconUseCase: ManageAppIconUseCaseProtocol = ManageAppIconUseCase()`.
 - Do not add or update packages without explicit user permission.
 - Read the dependency set and versions from the Xcode project or package manifest rather than maintaining a duplicate list
   in documentation.

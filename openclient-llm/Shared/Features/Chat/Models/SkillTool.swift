@@ -42,10 +42,10 @@ nonisolated struct SkillToolState: Sendable {
     var activePaths: [String: [String]] = [:]
     var reads = Set<SkillToolRequest>()
 
-    init(loader: any SkillToolLoading, catalog: [SkillToolCandidate], manual: ActivatedSkill? = nil) {
+    init(loader: any SkillToolLoading, catalog: [SkillToolCandidate], manual: [ActivatedSkill] = []) {
         self.loader = loader
         self.catalog = catalog
-        if let manual { activePaths[manual.name] = manual.paths }
+        for skill in manual { activePaths[skill.name] = skill.paths }
     }
 
     @MainActor var operations: [SkillTool.Operation] {

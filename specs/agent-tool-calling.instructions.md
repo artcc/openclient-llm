@@ -57,8 +57,11 @@ description: "Use when changing automatic agent routing, tool registration, tool
 - A presentable response may contain text, reasoning, or native images. Emit `.completed` only after such a final response.
 - The agent has a bounded active-time budget, extended only for image generation or editing. Pause it while MCP approval is
   pending. Cancellation must terminate model requests, authorization, tool work, and stale event publication.
-- Capture the endpoint/credential authorization scope, including custom server headers, for a run. Revalidate it around
-  every model or tool request and cancel the run when server configuration changes.
+- Require a nonempty authorization scope for remote agents and delegated image tools. Capture it before changing the
+  transcript, revalidate it around compaction and every model or tool request, and cancel affected runs when the
+  endpoint, credentials or headers change. Local-only agents remain available without a server scope.
+- Recheck image tool enablement and specialist eligibility after saving a billable attempt, including for chat-based
+  specialists. Revocation blocks dispatch and preserves the reservation.
 - Capture the existing chat UUID for model and server-backed tool requests, including delegated work. The optional automatic
   chat-ID header follows `litellm-api.instructions.md`; discovery omits it and per-chat values do not change authorization.
 
@@ -66,7 +69,9 @@ description: "Use when changing automatic agent routing, tool registration, tool
 
 - `ToolRegistry` contains eligible built-ins and enabled, currently discovered MCP tools. Advertise the local
   `search_mcp_tools` function instead of the full MCP catalog. Follow `mcp-tool-search.instructions.md` for deferred
-  selection. Execution rechecks availability and configuration; definition order is not part of the contract.
+  selection. Execution rechecks availability and configuration.
+- Sort direct and Skills Hub definitions together by function name for a stable prompt prefix. Append selected MCP
+  definitions sorted by function name after selection, preserving search priority and context budgeting.
 - Register eligible Skills Hub functions independently of MCP under `skills.instructions.md`. They share the same
   agent limits and round budget and cannot grant permission to execute another tool.
 - Built-ins are `get_current_datetime`, `save_memory`, `delete_memory`, `web_search`, `analyze_images`,
@@ -74,12 +79,17 @@ description: "Use when changing automatic agent routing, tool registration, tool
   when advertising and when executing. A built-in enabled after a request cannot execute until advertised in a new round.
 - Memory tools are unavailable in Private Chat. Search and image tools retain the prerequisites defined in their focused
   specifications. Enabling a built-in never bypasses those prerequisites.
+- Both memory tools use `ManageMemoryUseCase`. Save items with model provenance and notify open editors only after a
+  successful mutation. For deletion, match case-insensitively, preferring exact content over a substring. Break ties
+  in storage order, independently of the editor's newest-first display.
 - A registry lookup for an unknown name returns a bounded textual result rather than breaking the transcript.
 
 ## MCP Tools
 
 - Discover servers and tools through the LiteLLM endpoints defined in `litellm-api.instructions.md`, using one captured
   endpoint/credential/header configuration. Discovery failure must not affect ordinary chat.
+- Share accepted discovery results, including failures, with eligible windows in the same scope. Apply only the current
+  published revision. Receiving that result must not trigger another discovery or republish it.
 - Advertise only selected, enabled, non-denied tools from a successful, current discovery scope whose decoded input
   schema has an object root.
   Preserve the raw schema in the definition and validate the constraints represented by the local schema model before
@@ -88,6 +98,10 @@ description: "Use when changing automatic agent routing, tool registration, tool
 - Prefix model-facing MCP names to avoid registry collisions, but send the original server tool name when executing.
 - Permissions are `alwaysAllow`, `ask`, and `deny`, defaulting to `ask`. Batch all approval requests for a model round
   before starting any call. Dismissal denies the batch; cancellation abandons it.
+- For individual and bulk enablement or permission edits in Chat and Settings, require the nonempty scope from the
+  displayed catalog to match both the loaded catalog and the live server authorization scope. Discard stale edits
+  without changing preferences or local state, even if a replacement server uses the same tool IDs. Check each published
+  definition and server status, and merge changes into the latest saved selection, preserving unrelated and hidden IDs.
 - Persist permanent decisions only when the user submits the completed review. Permission identity includes normalized
   endpoint, credential authorization scope, server/tool identity, description, and canonical input schema; any change
   invalidates the old decision.
