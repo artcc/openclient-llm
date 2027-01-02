@@ -1,9 +1,6 @@
 Hi there! We've got some great new features for you in this update.
 
-• Customize your message bubbles in Settings → Appearance. Choose from five colors or pick your own and see a live preview.
-• Choose white or black text, or leave it on Automatic for better contrast. The preview warns you if the text may be hard to read.
-• View Mermaid diagrams directly in chat. Zoom in, share them as images, or switch to the original code to view and copy it.
-• Combine multiple skills in one message. Choose them from Skills in chat or type / to add each one.
+• On macOS, you can now hide or show the OpenClient icon in the menu bar from Settings → Appearance.
 • We’ve also fixed bugs and refined a few details to make the app more reliable in everyday use.
 
 Thanks for your continued support and for helping us build the best possible LLM client together.

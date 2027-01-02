@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Added a Show in Menu Bar switch to Settings → Appearance on macOS to hide or restore the OpenClient icon instantly.
+- Added 14 specialized read-only reviewers to the project’s OpenCode configuration.
+- Added an OpenCode design agent that requires an active Penpot MCP connection and explicit approval for design edits.
 
 ### Changed
 
