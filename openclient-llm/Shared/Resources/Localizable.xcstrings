@@ -1189,71 +1189,6 @@
         }
       }
     },
-    "%lld search tool(s) available on your server." : {
-      "comment" : "A footer that shows the number of search tools available on the user's server. The argument is the number of search tools.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Suchwerkzeug(e) auf Ihrem Server verfügbar."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld διαθέσιμο(α) εργαλείο(α) αναζήτησης στον διακομιστή σας."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld search tool(s) available on your server."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld herramienta(s) de búsqueda disponibles en su servidor."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld outil(s) de recherche disponible(s) sur votre serveur."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld strumento/i di ricerca disponibili sul tuo server."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サーバーに %lld 個の検索ツールが利用可能です。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld zoekhulpmiddel(en) beschikbaar op uw server."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld ferramenta(s) de pesquisa disponíveis no seu servidor."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld sökverktyg tillgängliga på din server."
-          }
-        }
-      }
-    },
     "%lld selected" : {
       "localizations" : {
         "de" : {
@@ -1314,71 +1249,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld valda"
-          }
-        }
-      }
-    },
-    "%lld servers available" : {
-      "comment" : "A label that shows the number of MCP servers available. The argument is the number of servers.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Server verfügbar"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Διαθέσιμοι διακομιστές MCP: %lld"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld servers available"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld servidores disponibles"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld serveurs disponibles"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld server disponibili"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "利用可能なサーバー数：%lld"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld servers beschikbaar"
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld servidores MCP disponíveis"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld tillgängliga servrar"
           }
         }
       }
@@ -1681,71 +1551,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 bilaga"
-          }
-        }
-      }
-    },
-    "1 server available" : {
-      "comment" : "A label that indicates that 1 MCP server is available.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 Server verfügbar"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 διαθέσιμος διακομιστής"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 server available"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 servidor disponible"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 serveur disponible"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 server disponibile"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "利用可能なサーバー 1 台"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 server beschikbaar"
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 servidor disponível"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 server tillgänglig"
           }
         }
       }
@@ -8711,6 +8516,134 @@
         }
       }
     },
+    "Available MCP servers: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verfügbare MCP-Server: %lld"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Διαθέσιμοι διακομιστές MCP: %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available MCP servers: %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servidores MCP disponibles: %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveurs MCP disponibles : %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server MCP disponibili: %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "利用可能なMCPサーバー：%lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschikbare MCP-servers: %lld"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servidores MCP disponíveis: %lld"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tillgängliga MCP-servrar: %lld"
+          }
+        }
+      }
+    },
+    "Available search tools: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verfügbare Suchwerkzeuge: %lld"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Διαθέσιμα εργαλεία αναζήτησης: %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available search tools: %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herramientas de búsqueda disponibles: %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outils de recherche disponibles : %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strumenti di ricerca disponibili: %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "利用可能な検索ツール：%lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschikbare zoekhulpmiddelen: %lld"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ferramentas de pesquisa disponíveis: %lld"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tillgängliga sökverktyg: %lld"
+          }
+        }
+      }
+    },
     "Available to download" : {
       "localizations" : {
         "de" : {
@@ -11030,6 +10963,70 @@
         }
       }
     },
+    "Check the server’s API key." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe den API-Schlüssel des Servers."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Έλεγξε το κλειδί API του διακομιστή."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the server’s API key."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba la clave API del servidor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez la clé API du serveur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlla la chiave API del server."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバーのAPIキーを確認してください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleer de API-sleutel van de server."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifique a chave de API do servidor."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrollera serverns API-nyckel."
+          }
+        }
+      }
+    },
     "Checking download..." : {
       "localizations" : {
         "de" : {
@@ -13156,6 +13153,70 @@
         }
       }
     },
+    "Configure a server to load MCP servers." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richte einen Server ein, um MCP-Server zu laden."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ρύθμισε έναν διακομιστή για να φορτώσεις τους διακομιστές MCP."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure a server to load MCP servers."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura un servidor para cargar los servidores MCP."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurez un serveur pour charger les serveurs MCP."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura un server per caricare i server MCP."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCPサーバーを読み込むには、サーバーを設定してください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stel een server in om MCP-servers te laden."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure um servidor para carregar os servidores MCP."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konfigurera en server för att läsa in MCP-servrar."
+          }
+        }
+      }
+    },
     "Configure a server to load skills." : {
       "localizations" : {
         "de" : {
@@ -13216,6 +13277,134 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Konfigurera en server för att läsa in färdigheter."
+          }
+        }
+      }
+    },
+    "Configure a server to use web search." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richte einen Server für die Websuche ein."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ρύθμισε έναν διακομιστή για αναζήτηση στο διαδίκτυο."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure a server to use web search."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura un servidor para usar la búsqueda web."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurez un serveur pour utiliser la recherche Web."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura un server per usare la ricerca web."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウェブ検索を使うには、サーバーを設定してください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stel een server in om op het web te zoeken."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure um servidor para usar a pesquisa na Web."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konfigurera en server för att använda webbsökning."
+          }
+        }
+      }
+    },
+    "Configure the built-in tools, web search, skills, and MCP servers the assistant can use. Some features require a compatible LiteLLM server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lege fest, welche integrierten Werkzeuge, Websuchfunktionen, Fähigkeiten und MCP-Server der Assistent nutzen kann. Einige Funktionen erfordern einen kompatiblen LiteLLM-Server."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ρύθμισε τα ενσωματωμένα εργαλεία, την αναζήτηση στο διαδίκτυο, τις δεξιότητες και τους διακομιστές MCP που μπορεί να χρησιμοποιεί ο βοηθός. Ορισμένες λειτουργίες απαιτούν συμβατό διακομιστή LiteLLM."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure the built-in tools, web search, skills, and MCP servers the assistant can use. Some features require a compatible LiteLLM server."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura las herramientas integradas, la búsqueda web, las habilidades y los servidores MCP que puede utilizar el asistente. Algunas funciones requieren un servidor LiteLLM compatible."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurez les outils intégrés, la recherche Web, les compétences et les serveurs MCP que l’assistant peut utiliser. Certaines fonctionnalités nécessitent un serveur LiteLLM compatible."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura gli strumenti integrati, la ricerca web, le competenze e i server MCP che l’assistente può utilizzare. Alcune funzioni richiedono un server LiteLLM compatibile."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アシスタントが使える組み込みツール、ウェブ検索、スキル、MCPサーバーを設定します。一部の機能には対応するLiteLLMサーバーが必要です。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stel in welke ingebouwde tools, webzoekfuncties, vaardigheden en MCP-servers de assistent kan gebruiken. Voor sommige functies is een compatibele LiteLLM-server vereist."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configure as ferramentas integradas, a pesquisa na Web, as competências e os servidores MCP que o assistente pode utilizar. Algumas funcionalidades requerem um servidor LiteLLM compatível."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konfigurera de inbyggda verktyg, den webbsökning, de färdigheter och de MCP-servrar som assistenten kan använda. Vissa funktioner kräver en kompatibel LiteLLM-server."
           }
         }
       }
@@ -24118,71 +24307,6 @@
         }
       }
     },
-    "Fetch the list of search tools configured in your LiteLLM server." : {
-      "comment" : "A description of the action to fetch the list of search tools.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rufe die Liste der in deinem LiteLLM-Server konfigurierten Suchwerkzeuge ab."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ανάκτηση της λίστας εργαλείων αναζήτησης που έχουν ρυθμιστεί στον διακομιστή LiteLLM σας."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fetch the list of search tools configured on your LiteLLM server."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obtener la lista de herramientas de búsqueda configuradas en su servidor LiteLLM."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Récupérer la liste des outils de recherche configurés sur votre serveur LiteLLM."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recupera l'elenco degli strumenti di ricerca configurati nel tuo server LiteLLM."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LiteLLMサーバーに設定されている検索ツールの一覧を取得します。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Haal de lijst met zoekhulpmiddelen op die zijn geconfigureerd in uw LiteLLM-server."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obter a lista de ferramentas de pesquisa configuradas no seu servidor LiteLLM."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hämta listan över sökverktyg som är konfigurerade i din LiteLLM-server."
-          }
-        }
-      }
-    },
     "File" : {
       "localizations" : {
         "de" : {
@@ -32120,67 +32244,130 @@
         }
       }
     },
-    "Load Available Tools" : {
-      "comment" : "A button that fetches the list of search tools configured in the user's LiteLLM server.",
+    "Load MCP Servers" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verfügbare Werkzeuge laden"
+            "value" : "MCP-Server laden"
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Φόρτωση Διαθέσιμων Εργαλείων"
+            "value" : "Φόρτωση διακομιστών MCP"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Load Available Tools"
+            "value" : "Load MCP Servers"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cargar herramientas disponibles"
+            "value" : "Cargar servidores MCP"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Charger les outils disponibles"
+            "value" : "Charger les serveurs MCP"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carica strumenti disponibili"
+            "value" : "Carica server MCP"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "利用可能なツールを読み込む"
+            "value" : "MCPサーバーを読み込む"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beschikbare tools laden"
+            "value" : "MCP-servers laden"
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carregar Ferramentas Disponíveis"
+            "value" : "Carregar servidores MCP"
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ladda tillgängliga verktyg"
+            "value" : "Läs in MCP-servrar"
+          }
+        }
+      }
+    },
+    "Load Web Search Tools" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkzeuge für die Websuche laden"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Φόρτωση εργαλείων αναζήτησης στο διαδίκτυο"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load Web Search Tools"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargar herramientas de búsqueda web"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charger les outils de recherche Web"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carica strumenti di ricerca web"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウェブ検索ツールを読み込む"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hulpmiddelen voor webzoeken laden"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregar ferramentas de pesquisa na Web"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läs in verktyg för webbsökning"
           }
         }
       }
@@ -32821,6 +33008,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Laddar instruktioner..."
+          }
+        }
+      }
+    },
+    "Loading MCP servers..." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP-Server werden geladen..."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Φόρτωση διακομιστών MCP..."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading MCP servers..."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando servidores MCP..."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chargement des serveurs MCP..."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caricamento dei server MCP..."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCPサーバーを読み込み中..."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP-servers laden..."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A carregar servidores MCP..."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läser in MCP-servrar..."
           }
         }
       }
@@ -33532,6 +33783,70 @@
         }
       }
     },
+    "Loading web search tools..." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkzeuge für die Websuche werden geladen..."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Φόρτωση εργαλείων αναζήτησης στο διαδίκτυο..."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading web search tools..."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando herramientas de búsqueda web..."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chargement des outils de recherche Web..."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caricamento degli strumenti di ricerca web..."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウェブ検索ツールを読み込み中..."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hulpmiddelen voor webzoeken laden..."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A carregar ferramentas de pesquisa na Web..."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läser in verktyg för webbsökning..."
+          }
+        }
+      }
+    },
     "Loading..." : {
       "comment" : "A loading indicator displayed when fetching search tools.",
       "localizations" : {
@@ -34111,71 +34426,6 @@
         }
       }
     },
-    "Manage the built-in tools OpenClient makes available to the assistant." : {
-      "comment" : "A footer for the Tools section of the settings.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die integrierten Tools verwalten, die OpenClient dem Assistenten zur Verfügung stellt."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Διαχείριση των ενσωματωμένων εργαλείων που το OpenClient διαθέτει στον βοηθό"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Manage the built-in tools available to the assistant through OpenClient."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Administra las herramientas integradas que OpenClient pone a disposición del asistente."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gérer les outils intégrés qu’OpenClient met à la disposition de l’assistant."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gestisci gli strumenti integrati che OpenClient mette a disposizione dell'assistente."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenClientがアシスタントに提供する組み込みツールを管理します。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beheer de ingebouwde tools die OpenClient beschikbaar stelt aan de assistent."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gira as ferramentas integradas que o OpenClient disponibiliza ao assistente."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hantera de inbyggda verktyg som OpenClient gör tillgängliga för assistenten."
-          }
-        }
-      }
-    },
     "Mars" : {
       "comment" : "A name for the icon of the Mars candy.",
       "localizations" : {
@@ -34500,6 +34750,70 @@
         }
       }
     },
+    "MCP is unavailable on this server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP ist auf diesem Server nicht verfügbar."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το MCP δεν είναι διαθέσιμο σε αυτόν τον διακομιστή."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP is unavailable on this server."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP no está disponible en este servidor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP n’est pas disponible sur ce serveur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP non è disponibile su questo server."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このサーバーではMCPを利用できません。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP is niet beschikbaar op deze server."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O MCP não está disponível neste servidor."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP är inte tillgängligt på den här servern."
+          }
+        }
+      }
+    },
     "MCP permissions require access to secure storage." : {
       "comment" : "Error message displayed when MCP permissions are required for secure storage access.",
       "localizations" : {
@@ -34691,6 +35005,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MCP-servrar"
+          }
+        }
+      }
+    },
+    "MCP servers could not be loaded." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP-Server konnten nicht geladen werden."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν ήταν δυνατή η φόρτωση των διακομιστών MCP."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP servers could not be loaded."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido cargar los servidores MCP."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger les serveurs MCP."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile caricare i server MCP."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCPサーバーを読み込めませんでした。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De MCP-servers konden niet worden geladen."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível carregar os servidores MCP."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det gick inte att läsa in MCP-servrarna."
           }
         }
       }
@@ -38629,6 +39007,70 @@
         }
       }
     },
+    "No MCP servers are configured." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine MCP-Server eingerichtet."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν έχουν ρυθμιστεί διακομιστές MCP."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No MCP servers are configured."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay servidores MCP configurados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun serveur MCP n’est configuré."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun server MCP configurato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCPサーバーが設定されていません。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er zijn geen MCP-servers ingesteld."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não há servidores MCP configurados."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inga MCP-servrar har konfigurerats."
+          }
+        }
+      }
+    },
     "No MCP servers configured. Add them in your LiteLLM server's config.yaml." : {
       "comment" : "A message that appears when there are no MCP servers configured.",
       "localizations" : {
@@ -38694,67 +39136,66 @@
         }
       }
     },
-    "No MCP servers loaded. Tap \"Load Available Tools\" to fetch them from your server." : {
-      "comment" : "A label that describes the state when no MCP servers are available.",
+    "No MCP servers loaded." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine MCP-Server geladen. Tippen Sie auf „Verfügbare Tools laden“, um sie von Ihrem Server abzurufen."
+            "value" : "Keine MCP-Server geladen."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Δεν έχουν φορτωθεί MCP διακομιστές. Πατήστε «Φόρτωση Διαθέσιμων Εργαλείων» για να τους λάβετε από τον διακομιστή σας."
+            "value" : "Δεν έχουν φορτωθεί διακομιστές MCP."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No MCP servers loaded. Tap \"Load Available Tools\" to fetch them from your server."
+            "value" : "No MCP servers loaded."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se cargaron servidores MCP. Toca \"Cargar herramientas disponibles\" para obtenerlos de tu servidor."
+            "value" : "No se han cargado servidores MCP."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun serveur MCP chargé. Appuyez sur « Charger les outils disponibles » pour les récupérer depuis votre serveur."
+            "value" : "Aucun serveur MCP chargé."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessun server MCP caricato. Tocca \"Carica Strumenti Disponibili\" per recuperarli dal tuo server."
+            "value" : "Nessun server MCP caricato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MCPサーバーが読み込まれていません。「利用可能なツールを読み込む」をタップしてサーバーから取得してください。"
+            "value" : "MCPサーバーが読み込まれていません。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Geen MCP-servers geladen. Tik op \"Beschikbare tools laden\" om ze van je server op te halen."
+            "value" : "Geen MCP-servers geladen."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhum servidor MCP carregado. Toque em \"Carregar Ferramentas Disponíveis\" para os obter do seu servidor."
+            "value" : "Não foram carregados servidores MCP."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inga MCP-servrar laddade. Tryck på \"Ladda tillgängliga verktyg\" för att hämta dem från din server."
+            "value" : "Inga MCP-servrar har lästs in."
           }
         }
       }
@@ -39083,67 +39524,130 @@
         }
       }
     },
-    "No search tools loaded. Tap \"Load Available Tools\" to fetch them from your server." : {
-      "comment" : "A label that appears when there are no search tools available.",
+    "No search tools are configured." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine Suchwerkzeuge geladen. Tippen Sie auf „Verfügbare Werkzeuge laden“, um sie von Ihrem Server abzurufen."
+            "value" : "Keine Suchwerkzeuge eingerichtet."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Δεν έχουν φορτωθεί εργαλεία αναζήτησης. Πατήστε «Φόρτωση Διαθέσιμων Εργαλείων» για να τα κατεβάσετε από τον διακομιστή σας."
+            "value" : "Δεν έχουν ρυθμιστεί εργαλεία αναζήτησης."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No search tools loaded. Tap \"Load Available Tools\" to fetch them from your server."
+            "value" : "No search tools are configured."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se cargaron herramientas de búsqueda. Toca \"Cargar herramientas disponibles\" para obtenerlas desde tu servidor."
+            "value" : "No hay herramientas de búsqueda configuradas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun outil de recherche chargé. Touchez « Charger les outils disponibles » pour les récupérer depuis votre serveur."
+            "value" : "Aucun outil de recherche n’est configuré."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessuno strumento di ricerca caricato. Tocca \"Carica strumenti disponibili\" per recuperarli dal server."
+            "value" : "Nessuno strumento di ricerca configurato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "検索ツールが読み込まれていません。「利用可能なツールを読み込む」をタップしてサーバーから取得してください。"
+            "value" : "検索ツールが設定されていません。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Geen zoekhulpmiddelen geladen. Tik op \"Beschikbare hulpmiddelen laden\" om ze van uw server op te halen."
+            "value" : "Er zijn geen zoekhulpmiddelen ingesteld."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhuma ferramenta de pesquisa carregada. Toque em \"Carregar Ferramentas Disponíveis\" para as obter do seu servidor."
+            "value" : "Não há ferramentas de pesquisa configuradas."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inga sökverktyg laddade. Tryck på \"Ladda tillgängliga verktyg\" för att hämta dem från din server."
+            "value" : "Inga sökverktyg har konfigurerats."
+          }
+        }
+      }
+    },
+    "No search tools loaded." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Suchwerkzeuge geladen."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν έχουν φορτωθεί εργαλεία αναζήτησης."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No search tools loaded."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han cargado herramientas de búsqueda."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun outil de recherche chargé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuno strumento di ricerca caricato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索ツールが読み込まれていません。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen zoekhulpmiddelen geladen."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foram carregadas ferramentas de pesquisa."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inga sökverktyg har lästs in."
           }
         }
       }
@@ -39272,6 +39776,134 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inga färdigheter är tillgängliga för det här kontot på den konfigurerade servern."
+          }
+        }
+      }
+    },
+    "No skills are available to enable." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Fähigkeiten zum Aktivieren verfügbar."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν υπάρχουν διαθέσιμες δεξιότητες για ενεργοποίηση."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No skills are available to enable."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay habilidades disponibles para activar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune compétence à activer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna competenza disponibile da attivare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有効にできるスキルはありません。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er zijn geen vaardigheden die je kunt inschakelen."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não há competências disponíveis para ativar."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det finns inga färdigheter att aktivera."
+          }
+        }
+      }
+    },
+    "No skills loaded." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Fähigkeiten geladen."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν έχουν φορτωθεί δεξιότητες."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No skills loaded."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han cargado habilidades."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune compétence chargée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna competenza caricata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スキルが読み込まれていません。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen vaardigheden geladen."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foram carregadas competências."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inga färdigheter har lästs in."
           }
         }
       }
@@ -47162,6 +47794,70 @@
         }
       }
     },
+    "Refresh MCP Servers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP-Server aktualisieren"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ανανέωση διακομιστών MCP"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh MCP Servers"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar servidores MCP"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser les serveurs MCP"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiorna server MCP"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCPサーバーを更新"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP-servers vernieuwen"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualizar servidores MCP"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uppdatera MCP-servrar"
+          }
+        }
+      }
+    },
     "Refresh to try loading this MCP server again." : {
       "comment" : "A description of the action to be taken when the user wants to retry loading the MCP server.",
       "localizations" : {
@@ -47227,67 +47923,66 @@
         }
       }
     },
-    "Refresh Tools" : {
-      "comment" : "A button that refreshes the list of search tools.",
+    "Refresh Web Search Tools" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Werkzeuge aktualisieren"
+            "value" : "Werkzeuge für die Websuche aktualisieren"
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ανανέωση Εργαλείων"
+            "value" : "Ανανέωση εργαλείων αναζήτησης στο διαδίκτυο"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Refresh Tools"
+            "value" : "Refresh Web Search Tools"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Actualizar herramientas"
+            "value" : "Actualizar herramientas de búsqueda web"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Actualiser les outils"
+            "value" : "Actualiser les outils de recherche Web"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aggiorna strumenti"
+            "value" : "Aggiorna strumenti di ricerca web"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ツールを更新"
+            "value" : "ウェブ検索ツールを更新"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vernieuw Hulpmiddelen"
+            "value" : "Hulpmiddelen voor webzoeken vernieuwen"
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Atualizar Ferramentas"
+            "value" : "Atualizar ferramentas de pesquisa na Web"
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uppdatera verktyg"
+            "value" : "Uppdatera verktyg för webbsökning"
           }
         }
       }
@@ -48452,134 +49147,6 @@
         }
       }
     },
-    "Requires a LiteLLM server with Skills Hub. Enable skills so the model can use their instructions and resources in the chat." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erfordert einen LiteLLM-Server mit Skills Hub. Aktivieren Sie Skills, damit das Modell deren Anweisungen und Ressourcen im Chat verwenden kann."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Απαιτεί διακομιστή LiteLLM με το Skills Hub. Ενεργοποιήστε τις δεξιότητες, ώστε το μοντέλο να μπορεί να χρησιμοποιεί τις οδηγίες και τους πόρους τους στη συνομιλία."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requires a LiteLLM server with Skills Hub. Enable skills so the model can use their instructions and resources in the chat."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requiere un servidor LiteLLM con Skills Hub. Activa las habilidades para que el modelo pueda usar sus instrucciones y recursos en el chat."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nécessite un serveur LiteLLM avec Skills Hub. Activez les compétences afin que le modèle puisse utiliser leurs instructions et ressources dans le chat."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Richiede un server LiteLLM con Skills Hub. Abilita le competenze affinché il modello possa utilizzare le relative istruzioni e risorse nella chat."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Skills Hubを備えたLiteLLMサーバーが必要です。スキルを有効にすると、モデルがチャットでスキルの指示とリソースを使用できるようになります。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vereist een LiteLLM-server met Skills Hub. Schakel skills in zodat het model de bijbehorende instructies en bronnen in de chat kan gebruiken."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requer um servidor LiteLLM com o Skills Hub. Ative as competências para que o modelo possa utilizar as respetivas instruções e recursos na conversa."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kräver en LiteLLM-server med Skills Hub. Aktivera färdigheter så att modellen kan använda deras instruktioner och resurser i chatten."
-          }
-        }
-      }
-    },
-    "Requires a LiteLLM server. Manage available MCP tools and their execution permissions here or in the chat." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erfordert einen LiteLLM-Server. Verwalten Sie verfügbare MCP-Tools und deren Ausführungsberechtigungen hier oder im Chat."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Απαιτεί διακομιστή LiteLLM. Διαχειριστείτε εδώ ή στη συνομιλία τα διαθέσιμα εργαλεία MCP και τα δικαιώματα εκτέλεσής τους."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requires a LiteLLM server. Manage available MCP tools and their execution permissions here or in the chat."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requiere un servidor LiteLLM. Administra aquí o en el chat las herramientas MCP disponibles y sus permisos de ejecución."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nécessite un serveur LiteLLM. Gérez ici ou dans le chat les outils MCP disponibles et leurs autorisations d’exécution."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Richiede un server LiteLLM. Gestisci qui o nella chat gli strumenti MCP disponibili e le relative autorizzazioni di esecuzione."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LiteLLMサーバーが必要です。利用可能なMCPツールとその実行権限は、こちらまたはチャットで管理できます。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vereist een LiteLLM-server. Beheer hier of in de chat de beschikbare MCP-tools en hun uitvoeringsrechten."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requer um servidor LiteLLM. Gira aqui ou no chat as ferramentas MCP disponíveis e as respetivas permissões de execução."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kräver en LiteLLM-server. Hantera tillgängliga MCP-verktyg och deras körningsbehörigheter här eller i chatten."
-          }
-        }
-      }
-    },
     "Resend" : {
       "comment" : "A button that resends a message.",
       "localizations" : {
@@ -49030,71 +49597,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Återställ köp"
-          }
-        }
-      }
-    },
-    "Results" : {
-      "comment" : "A label displayed in the footer of a settings section.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ergebnisse"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Αποτελέσματα"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Results"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resultados"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Résultats"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Risultati"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "結果"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resultaten"
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resultados"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resultat"
           }
         }
       }
@@ -55727,6 +56229,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aktiverade färdigheter: %1$lld av %2$lld"
+          }
+        }
+      }
+    },
+    "Skills Hub is unavailable on this server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skills Hub ist auf diesem Server nicht verfügbar."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το Skills Hub δεν είναι διαθέσιμο σε αυτόν τον διακομιστή."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skills Hub is unavailable on this server."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skills Hub no está disponible en este servidor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skills Hub n’est pas disponible sur ce serveur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skills Hub non è disponibile su questo server."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このサーバーではSkills Hubを利用できません。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skills Hub is niet beschikbaar op deze server."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Skills Hub não está disponível neste servidor."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skills Hub är inte tillgängligt på den här servern."
           }
         }
       }
@@ -73917,67 +74483,130 @@
         }
       }
     },
-    "Web Search" : {
-      "comment" : "A section of the settings view that allows the user to configure the web search tool.",
+    "Web search is unavailable on this server." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Websuche"
+            "value" : "Die Websuche ist auf diesem Server nicht verfügbar."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Αναζήτηση στο Διαδίκτυο"
+            "value" : "Η αναζήτηση στο διαδίκτυο δεν είναι διαθέσιμη σε αυτόν τον διακομιστή."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Web Search"
+            "value" : "Web search is unavailable on this server."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Búsqueda web"
+            "value" : "La búsqueda web no está disponible en este servidor."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recherche Web"
+            "value" : "La recherche Web n’est pas disponible sur ce serveur."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ricerca Web"
+            "value" : "La ricerca web non è disponibile su questo server."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ウェブ検索"
+            "value" : "このサーバーではウェブ検索を利用できません。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Webzoekfunctie"
+            "value" : "Zoeken op het web is niet beschikbaar op deze server."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pesquisa Web"
+            "value" : "A pesquisa na Web não está disponível neste servidor."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Webbsökning"
+            "value" : "Webbsökning är inte tillgänglig på den här servern."
+          }
+        }
+      }
+    },
+    "Web Results" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webergebnisse"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Αποτελέσματα ιστού"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web Results"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resultados web"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résultats Web"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risultati web"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウェブ検索結果"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webresultaten"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resultados da Web"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webbresultat"
           }
         }
       }
@@ -74107,6 +74736,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Webbsökning är inte konfigurerad"
+          }
+        }
+      }
+    },
+    "Web search tools could not be loaded." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkzeuge für die Websuche konnten nicht geladen werden."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν ήταν δυνατή η φόρτωση των εργαλείων αναζήτησης στο διαδίκτυο."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web search tools could not be loaded."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido cargar las herramientas de búsqueda web."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger les outils de recherche Web."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile caricare gli strumenti di ricerca web."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウェブ検索ツールを読み込めませんでした。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De hulpmiddelen voor webzoeken konden niet worden geladen."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível carregar as ferramentas de pesquisa na Web."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det gick inte att läsa in verktygen för webbsökning."
           }
         }
       }
@@ -75077,6 +75770,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du är en expertprogrammerare. Hjälp till med kod, förklara koncept tydligt, föreslå bästa praxis och ge fungerande kodexempel. Föredra alltid läsbara och underhållbara lösningar."
+          }
+        }
+      }
+    },
+    "You don’t have permission to use this feature." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast keine Berechtigung für diese Funktion."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν έχεις άδεια να χρησιμοποιήσεις αυτήν τη λειτουργία."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You don’t have permission to use this feature."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tienes permisos para utilizar esta función."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous n’avez pas l’autorisation d’utiliser cette fonctionnalité."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non hai i permessi per usare questa funzione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この機能を使う権限がありません。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je hebt geen toestemming om deze functie te gebruiken."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não tem permissão para utilizar esta funcionalidade."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har inte behörighet att använda den här funktionen."
           }
         }
       }

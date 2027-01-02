@@ -15,6 +15,7 @@ protocol ManageSkillsUseCaseProtocol {
     var items: [SkillInfo] { get }
     var isLoading: Bool { get }
     var errorMessage: String? { get }
+    var discoveryFailure: IntegrationDiscoveryFailure? { get }
     var scope: String { get }
     var enabled: [SkillInfo] { get }
     var hasPermissions: Bool { get }
@@ -40,6 +41,7 @@ final class ManageSkillsUseCase: ManageSkillsUseCaseProtocol {
     private(set) var items: [SkillInfo] = []
     private(set) var isLoading = false
     private(set) var errorMessage: String?
+    private(set) var discoveryFailure: IntegrationDiscoveryFailure?
     private(set) var scope = ""
     private var grants: [String: UUID] = [:]
     var permissions: [String: UUID] { grants }
@@ -113,6 +115,7 @@ final class ManageSkillsUseCase: ManageSkillsUseCaseProtocol {
 
     func refresh(requester: UUID?) {
         invalidateIfNeeded()
+        discoveryFailure = nil
         guard let settings, !settings.getServerBaseURL().isEmpty else {
             errorMessage = String(localized: "Configure a server to load skills.")
             return
@@ -139,6 +142,7 @@ final class ManageSkillsUseCase: ManageSkillsUseCaseProtocol {
                 guard isCurrent else { return invalidateIfNeeded() }
                 items = []
                 grants = [:]
+                discoveryFailure = IntegrationDiscoveryFailure(error)
                 errorMessage = (error as? SkillHubError)?.localizedDescription
                     ?? String(localized: "Skills could not be loaded. Try again.")
             }
@@ -173,6 +177,7 @@ final class ManageSkillsUseCase: ManageSkillsUseCaseProtocol {
         keys = [:]
         enablements = [:]
         inspected = [:]
+        discoveryFailure = nil
         errorMessage = nil
         notify()
     }
@@ -331,6 +336,7 @@ extension ManageSkillsUseCase {
         }
         grants[skill.id] = nil
         items.removeAll { $0.id == skill.id }
+        discoveryFailure = nil
         errorMessage = String(localized: "A skill changed or became unavailable. Refresh and review it before use.")
         notify()
     }

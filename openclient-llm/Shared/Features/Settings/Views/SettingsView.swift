@@ -266,15 +266,12 @@ private extension SettingsView {
     func loadedView(_ loadedState: SettingsViewModel.LoadedState) -> some View {
         VStack(spacing: 0) {
             Form {
-                appearanceSection(loadedState)
                 serverSection(loadedState)
-                cloudSyncSection(loadedState)
-                personalizationSection()
                 chatSection(loadedState)
-                toolsSection
-                webSearchSection(loadedState)
-                mcpSection(loadedState)
-                skillsSection(viewModel.skills)
+                personalizationSection()
+                appearanceSection(loadedState)
+                cloudSyncSection(loadedState)
+                integrationsSection(loadedState)
                 supportSection(loadedState)
                 legalSection()
                 dangerSection()
@@ -290,37 +287,24 @@ private extension SettingsView {
         .sheet(item: $mcpServerSheet) { server in
             mcpToolSheet(server: server, loadedState: loadedState)
         }
-        .sheet(isPresented: $isShowingSkills) {
-            SkillsSheet(catalog: viewModel.skills, onRefresh: { viewModel.skills.refresh() })
-                .task { viewModel.skills.loadIfNeeded() }
-        }
+        .sheet(
+            isPresented: $isShowingSkills,
+            onDismiss: { viewModel.send(.skillsSheetDismissed) },
+            content: {
+                SkillsSheet(catalog: viewModel.skills, onRefresh: { viewModel.skills.refresh() })
+                    .task { viewModel.skills.loadIfNeeded() }
+            }
+        )
     }
 
-    func skillsSection(_ skills: SkillCatalog) -> some View {
-        let total = skills.items.count(where: \.isPortable)
-        return Section {
+    func skillsBlock(_ loadedState: SettingsViewModel.LoadedState) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             Button { isShowingSkills = true } label: {
                 settingsDestinationLabel("Manage Skills", systemImage: "books.vertical")
+                    .integrationActionLabel()
             }
             .buttonStyle(.plain)
-        } header: {
-            Text("Skills")
-        } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("""
-                    Requires a LiteLLM server with Skills Hub. Enable skills so the model can use their \
-                    instructions and resources in the chat.
-                    """)
-                if skills.isLoading {
-                    Text("Loading skills...")
-                } else if let message = skills.errorMessage {
-                    Label(message, systemImage: "exclamationmark.triangle")
-                } else if total == 1 {
-                    Text("\(skills.enabled.count) of 1 skill enabled.")
-                } else if total > 1 {
-                    Text("\(skills.enabled.count) of \(total) skills enabled.")
-                }
-            }
+            IntegrationStatusView(status: loadedState.skillsStatus(viewModel.skills))
         }
     }
 
@@ -399,7 +383,7 @@ private extension SettingsView {
         }
     }
 
-    var toolsSection: some View {
+    func integrationsSection(_ loadedState: SettingsViewModel.LoadedState) -> some View {
         Section {
             Button {
                 isShowingTools = true
@@ -407,10 +391,17 @@ private extension SettingsView {
                 settingsDestinationLabel("Tools", systemImage: "wrench.and.screwdriver")
             }
             .buttonStyle(.plain)
+
+            webSearchBlock(loadedState)
+            skillsBlock(loadedState)
+            mcpBlock(loadedState)
         } header: {
             Text(String(localized: "Integrations"))
         } footer: {
-            Text(String(localized: "Manage the built-in tools OpenClient makes available to the assistant."))
+            Text("""
+                Configure the built-in tools, web search, skills, and MCP servers the assistant can use. \
+                Some features require a compatible LiteLLM server.
+                """)
         }
     }
 

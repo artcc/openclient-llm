@@ -71,11 +71,12 @@ applyTo: "{openclient-llm/Shared/**/*Skill*.swift,openclient-llm/Shared/Core/Net
 ## Settings And Chat
 
 - Follow `design-ui.instructions.md`, `chat-visual-style.instructions.md` and `swiftui-multiplatform.instructions.md`.
-  Reuse MCP's Settings section and chat sheet interaction patterns, native controls, adaptive layout, semantic styling
+  Reuse MCP's chat sheet interaction patterns, native controls, adaptive layout, semantic styling
   and accessible status feedback. Preserve composer space, keyboard and focus behavior, attachments and streaming
   controls. Provide localized English source strings and deterministic compact and wide previews.
-- Provide Settings > Skills and a chat composer action. Offer local search and filtering, refresh, enabled counts,
-  individual and bulk enablement of eligible entries. Distinguish loading, unavailable, empty, failed and ready states.
+- Provide Settings > Integrations > Manage Skills and a chat composer action. Offer local search and filtering,
+  refresh, enabled counts, individual and bulk enablement of eligible entries. Distinguish loading, unavailable,
+  empty, failed and ready states.
   Keep Settings and chat consistent. Show name, description, version and visibility where available, safe selectable
   instructions and an inspectable resource list. Explain unsupported entries and errors with scoped recovery.
   Preview never activates a skill, executes content or loads linked resources. Explain which content reaches the model.

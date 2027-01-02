@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Appearance now sorts settings alphabetically in the app’s language, keeping the message color controls and live preview together.
+- Reorganized Settings to put Server and Chat first and group built-in tools, web search, skills, and MCP servers under Integrations.
+- Integrations now shows each status below its controls and distinguishes unavailable features from connection and permission errors.
 
 ## [1.8.15-build-175] - 2026-12-30
 

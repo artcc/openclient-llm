@@ -12,17 +12,20 @@ nonisolated struct MCPDiscoveryResult: Sendable {
     let servers: [MCPServerInfo]
     let tools: [MCPToolInfo]
     let errorMessage: String?
+    let discoveryFailure: IntegrationDiscoveryFailure?
     let failedServerIds: Set<String>
 
     init(
         servers: [MCPServerInfo],
         tools: [MCPToolInfo],
         errorMessage: String? = nil,
-        failedServerIds: Set<String> = []
+        failedServerIds: Set<String> = [],
+        discoveryFailure: IntegrationDiscoveryFailure? = nil
     ) {
         self.servers = servers
         self.tools = tools
         self.errorMessage = errorMessage
+        self.discoveryFailure = discoveryFailure
         self.failedServerIds = failedServerIds
     }
 
@@ -103,14 +106,15 @@ struct FetchMCPToolsUseCase: FetchMCPToolsUseCaseProtocol {
             return discoveryResult(servers: servers, serverResults: serverResults)
         } catch {
             guard !Task.isCancelled else { return empty }
-            LogManager.debug("FetchMCPToolsUseCase: MCP not available — \(error.localizedDescription)")
+            LogManager.debug("FetchMCPToolsUseCase: discovery failed type=\(type(of: error))")
             let errorMessage = String(localized: """
                 MCP tools could not be loaded. Check the server connection and try again.
                 """)
             return MCPDiscoveryResult(
                 servers: [],
                 tools: [],
-                errorMessage: errorMessage
+                errorMessage: errorMessage,
+                discoveryFailure: IntegrationDiscoveryFailure(error)
             )
         }
     }

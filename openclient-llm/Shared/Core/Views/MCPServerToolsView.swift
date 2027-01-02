@@ -11,6 +11,7 @@ import SwiftUI
 struct MCPServerToolsView: View {
     let tools: [MCPToolInfo]
     let isServerAvailable: Bool
+    var isCatalogUnavailable = false
     let enabledToolIds: Set<String>
     let permissions: [String: MCPToolPermission]
     let onToolsEnabledChanged: @MainActor @Sendable ([String], Bool) -> Void
@@ -48,9 +49,9 @@ private extension MCPServerToolsView {
             Section {
                 Label(
                     String(localized: "These tools are unavailable until this server refreshes successfully."),
-                    systemImage: "exclamationmark.triangle"
+                    systemImage: isCatalogUnavailable ? "info.circle" : "exclamationmark.triangle"
                 )
-                .foregroundStyle(.red)
+                .foregroundStyle(isCatalogUnavailable ? Color.secondary : .red)
             }
         }
     }

@@ -11,6 +11,20 @@ import XCTest
 
 @MainActor
 final class FetchMCPToolsUseCaseTests: XCTestCase {
+    func test_execute_missingCatalogRoute_preservesFailureForSettingsAndChat() async {
+        let repository = MockMCPRepository(servers: [], toolsByServerId: [:])
+        repository.discoveryError = .httpError(statusCode: 404)
+        let settings = MockSettingsManager()
+        settings.serverBaseURL = "https://example.invalid"
+        let sut = FetchMCPToolsUseCase(repository: repository, settingsManager: settings)
+
+        let result = await sut.execute()
+
+        XCTAssertEqual(result.discoveryFailure, .unavailable)
+        XCTAssertNotNil(result.errorMessage)
+        XCTAssertTrue(result.servers.isEmpty)
+    }
+
     func test_execute_fetchesToolsByServerId_andAssociatesServerMetadata() async {
         // Given
         let server = MCPServerInfo(
@@ -258,6 +272,7 @@ private actor MCPDiscoveryGate {
 
 @MainActor
 private final class MockMCPRepository: MCPRepositoryProtocol {
+    var discoveryError: APIError?
     let servers: [MCPServerInfo]
     let toolsByServerId: [String: [MCPToolInfo]]
     let failingServerIds: Set<String>
@@ -274,7 +289,8 @@ private final class MockMCPRepository: MCPRepositoryProtocol {
     }
 
     func fetchServers() async throws -> [MCPServerInfo] {
-        servers
+        if let discoveryError { throw discoveryError }
+        return servers
     }
 
     func fetchTools(serverId: String) async throws -> [MCPToolInfo] {

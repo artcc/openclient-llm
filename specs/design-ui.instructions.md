@@ -177,6 +177,23 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
 - Start from zero without scanning existing chats. Store only response and day counts, the last active day and
   the last request date and version in local defaults. Clear them on Reset App Data. Exclude Private Chat and DMG.
 
+## Settings Sections
+
+- Keep the same order across platforms and languages: Server, Chat, Personalization, Appearance, Sync,
+  Integrations, Support, About, App Data.
+- Use one Integrations section and footer for Tools, web search, Manage Skills and MCP servers, in that order.
+  Separate only these four groups. Within each group, use 8 pt spacing. Show the web search action,
+  optional search tool picker, result stepper and one noninteractive status in that order. Place skills
+  and MCP statuses below their actions and individual servers below the MCP status. Identify load and
+  refresh actions by feature.
+- On iOS and iPadOS, align the web search controls with the other Integrations labels and give each
+  control row a minimum height of 44 pt. Keep the result label on one line, truncating in the middle
+  when needed. Keep the numeric value fully visible.
+- Use a secondary footnote with an information icon for setup, pending, empty and unavailable catalogs,
+  a progress indicator during loading and a checkmark for availability counts. Use a red warning triangle
+  for actual failures, including denied access. Allow messages to wrap. A missing optional catalog route
+  is informational; retain the failure semantics for authorization and any previously discovered tools.
+
 ## Settings Support
 
 - Show the Votice “Suggest Features” row unless `settings_section.feedback_option` is `false`.

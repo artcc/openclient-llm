@@ -30,7 +30,7 @@ extension SettingsViewModel {
             guard case .loaded(var loadedState) = state else { return }
             loadedState.modelConfiguration = preferences.model.save(configuration)
             state = .loaded(loadedState)
-        case .webSearchToolNameChanged, .webSearchMaxResultsChanged, .fetchSearchToolsTapped,
+        case .skillsSheetDismissed, .webSearchToolNameChanged, .webSearchMaxResultsChanged, .fetchSearchToolsTapped,
              .fetchMCPToolsTapped, .mcpToolsToggled, .mcpToolsPermissionChanged:
             handleServerDiscoveryEvent(event)
         default:
@@ -111,6 +111,12 @@ extension SettingsViewModel {
     }
 
     private func handleServerDiscoveryEvent(_ event: Event) {
+        if case .skillsSheetDismissed = event {
+            guard case .loaded(var current) = state, current.integrationServer == .storageUnavailable else { return }
+            current.integrationServer = preferences.server.integrationServer(scope: preferences.discovery.scope)
+            state = .loaded(current)
+            return
+        }
         handleWebSearchEvent(event)
         handleMCPEvent(event)
     }

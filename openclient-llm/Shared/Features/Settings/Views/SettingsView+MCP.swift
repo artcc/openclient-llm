@@ -9,34 +9,13 @@
 import SwiftUI
 
 extension SettingsView {
-    func mcpSection(_ loadedState: SettingsViewModel.LoadedState) -> some View {
-        Section {
-            if loadedState.isLoadingMCPTools {
-                loadingRow
-            } else {
-                mcpStatusRow(loadedState)
-                mcpRefreshButton(loadedState)
+    func mcpBlock(_ loadedState: SettingsViewModel.LoadedState) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            mcpRefreshButton(loadedState)
+            IntegrationStatusView(status: loadedState.mcpStatus)
+            if !loadedState.isLoadingMCPTools {
                 mcpServerRows(loadedState)
-                if let error = loadedState.mcpToolsError {
-                    Label(error, systemImage: "exclamationmark.triangle")
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
             }
-        } header: {
-            Text(String(localized: "MCP Servers"))
-        } footer: {
-            mcpSectionFooter(loadedState)
-        }
-    }
-
-    var loadingRow: some View {
-        HStack {
-            ProgressView()
-                .controlSize(.small)
-                .tint(.secondary)
-            Text(String(localized: "Loading..."))
-                .foregroundStyle(.secondary)
         }
     }
 
@@ -57,30 +36,12 @@ extension SettingsView {
                         server: server,
                         enabled: enabled,
                         total: serverTools.count,
-                        isAvailable: isServerAvailable
+                        isAvailable: isServerAvailable,
+                        isCatalogUnavailable: loadedState.isMCPCatalogUnavailable
                     )
+                    .integrationActionLabel()
                 }
                 .buttonStyle(.plain)
-            }
-        }
-    }
-
-    func mcpSectionFooter(_ loadedState: SettingsViewModel.LoadedState) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("""
-                Requires a LiteLLM server. Manage available MCP tools and their execution permissions \
-                here or in the chat.
-                """)
-            if !loadedState.isLoadingMCPTools && !loadedState.availableMCPServers.isEmpty {
-                let tools = loadedState.availableMCPTools.filter {
-                    $0.isInputSchemaSupported && !loadedState.failedMCPServerIds.contains($0.serverId)
-                }
-                let enabled = tools.count { loadedState.enabledMCPToolIds.contains($0.id) }
-                if tools.count == 1 {
-                    Text("\(enabled) of 1 tool enabled.")
-                } else if !tools.isEmpty {
-                    Text("\(enabled) of \(tools.count) tools enabled.")
-                }
             }
         }
     }
@@ -103,7 +64,9 @@ extension SettingsView {
         )
     }
 
-    func serverRowLabel(server: MCPServerInfo, enabled: Int, total: Int, isAvailable: Bool) -> some View {
+    func serverRowLabel(
+        server: MCPServerInfo, enabled: Int, total: Int, isAvailable: Bool, isCatalogUnavailable: Bool
+    ) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(server.displayName)
@@ -121,9 +84,13 @@ extension SettingsView {
                     .accessibilityLabel(Text("\(enabled) of \(total) tools enabled"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            } else if isCatalogUnavailable {
+                Label("Unavailable", systemImage: "info.circle")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             } else {
                 Label(String(localized: "Unavailable"), systemImage: "exclamationmark.triangle")
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(.red)
             }
             Image(systemName: "chevron.right")
@@ -131,61 +98,27 @@ extension SettingsView {
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
         }
-        .contentShape(.rect)
     }
 
-    @ViewBuilder
-    func mcpStatusRow(_ loadedState: SettingsViewModel.LoadedState) -> some View {
-        if loadedState.availableMCPServers.isEmpty, loadedState.mcpToolsError == nil {
-            // swiftlint:disable line_length
-            Label(
-                String(localized: "No MCP servers loaded. Tap \"Load Available Tools\" to fetch them from your server."),
-                systemImage: "server.rack"
-            )
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            // swiftlint:enable line_length
-        } else if !loadedState.availableMCPServers.isEmpty {
-            let count = loadedState.availableMCPServers.filter {
-                !loadedState.failedMCPServerIds.contains($0.serverId)
-            }.count
-            if count > 0 {
-                Label(availableMCPServerCountText(count), systemImage: "server.rack")
-            } else {
-                Label(String(localized: "MCP servers unavailable"), systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
-            }
-        }
-    }
-
-    @ViewBuilder
     func mcpRefreshButton(_ loadedState: SettingsViewModel.LoadedState) -> some View {
         Button {
             viewModel.send(.fetchMCPToolsTapped)
         } label: {
-            HStack {
-                if loadedState.isLoadingMCPTools {
-                    ProgressView()
-                        .controlSize(.small)
-                        .tint(.secondary)
-                    Text(String(localized: "Loading..."))
-                        .foregroundStyle(.secondary)
-                } else {
-                    Label(
-                        loadedState.availableMCPServers.isEmpty
-                            ? String(localized: "Load Available Tools")
-                            : String(localized: "Refresh Tools"),
-                        systemImage: "arrow.clockwise"
-                    )
-                }
-            }
+            Label(
+                loadedState.availableMCPServers.isEmpty
+                    ? String(localized: "Load MCP Servers")
+                    : String(localized: "Refresh MCP Servers"),
+                systemImage: "arrow.clockwise"
+            )
+            .fixedSize(horizontal: false, vertical: true)
+            .integrationActionLabel()
         }
         #if os(macOS)
         .buttonStyle(.bordered)
         #else
         .buttonStyle(.plain)
         #endif
-        .disabled(loadedState.isLoadingMCPTools)
+        .disabled(loadedState.isLoadingMCPTools || loadedState.integrationServer == .unconfigured)
     }
 
     @ViewBuilder
@@ -198,6 +131,7 @@ extension SettingsView {
         MCPServerToolsView(
             tools: tools,
             isServerAvailable: !loadedState.failedMCPServerIds.contains(server.serverId),
+            isCatalogUnavailable: loadedState.isMCPCatalogUnavailable,
             enabledToolIds: loadedState.enabledMCPToolIds,
             permissions: loadedState.mcpToolPermissions,
             onToolsEnabledChanged: { ids, enabled in
@@ -211,12 +145,6 @@ extension SettingsView {
                 viewModel.send(.fetchMCPToolsTapped)
             }
         )
-    }
-
-    func availableMCPServerCountText(_ count: Int) -> String {
-        count == 1
-            ? String(localized: "1 server available")
-            : String(localized: "\(count) servers available")
     }
 }
 

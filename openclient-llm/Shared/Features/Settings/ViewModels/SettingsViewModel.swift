@@ -42,6 +42,7 @@ final class SettingsViewModel {
         case webSearchToolNameChanged(String)
         case webSearchMaxResultsChanged(Int)
         case fetchSearchToolsTapped
+        case skillsSheetDismissed
         case resetConfirmed
         case requestNotificationPermissionTapped
         case notificationStatusRefresh
@@ -65,6 +66,7 @@ final class SettingsViewModel {
 
     struct LoadedState: Equatable {
         var serverURL: String = ""
+        var integrationServer: IntegrationServer = .unconfigured
         var apiKey: String = ""
         var customHeaders: [ServerHTTPHeader] = []
         var customHeaderDraft: [ServerHTTPHeader]?
@@ -83,7 +85,8 @@ final class SettingsViewModel {
         var webSearchMaxResults: Int = 10
         var availableSearchTools: [SearchToolItem] = []
         var isLoadingSearchTools: Bool = false
-        var searchToolsError: String?
+        var searchDiscoveryFailure: IntegrationDiscoveryFailure?
+        var hasLoadedSearchTools = false
         var showLiteLLMHint: Bool = false
         var notificationPermissionStatus: NotificationPermissionStatus = .notDetermined
         var isPrivacyScreenEnabled: Bool = true
@@ -99,7 +102,7 @@ final class SettingsViewModel {
         var mcpDiscoveryScope: String?
         var mcpDiscoveryRevision: Int = 0
         var isLoadingMCPTools: Bool = false
-        var mcpToolsError: String?
+        var mcpDiscoveryIssue: IntegrationStatus?
         var appTheme: AppTheme = .system
         var messageBubbleColor = MessageBubbleColor()
         var selectedAppIcon: AppIcon = .defaultIcon
@@ -237,6 +240,7 @@ extension SettingsViewModel {
         let server = preferences.server.load()
         return LoadedState(
             serverURL: server.serverURL,
+            integrationServer: preferences.server.integrationServer(scope: observedMCPAuthorizationScope),
             apiKey: server.apiKey,
             customHeaders: server.customHeaders,
             chatIDHeaderName: server.chatIDHeaderName,
@@ -335,14 +339,14 @@ extension SettingsViewModel {
         guard case .loaded(var loadedState) = state else { return }
         cancelSearchDiscovery()
         let scope = preferences.discovery.scope
+        loadedState.integrationServer = preferences.server.integrationServer(scope: scope)
         guard !scope.isEmpty else {
             loadedState.isLoadingSearchTools = false
-            loadedState.searchToolsError = String(localized: "Loading search tools requires access to secure storage.")
             state = .loaded(loadedState)
             return
         }
         loadedState.isLoadingSearchTools = true
-        loadedState.searchToolsError = nil
+        loadedState.searchDiscoveryFailure = nil
         state = .loaded(loadedState)
 
         searchToolsTask = Task { [weak self, fetchSearchToolsUseCase] in
@@ -367,11 +371,12 @@ extension SettingsViewModel {
         guard preferences.discovery.scope == scope else { return }
         switch result {
         case .success(let tools):
+            current.hasLoadedSearchTools = true
             current.webSearchToolName = preferences.search.save(tools, current: preferences.search.name)
             current.availableSearchTools = tools
         case .failure(let error):
             guard !(error is CancellationError) else { return }
-            current.searchToolsError = error.localizedDescription
+            current.searchDiscoveryFailure = IntegrationDiscoveryFailure(error)
             logUseCase.execute(.init(.error, "FetchSearchTools failed type=\(type(of: error))"))
         }
     }
@@ -383,10 +388,11 @@ extension SettingsViewModel {
 
     func reloadSearchCatalog(in current: inout LoadedState) {
         cancelSearchDiscovery()
+        current.hasLoadedSearchTools = false
         current.availableSearchTools = preferences.search.tools
         current.webSearchToolName = preferences.search.name
         current.isLoadingSearchTools = false
-        current.searchToolsError = nil
+        current.searchDiscoveryFailure = nil
     }
 
     private func reloadAfterReset(fromAnotherWindow: Bool) {

@@ -23,6 +23,7 @@ final class SkillCatalog {
     var items: [SkillInfo] { useCase.items }
     var isLoading: Bool { useCase.isLoading }
     var errorMessage: String? { useCase.errorMessage }
+    var discoveryFailure: IntegrationDiscoveryFailure? { useCase.discoveryFailure }
     var scope: String { useCase.scope }
     var enabled: [SkillInfo] { useCase.enabled }
     var hasPermissions: Bool { useCase.hasPermissions }

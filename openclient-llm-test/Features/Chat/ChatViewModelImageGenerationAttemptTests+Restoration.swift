@@ -6,10 +6,46 @@
 //  Copyright © 2026 Arturo Carretero Calvo. All rights reserved.
 //
 
+import Observation
 import XCTest
 @testable import openclient_llm
 
 extension ChatViewModelImageGenerationAttemptTests {
+    func test_regenerate_sameScopeMCPUpdate_preservesImageReservationAndSpecialist() async throws {
+        // Given
+        let sut = makeViewModel(conversation: attemptedConversation())
+        try await regenerate(sut)
+        let discovery = sut.preferences.discovery
+        let revision = discovery.begin()
+        let processed = expectation(description: "Chat handled the MCP update")
+        let observer = Task {
+            let changes = Observations {
+                guard case .loaded(let state) = sut.state else { return false }
+                return state.mcpDiscoveryRevision >= revision
+            }
+            for await handled in changes where handled {
+                processed.fulfill()
+                break
+            }
+        }
+        defer { observer.cancel() }
+
+        // When
+        let result = MCPDiscoveryResult(servers: [], tools: [])
+        _ = try XCTUnwrap(discovery.publish(result, previous: [], revision: revision))
+        await fulfillment(of: [processed], timeout: 2)
+
+        // Then
+        let state = try loadedState(sut)
+        XCTAssertEqual(state.mcpDiscoveryRevision, revision)
+        XCTAssertEqual(state.selectedModel, principal)
+        XCTAssertTrue(state.availableModels.contains(generator))
+        let user = try XCTUnwrap(state.messages.last { $0.role == .user })
+        XCTAssertEqual(user.imageGenerationAttempted, true)
+        XCTAssertEqual(user.imageOperationAttempted, .generation)
+        XCTAssertFalse(try generationTool(sut).isAvailableForAdvertisement)
+    }
+
     func test_send_cancelledBetweenImageAndTranscript_restoresAttemptAndRetainsImageOnRegeneration() async throws {
         // Given
         let persisted = try await cancelAfterImageBeforeSiblingCompletes()

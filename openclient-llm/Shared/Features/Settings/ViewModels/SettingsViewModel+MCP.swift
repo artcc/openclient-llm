@@ -16,23 +16,23 @@ extension SettingsViewModel {
         mcpDiscoveryGeneration += 1
         let generation = mcpDiscoveryGeneration
         let discoveryScope = preferences.discovery.scope
+        var update = loadedState
+        update.integrationServer = preferences.server.integrationServer(scope: discoveryScope)
         guard !discoveryScope.isEmpty else {
-            var update = loadedState
             mcpDiscoveryTask = nil
             clearMCPTools(scope: discoveryScope, in: &update)
             update.isLoadingMCPTools = false
-            update.mcpToolsError = String(localized: "MCP permissions require access to secure storage.")
+            update.mcpDiscoveryIssue = nil
             state = .loaded(update)
             return
         }
         observedMCPAuthorizationScope = discoveryScope
         let discoveryRevision = preferences.discovery.begin()
-        var update = loadedState
         if update.mcpDiscoveryScope != discoveryScope {
             clearMCPTools(scope: discoveryScope, in: &update)
         }
         update.isLoadingMCPTools = true
-        update.mcpToolsError = nil
+        update.mcpDiscoveryIssue = nil
         state = .loaded(update)
         let fetchUseCase = fetchMCPToolsUseCase
         mcpDiscoveryTask = Task { [weak self] in
@@ -96,7 +96,7 @@ extension SettingsViewModel {
             guard alreadyPublished || preferences.discovery.publishFailure(result, revision: discoveryRevision)
             else { return false }
             state.isLoadingMCPTools = false
-            state.mcpToolsError = result.errorMessage
+            state.mcpDiscoveryIssue = .discovery(result.discoveryFailure ?? .other, for: .mcp)
             if canRetainPreviousTools {
                 state.failedMCPServerIds = Set(state.availableMCPServers.map(\.serverId))
             } else {
@@ -119,7 +119,7 @@ extension SettingsViewModel {
         state.mcpDiscoveryRevision = discoveryRevision
         state.enabledMCPToolIds = published.enabledIDs
         state.mcpToolPermissions = preferences.permissions.load(for: published.tools)
-        state.mcpToolsError = result.errorMessage
+        state.mcpDiscoveryIssue = result.errorMessage.map { .error($0) }
         state.isLoadingMCPTools = false
         return true
     }
