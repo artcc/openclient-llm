@@ -11,6 +11,17 @@ import XCTest
 @testable import openclient_llm
 
 extension SettingsViewModelTests {
+    func test_showInMenuBarToggled_loadedSettings_updatesPreferenceImmediately() {
+        sut.send(.viewAppeared)
+
+        for enabled in [false, true] {
+            sut.send(.showInMenuBarToggled(enabled))
+
+            XCTAssertEqual(sut.showInMenuBar, enabled)
+            XCTAssertEqual(mockSettingsManager.showInMenuBar, enabled)
+        }
+    }
+
     func test_messageBubbleColorSelected_loadedSettings_updatesPreviewAndPreferenceImmediately() {
         mockSettingsManager.messageBubbleColor = MessageBubbleColor(selection: .purple)
         mockSettingsManager.appTheme = .dark

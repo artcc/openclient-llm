@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.20-build-176] - Unreleased
+
+### Added
+
+- Added a Show in Menu Bar switch to Settings → Appearance on macOS to hide or restore the OpenClient icon instantly.
+- Added 14 specialized read-only reviewers to the project’s OpenCode configuration.
+- Added an OpenCode design agent that requires an active Penpot MCP connection and explicit approval for design edits.
+
+### Changed
+
+- Appearance now sorts settings alphabetically in the app’s language, keeping the message color controls and live preview together.
+- Reorganized Settings to put Server and Chat first and group built-in tools, web search, skills, and MCP servers under Integrations.
+- Integrations now shows each status below its controls and distinguishes unavailable features from connection and permission errors.
+
 ## [1.8.15-build-175] - 2026-12-30
 
 ### Added

@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/License-AGPL%20v3.0-blue?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-iOS%2026.6+%20|%20iPadOS%2026.6+%20|%20macOS%2026.6+-blue?style=flat-square" alt="iOS 26.6+, iPadOS 26.6+, macOS 26.6+" />
   <img src="https://img.shields.io/badge/Swift-6+-orange?style=flat-square&logo=swift" alt="Swift" />
-  <img src="https://img.shields.io/badge/Version-1.8.15-brightgreen?style=flat-square" alt="Version 1.8.15" />
+  <img src="https://img.shields.io/badge/Version-1.8.20-brightgreen?style=flat-square" alt="Version 1.8.20" />
 </p>
 
 OpenClient lets you chat offline on a compatible device or connect directly to your AI server. No OpenClient account or subscription is required.
@@ -73,9 +73,9 @@ It works with [LiteLLM](https://github.com/BerriAI/litellm), [Ollama](https://ol
 - Generate images with dedicated LiteLLM image models and receive images returned in chat-completion streams
 - Web search powered by your server's configured provider (Brave, Firecrawl, and more)
 - Agentic tool-calling loop for models that support function calling
-- Compatible on-device models can use date, time and memory offline. Enable server tools per chat for configured web search, image tools, MCP and Skills Hub. Manage individual built-ins in **Settings → Tools**.
+- Compatible on-device models can use date, time and memory offline. Enable server tools per chat for configured web search, image tools, MCP and Skills Hub. Manage individual built-ins in **Settings → Integrations → Tools**.
 - MCP (Model Context Protocol) tools — connect to external services (GitHub, filesystems, databases, and more) through MCP servers configured on your LiteLLM backend; discover, enable, and execute them from the chat input bar
-- **[LiteLLM Skills Hub](LiteLLM.md#skills-hub)** — preview and enable skills in **Settings → Skills** or from the chat input bar. Choose one or more skills for your next message in the chat’s Skills sheet, or type `/` and select a suggestion for each skill. Models with function calling can also find and activate enabled skills automatically and read their text resources on demand. OpenClient never runs scripts from skill packages.
+- **[LiteLLM Skills Hub](LiteLLM.md#skills-hub)** — preview and enable skills in **Settings → Integrations → Manage Skills** or from the chat input bar. Choose one or more skills for your next message in the chat’s Skills sheet, or type `/` and select a suggestion for each skill. Models with function calling can also find and activate enabled skills automatically and read their text resources on demand. OpenClient never runs scripts from skill packages.
 - Favourite any message to bookmark it and jump back instantly
 - Custom system prompt and model parameters (temperature, max tokens, top-p) per conversation
 

@@ -24,15 +24,12 @@ final class MockMultipartURLProtocol: URLProtocol {
 
     override func startLoading() {
         do {
-            guard let url = request.url,
-                  let response = HTTPURLResponse(
-                      url: url,
-                      statusCode: 200,
-                      httpVersion: "HTTP/1.1",
-                      headerFields: ["Content-Type": "application/json"]
-                  ) else {
-                throw URLError(.badURL)
-            }
+            guard let url = request.url else { throw URLError(.badURL) }
+            let streaming = url.path.hasPrefix("/stream/")
+            let contentType = streaming ? "text/event-stream" : "application/json"
+            guard let response = HTTPURLResponse(
+                url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": contentType]
+            ) else { throw URLError(.badURL) }
             // Echo the captured request instead of sharing mutable state across URLSession callbacks and tests.
             let captured = CapturedRequest(
                 url: url,
@@ -42,7 +39,10 @@ final class MockMultipartURLProtocol: URLProtocol {
                 timeoutInterval: request.timeoutInterval,
                 body: try readBody()
             )
-            let data = try JSONEncoder().encode(captured)
+            var data = try JSONEncoder().encode(captured)
+            if streaming {
+                data = Data("data: ".utf8) + data + Data("\n\ndata: [DONE]\n\n".utf8)
+            }
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data)
             client?.urlProtocolDidFinishLoading(self)

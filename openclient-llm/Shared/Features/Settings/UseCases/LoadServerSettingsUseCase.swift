@@ -15,6 +15,7 @@ struct EditableServerSettings {
 
 @MainActor
 protocol LoadServerSettingsUseCaseProtocol {
+    func integrationServer(scope: String) -> IntegrationServer
     func load() -> EditableServerSettings
     func hasChanges(_ draft: EditableServerSettings) -> Bool
 }
@@ -24,6 +25,11 @@ struct LoadServerSettingsUseCase: LoadServerSettingsUseCaseProtocol {
 
     init(settings: SettingsManagerProtocol = SettingsManager()) {
         self.settings = settings
+    }
+
+    func integrationServer(scope: String) -> IntegrationServer {
+        guard !scope.isEmpty else { return .storageUnavailable }
+        return settings.hasValidServerConfiguration() ? .configured : .unconfigured
     }
 
     func load() -> EditableServerSettings {

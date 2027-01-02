@@ -11,55 +11,54 @@ import SwiftUI
 // MARK: - Web Search
 
 extension SettingsView {
-    func webSearchSection(_ loadedState: SettingsViewModel.LoadedState) -> some View {
-        Section {
-            webSearchToolContent(loadedState)
+    func webSearchBlock(_ loadedState: SettingsViewModel.LoadedState) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             webSearchLoadButton(loadedState)
-
-            if let error = loadedState.searchToolsError {
-                Label(error, systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(.red)
+            if !loadedState.availableSearchTools.isEmpty {
+                webSearchPicker(loadedState)
             }
+            webSearchResults(loadedState)
+            IntegrationStatusView(status: loadedState.webSearchStatus)
+        }
+    }
 
+    func webSearchResults(_ loadedState: SettingsViewModel.LoadedState) -> some View {
+        HStack {
+            Label("Web Results", systemImage: "list.number")
+#if os(iOS)
+                .lineLimit(1)
+                .truncationMode(.middle)
+#else
+                .fixedSize(horizontal: false, vertical: true)
+#endif
+                .accessibilityHidden(true)
+            Spacer(minLength: 0)
+            Text("\(loadedState.webSearchMaxResults)")
+                .foregroundStyle(.secondary)
+                .fixedSize()
+                .accessibilityHidden(true)
             Stepper(
+                "Web Results",
                 value: Binding(
                     get: { loadedState.webSearchMaxResults },
                     set: { viewModel.send(.webSearchMaxResultsChanged($0)) }
                 ),
                 in: 1...20
-            ) {
-                HStack {
-                    Text(String(localized: "Results"))
-                    Spacer()
-                    Text("\(loadedState.webSearchMaxResults)")
-                        .foregroundStyle(.secondary)
-                }
-            }
-        } header: {
-            Text(String(localized: "Web Search"))
-        } footer: {
-            if loadedState.availableSearchTools.isEmpty {
-                Text(String(localized: "Fetch the list of search tools configured in your LiteLLM server."))
-            } else {
-                let count = loadedState.availableSearchTools.count
-                Text(String(localized: "\(count) search tool(s) available on your server."))
-            }
+            )
+            .labelsHidden()
+            .fixedSize()
+            .accessibilityValue(Text("\(loadedState.webSearchMaxResults)"))
         }
+#if os(iOS)
+        .frame(minHeight: 44)
+#endif
     }
 
-    @ViewBuilder
-    func webSearchToolContent(_ loadedState: SettingsViewModel.LoadedState) -> some View {
-        if loadedState.availableSearchTools.isEmpty {
-            Label(
-                String(
-                    localized: "No search tools loaded. Tap \"Load Available Tools\" to fetch them from your server."
-                ),
-                systemImage: "magnifyingglass"
-            )
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-        } else {
+    func webSearchPicker(_ loadedState: SettingsViewModel.LoadedState) -> some View {
+        HStack {
+            Label("Search Tool", systemImage: "magnifyingglass")
+                .accessibilityHidden(true)
+            Spacer()
             Picker(
                 String(localized: "Search Tool"),
                 selection: Binding(
@@ -77,36 +76,33 @@ extension SettingsView {
                     .tag(tool.searchToolName)
                 }
             }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .accessibilityLabel("Search Tool")
         }
+#if os(iOS)
+        .frame(minHeight: 44)
+#endif
     }
 
-    @ViewBuilder
     func webSearchLoadButton(_ loadedState: SettingsViewModel.LoadedState) -> some View {
         Button {
             viewModel.send(.fetchSearchToolsTapped)
         } label: {
-            HStack {
-                if loadedState.isLoadingSearchTools {
-                    ProgressView()
-                        .controlSize(.small)
-                        .tint(.secondary)
-                    Text(String(localized: "Loading..."))
-                        .foregroundStyle(.secondary)
-                } else {
-                    Label(
-                        loadedState.availableSearchTools.isEmpty
-                            ? String(localized: "Load Available Tools")
-                            : String(localized: "Refresh Tools"),
-                        systemImage: "arrow.clockwise"
-                    )
-                }
-            }
+            Label(
+                loadedState.availableSearchTools.isEmpty
+                    ? String(localized: "Load Web Search Tools")
+                    : String(localized: "Refresh Web Search Tools"),
+                systemImage: "arrow.clockwise"
+            )
+            .fixedSize(horizontal: false, vertical: true)
+            .integrationActionLabel()
         }
 #if os(macOS)
         .buttonStyle(.bordered)
 #else
         .buttonStyle(.plain)
 #endif
-        .disabled(loadedState.isLoadingSearchTools)
+        .disabled(loadedState.isLoadingSearchTools || loadedState.integrationServer == .unconfigured)
     }
 }

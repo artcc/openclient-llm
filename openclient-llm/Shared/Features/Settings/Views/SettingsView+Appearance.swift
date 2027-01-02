@@ -19,6 +19,10 @@ extension SettingsView {
                 get: { viewModel.storedTheme },
                 set: { viewModel.send(.appThemeSelected($0)) }
             ),
+            showInMenuBar: Binding(
+                get: { viewModel.showInMenuBar },
+                set: { viewModel.send(.showInMenuBarToggled($0)) }
+            ),
             bubbleSelection: Binding(
                 get: { loadedState.messageBubbleColor.selection },
                 set: { viewModel.send(.messageBubbleColorSelected($0)) }
@@ -37,6 +41,7 @@ private struct AppearanceSettingsSection: View {
     @Environment(\.locale) private var locale
     let loadedState: SettingsViewModel.LoadedState
     @Binding var theme: AppTheme
+    @Binding var showInMenuBar: Bool
     @Binding var bubbleSelection: MessageBubbleColor.Selection
     @Binding var textColor: MessageBubbleColor.TextColor
     let onCustomColorChanged: (MessageBubbleColor) -> Void
@@ -56,12 +61,11 @@ private struct AppearanceSettingsSection: View {
     }
 
     var body: some View {
-        let options = AppearanceOptions(locale: locale, showsCustomColor: bubbleSelection == .custom)
+        let options = AppearanceOptions(locale: locale)
         Section {
             ForEach(options.rows) { row in
                 appearanceRow(row, options: options)
             }
-            BubbleColorPreview(color: loadedState.messageBubbleColor)
         } header: {
             Text(String(localized: "Appearance"))
         } footer: {
@@ -83,6 +87,11 @@ private struct AppearanceSettingsSection: View {
 #if os(iOS)
         case .appIcon:
             appIconButton(row.title)
+#elseif os(macOS)
+        case .menuBar:
+            Toggle(isOn: $showInMenuBar) {
+                Label(row.title, systemImage: "menubar.rectangle")
+            }
 #endif
         case .theme:
             Picker(selection: $theme) {
@@ -92,25 +101,42 @@ private struct AppearanceSettingsSection: View {
             } label: {
                 Label(row.title, systemImage: themeSymbol)
             }
-        case .bubbleColor:
-            Picker(selection: $bubbleSelection) {
-                ForEach(options.bubbleColors) { Text(verbatim: $0.title).tag($0.id) }
-            } label: {
-                Label(row.title, systemImage: "bubble.right")
+        case .messageColors:
+#if os(macOS)
+            VStack(alignment: .leading, spacing: 12) {
+                messageColors(title: row.title, options: options)
             }
-            .menuOrder(.fixed)
-        case .customColor:
-            CustomBubbleColorPicker(
-                title: row.title, color: loadedState.messageBubbleColor, onChange: onCustomColorChanged
-            )
-        case .textColor:
-            Picker(selection: $textColor) {
-                ForEach(options.textColors) { Text(verbatim: $0.title).tag($0.id) }
-            } label: {
-                Label(row.title, systemImage: "textformat")
-            }
-            .menuOrder(.fixed)
+#else
+            messageColors(title: row.title, options: options)
+#endif
         }
+    }
+
+    @ViewBuilder
+    private func messageColors(title: String, options: AppearanceOptions) -> some View {
+        Picker(selection: $bubbleSelection) {
+            ForEach(options.bubbleColors) { Text(verbatim: $0.title).tag($0.id) }
+        } label: {
+            Label(title, systemImage: "bubble.right")
+        }
+        .menuOrder(.fixed)
+        .listRowSeparator(.hidden, edges: .bottom)
+
+        if bubbleSelection == .custom {
+            CustomBubbleColorPicker(color: loadedState.messageBubbleColor, onChange: onCustomColorChanged)
+                .listRowSeparator(.hidden)
+        }
+
+        Picker(selection: $textColor) {
+            ForEach(options.textColors) { Text(verbatim: $0.title).tag($0.id) }
+        } label: {
+            Label("Message Text Color", systemImage: "textformat")
+        }
+        .menuOrder(.fixed)
+        .listRowSeparator(.hidden)
+
+        BubbleColorPreview(color: loadedState.messageBubbleColor)
+            .listRowSeparator(.hidden, edges: .top)
     }
 
 #if os(iOS)
@@ -177,12 +203,11 @@ private struct BubbleColorPreview: View {
 
 private struct CustomBubbleColorPicker: View {
     @Environment(\.self) private var environment
-    let title: String
     let color: MessageBubbleColor
     let onChange: (MessageBubbleColor) -> Void
 
     var body: some View {
-        ColorPicker(title, selection: Binding(
+        ColorPicker("Custom Color", selection: Binding(
             get: { color.background },
             set: { onChange(MessageBubbleColor(custom: $0.resolve(in: environment))) }
         ), supportsOpacity: false)
@@ -191,10 +216,12 @@ private struct CustomBubbleColorPicker: View {
 
 #Preview("Appearance") {
     @Previewable @State var state = SettingsViewModel.LoadedState(messageBubbleColor: .init(selection: .custom))
+    @Previewable @State var showInMenuBar = true
     Form {
         AppearanceSettingsSection(
             loadedState: state,
             theme: $state.appTheme,
+            showInMenuBar: $showInMenuBar,
             bubbleSelection: $state.messageBubbleColor.selection,
             textColor: $state.messageBubbleColor.textColor,
             onCustomColorChanged: { state.messageBubbleColor.updateCustomColor($0) },

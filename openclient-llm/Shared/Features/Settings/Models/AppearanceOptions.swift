@@ -12,8 +12,10 @@ struct AppearanceOptions {
     enum Row {
 #if os(iOS)
         case appIcon
+#elseif os(macOS)
+        case menuBar
 #endif
-        case theme, bubbleColor, customColor, textColor
+        case theme, messageColors
     }
 
     struct Item<ID: Hashable>: Identifiable {
@@ -25,7 +27,7 @@ struct AppearanceOptions {
     let bubbleColors: [Item<MessageBubbleColor.Selection>]
     let textColors: [Item<MessageBubbleColor.TextColor>]
 
-    init(locale: Locale, showsCustomColor: Bool) {
+    init(locale: Locale) {
         func localized(_ title: LocalizedStringResource) -> String {
             var resource = title
             resource.locale = locale
@@ -41,16 +43,15 @@ struct AppearanceOptions {
         }
 
         var settings: [(Row, LocalizedStringResource)] = [
-            (.bubbleColor, "Message Bubble Color"),
-            (.textColor, "Message Text Color")
+            (.theme, "Theme"),
+            (.messageColors, "Message Bubble Color")
         ]
 #if os(iOS)
         settings.append((.appIcon, "App Icon"))
+#elseif os(macOS)
+        settings.append((.menuBar, "Show in Menu Bar"))
 #endif
-        if showsCustomColor {
-            settings.append((.customColor, "Custom Color"))
-        }
-        rows = [Item(id: .theme, title: localized("Theme"))] + sorted(settings)
+        rows = sorted(settings)
         bubbleColors = sorted([
             (.blue, "Blue"),
             (.purple, "Purple"),

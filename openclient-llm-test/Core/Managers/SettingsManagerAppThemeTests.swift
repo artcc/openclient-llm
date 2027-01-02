@@ -40,6 +40,25 @@ final class SettingsManagerAppThemeTests: XCTestCase {
         XCTAssertEqual(reader.bubbleColor, MessageBubbleColor())
     }
 
+    func test_showInMenuBar_disabledInAnotherWindow_persistsUntilResetAndNotifiesObservers() async throws {
+        let writer = try makeSettings()
+        let reader = ManageAppearanceUseCase(settings: try makeSettings())
+        XCTAssertTrue(reader.showInMenuBar)
+
+        let disabled = expectation(description: "Menu bar disabled")
+        withObservationTracking { _ = reader.showInMenuBar } onChange: { disabled.fulfill() }
+        writer.showInMenuBar = false
+        await fulfillment(of: [disabled], timeout: 1)
+        XCTAssertFalse(reader.showInMenuBar)
+        XCTAssertFalse(try makeSettings().showInMenuBar)
+
+        let reset = expectation(description: "Menu bar preference reset")
+        withObservationTracking { _ = reader.showInMenuBar } onChange: { reset.fulfill() }
+        writer.deleteAll()
+        await fulfillment(of: [reset], timeout: 1)
+        XCTAssertTrue(reader.showInMenuBar)
+    }
+
     func test_appTheme_withoutSelection_followsSystem() throws {
         let settings = try makeSettings()
 

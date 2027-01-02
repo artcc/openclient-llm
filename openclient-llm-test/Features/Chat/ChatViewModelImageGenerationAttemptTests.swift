@@ -22,6 +22,7 @@ final class ChatViewModelImageGenerationAttemptTests: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
+        settings.mcpAuthorizationScope = UUID().uuidString
         settings.selectedModelId = principal.id
         settings.selectedImageGenerationModelId = generator.id
         generation.result = .success(image)
@@ -265,6 +266,7 @@ extension ChatViewModelImageGenerationAttemptTests {
         imageToolChat: ChatRepositoryProtocol? = nil
     ) -> ChatViewModel {
         let selected = model ?? principal
+        let catalogScope = settings.getMCPAuthorizationScope()
         let conversation = conversation ?? Conversation(modelId: selected.id, messages: [
             ChatMessage(role: .user, content: "Draw a cat"), ChatMessage(role: .assistant, content: "Original")
         ])
@@ -273,7 +275,7 @@ extension ChatViewModelImageGenerationAttemptTests {
             state: .loaded(.init(
                 conversation: isPrivate ? nil : conversation, messages: conversation.messages,
                 selectedModel: selected, availableModels: [selected, specialist ?? generator],
-                modelCatalogScope: settings.getMCPAuthorizationScope(), isWebSearchEnabled: search != nil,
+                modelCatalogScope: catalogScope, isWebSearchEnabled: search != nil,
                 isWebSearchToolConfigured: !settings.getWebSearchToolName().isEmpty
             )),
             fetchModelsUseCase: MockFetchModelsUseCase(),
@@ -297,6 +299,8 @@ extension ChatViewModelImageGenerationAttemptTests {
             compactConversationUseCase: MockCompactConversationUseCase(),
             imageToolGenerationUseCase: imageToolChat == nil ? generation : nil
         )
+        // A preloaded chat skips fetchAndBuildServerCatalog(), which normally records the observed scope.
+        sut.observedMCPAuthorizationScope = catalogScope
         viewModels.append(sut)
         return sut
     }

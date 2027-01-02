@@ -32,6 +32,9 @@ struct OpenClientApp: App {
         .onChange(of: appearance.theme, initial: true) { _, theme in
             appDelegate.applyTheme(theme)
         }
+        .onChange(of: appearance.showInMenuBar, initial: true) { _, enabled in
+            appDelegate.setMenuBarEnabled(enabled)
+        }
         .commands {
             AppCommands()
         }

@@ -354,10 +354,7 @@ private extension APIClient {
         let url: URL
         if let queryItems, !queryItems.isEmpty {
             guard let endpointURL = URL(string: baseURL)?.appendingPathComponent(endpoint),
-                  var components = URLComponents(
-                      url: endpointURL,
-                      resolvingAgainstBaseURL: false
-                  ) else {
+                  var components = URLComponents(url: endpointURL, resolvingAgainstBaseURL: false) else {
                 throw APIError.invalidURL
             }
             components.queryItems = queryItems
@@ -384,7 +381,9 @@ private extension APIClient {
 
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONEncoder().encode(body)
+            let encoder = JSONEncoder()
+            if body is ChatCompletionRequest { encoder.outputFormatting = .sortedKeys }
+            request.httpBody = try encoder.encode(body)
         }
 
         let hasServerHeaders = !customHeaders.isEmpty || (chatIDHeaderName != nil && chatID != nil)

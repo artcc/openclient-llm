@@ -102,6 +102,73 @@ scope is expressible by path. Update this table when adding or removing a spec.
 - `SettingsManager` is the app-facing settings facade: its credential and authorization-scope APIs delegate to
   `KeychainManager`, while non-sensitive preferences use `UserDefaults`. Preserve that storage boundary.
 
+## Specialized OpenCode Agents
+
+The [project agents](.opencode/agents/) inherit the primary agent's model. Reviewers use local, read-only tools.
+`penpot-designer` is the only project agent with design service access. The primary agent owns app implementation,
+integration, authorized verification and GitHub actions. Keep behavioral contracts in the focused specs and
+specialist instructions in the agent files.
+
+### Penpot Design Workflow
+
+- Use `penpot-designer` for requested Penpot inspections, design comparisons or explicitly authorized design edits.
+  For SwiftUI code review, use `swiftui-reviewer`. Pass the intended file, page, board or selection, platform,
+  design goal and exact scope of any approved changes. Default to inspection.
+- Require active Penpot MCP tools and a connected design in the Penpot MCP Plugin. If either is unavailable,
+  stop the Penpot work and tell the user which connection is missing and how to enable it. Do not enable the
+  server, switch designs or claim a visual comparison on the user's behalf.
+- Penpot's `execute_code` requires tool approval even for inspection. Keep repository access read-only and
+  limit design changes to the user's explicit authorization. The shared reviewer protocol below applies to
+  reviewers; the designer follows this workflow and its own connection and verification instructions.
+
+### Choosing Reviewers
+
+| Reviewer | Use for |
+|---|---|
+| `agent-tools-reviewer` | Agent loop, MCP discovery and approval, built-in tools, web search and Skills Hub. |
+| `architecture-reviewer` | Layer boundaries, dependency injection, feature ownership and incremental migrations. |
+| `billing-reviewer` | RevenueCat, Tip Jar, supporter status, purchases, migration and restoration. |
+| `build-reviewer` | Xcode targets, schemes, packages, resources, CI, release configuration and macOS DMG builds. |
+| `chat-reviewer` | Message lifecycle, drafts, attachments, streaming presentation, edits, retries and forks. |
+| `concurrency-reviewer` | Actor isolation, cancellation, reentrancy, task lifetimes and ordering across windows. |
+| `i18n-reviewer` | Localized UI, accessibility copy, formatting, string catalogs and release text. |
+| `network-reviewer` | LiteLLM and OpenAI-compatible requests, catalog discovery, transport, SSE and retries. |
+| `on-device-reviewer` | Foundation Models, MLX installation, inference, model routing and resource ownership. |
+| `persistence-reviewer` | Local storage, migrations, backups, iCloud reconciliation, deletion and recovery. |
+| `qa-reviewer` | Acceptance criteria, XCTest coverage, reproducibility and platform verification gaps. |
+| `security-reviewer` | Credentials, privacy, authorization boundaries, untrusted inputs and disclosure risks. |
+| `swiftui-reviewer` | SwiftUI state, navigation, adaptive layouts, chat visuals and accessibility across Apple platforms. |
+| `system-integration-reviewer` | App lifecycle, macOS menu bar, shortcuts, deep links, Spotlight, sharing and widgets. |
+
+### Delegation
+
+- For substantive changes or investigations, delegate to the reviewer responsible for the affected behavior.
+  Skip trivial edits. Add reviewers only for distinct risks and run independent reviews in parallel.
+  For example, a broken stream may require `network-reviewer` for SSE decoding and `chat-reviewer` for how
+  partial replies survive cancellation. Use `qa-reviewer` for high-risk changes or hard-to-reproduce failures.
+- Give each reviewer a specific question, acceptance criteria, stage (design, investigation or implementation),
+  relevant paths, platforms and constraints. For change reviews, provide a sanitized diff or before/after excerpts
+  and identify new files and unrelated edits. Reviewers cannot run Git or see the parent conversation.
+- Check each finding against the source and reconcile overlapping reports. After a substantive correction,
+  send the affected reviewer the original finding and changed lines for a focused recheck. If a specialist
+  is unavailable, cover that scope directly and disclose the gap. Do not substitute a broader-permission agent.
+- Complete [Code Review](#code-review) and [Change Completion](#change-completion) in the primary session.
+  Use `test-coverage`, `xcode-verify` and `litellm-integration` as applicable, respecting authorization requirements.
+
+### Shared Reviewer Protocol
+
+- Read the applicable specifications and directly related code and tests. Stay within the assigned question.
+  Use only `read`, `glob` and `grep` inside this repository. Do not edit, delegate, run commands, build, test,
+  contact services, access accounts or perform GitHub operations.
+- Scope searches to relevant source, tests, documentation or tracked configuration. Never inspect credentials,
+  `.env` files, `Secrets.xcconfig`, local Remote Config files, signing material, private data or generated caches.
+  For excluded inputs, identify the missing evidence and request a sanitized excerpt from the primary agent.
+- Report in Spanish (Spain), highest impact first. Apply [Code Review](#code-review): give `path:line`, the
+  trigger, expected and actual behavior, impact and a concrete code path or reproduction. Distinguish regressions
+  from existing issues. If the baseline is missing, say so. For design reviews, cite the affected contract.
+- Separate confirmed findings from unanswered questions and proposed checks. If there are no confirmed defects,
+  say so briefly and identify any material verification gap. Never claim to have run a check.
+
 ## Code Review
 
 - Check the agreed scope for regressions, unintended behavior changes, and verifiable bugs, including pre-existing

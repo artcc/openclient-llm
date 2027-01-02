@@ -37,6 +37,25 @@ final class SkillCatalogTests: XCTestCase {
         agent.events = [.token("Answer"), .completed]
     }
 
+    func test_refresh_catalogFailure_distinguishesMissingRouteFromDeniedAccessAndRecovery() async {
+        let state = SettingsViewModel.LoadedState(integrationServer: .configured)
+        await hub.setCatalogError(.unavailable)
+        await refresh()
+        XCTAssertEqual(
+            state.skillsStatus(catalog), .information(String(localized: "Skills Hub is unavailable on this server."))
+        )
+
+        await hub.setCatalogError(.accessDenied)
+        await refresh()
+        XCTAssertEqual(
+            state.skillsStatus(catalog), .error(String(localized: "You don’t have permission to use this feature."))
+        )
+
+        await hub.setCatalogError(nil)
+        await refresh()
+        XCTAssertEqual(state.skillsStatus(catalog), .available(String(localized: "\(0) of 1 skill enabled.")))
+    }
+
     func test_refresh_failureThenRecovery_retainsOnlyPreviouslyGrantedRevisions() async {
         XCTAssertTrue(catalog.enabled.isEmpty)
         catalog.setEnabled(true, for: catalog.items)
@@ -390,6 +409,7 @@ extension SkillCatalogTests {
 }
 
 actor SkillCatalogTestHub: SkillsRepositoryProtocol {
+    private var catalogError: SkillHubError?
     private var entries: [SkillInfo]?
     private var document: String
     private var resource = "Original"
@@ -412,6 +432,7 @@ actor SkillCatalogTestHub: SkillsRepositoryProtocol {
     }
 
     func update(entries: [SkillInfo]?) { self.entries = entries }
+    func setCatalogError(_ error: SkillHubError?) { catalogError = error }
     func failNextDownload(of skill: SkillInfo) { failingDownload = skill.name }
     func replaceDocument(_ text: String) { document = text }
     func replaceDuringDownload() { replaceOnDownload = true }
@@ -423,6 +444,7 @@ actor SkillCatalogTestHub: SkillsRepositoryProtocol {
     }
 
     func catalog() throws -> [SkillInfo] {
+        if let catalogError { throw catalogError }
         guard let entries else { throw URLError(.timedOut) }
         return entries
     }
