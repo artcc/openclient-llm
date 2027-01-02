@@ -369,6 +369,9 @@ extension SettingsViewModel {
         current.isLoadingSearchTools = false
         defer { state = .loaded(current) }
         guard preferences.discovery.scope == scope else { return }
+        if current.integrationServer == .storageUnavailable {
+            current.integrationServer = preferences.server.integrationServer(scope: scope)
+        }
         switch result {
         case .success(let tools):
             current.hasLoadedSearchTools = true

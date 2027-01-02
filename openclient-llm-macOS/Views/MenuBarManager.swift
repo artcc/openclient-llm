@@ -42,7 +42,8 @@ final class MenuBarManager: NSObject {
         guard enabled else {
             serverConfigurationObserver = nil
             deviceModelObserver = nil
-            tearDownStatusItem(keepChat: false)
+            // New chats and pending attachments only exist in the popover's view model.
+            tearDownStatusItem(keepChat: true)
             return
         }
         guard serverConfigurationObserver == nil else { return }
@@ -53,7 +54,7 @@ final class MenuBarManager: NSObject {
             guard let self else { return }
             self.updateAvailability(keepChat: !self.manageDeviceModelsUseCase.isResetting)
         }
-        updateAvailability()
+        updateAvailability(keepChat: !manageDeviceModelsUseCase.isResetting)
     }
 
     func setOpenMainWindowAction(_ action: @escaping @MainActor () -> Void) {

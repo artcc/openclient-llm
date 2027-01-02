@@ -42,6 +42,55 @@ extension SettingsViewModelTests {
         XCTAssertEqual(recovered.mcpStatus, .information(String(localized: "No MCP servers are configured.")))
     }
 
+    func test_send_sharedMCPDiscoveryAfterStorageRecovery_clearsStorageErrorsWithoutRefetching() async throws {
+        // Given
+        let scope = UUID().uuidString
+        mockSettingsManager.serverBaseURL = "https://example.invalid"
+        mockSettingsManager.mcpAuthorizationScope = scope
+        sut = makeSettingsViewModel(isTipJarAvailable: true)
+        mockSettingsManager.mcpAuthorizationScope = ""
+        sut.send(.viewAppeared)
+        XCTAssertEqual(try integrationState().integrationServer, .storageUnavailable)
+
+        // When
+        mockSettingsManager.mcpAuthorizationScope = scope
+        let discovery = ManageMCPDiscoveryUseCase(settings: mockSettingsManager)
+        let revision = discovery.begin()
+        let result = MCPDiscoveryResult(servers: [], tools: [])
+        _ = try XCTUnwrap(discovery.publish(result, previous: [], revision: revision))
+        await waitUntil {
+            guard case .loaded(let state) = self.sut.state else { return false }
+            return state.mcpDiscoveryRevision == revision
+        }
+
+        // Then
+        let state = try integrationState()
+        XCTAssertEqual(state.integrationServer, .configured)
+        XCTAssertEqual(state.mcpStatus, .information(String(localized: "No MCP servers are configured.")))
+        XCTAssertNil(state.searchToolsError)
+        XCTAssertEqual(mockFetchMCPTools.executeCallCount, 0)
+    }
+
+    func test_send_searchCompletesAfterStorageRecovery_showsCurrentCatalogStatus() async throws {
+        mockSettingsManager.serverBaseURL = "https://example.invalid"
+        sut.send(.viewAppeared)
+        await sut.mcpDiscoveryTask?.value
+        let scope = mockSettingsManager.mcpAuthorizationScope
+        mockFetchSearchTools.beforeReturning = { [weak self] in
+            guard let self else { return }
+            mockSettingsManager.mcpAuthorizationScope = ""
+            sut.send(.fetchMCPToolsTapped)
+            mockSettingsManager.mcpAuthorizationScope = scope
+        }
+
+        sut.send(.fetchSearchToolsTapped)
+        await sut.searchToolsTask?.value
+
+        let state = try integrationState()
+        XCTAssertEqual(state.integrationServer, .configured)
+        XCTAssertEqual(state.webSearchStatus, .information(String(localized: "No search tools are configured.")))
+    }
+
     func test_send_skillsSheetDismissedAfterStorageRecovery_clearsStorageErrorsWithoutDiscovery() throws {
         mockSettingsManager.mcpAuthorizationScope = ""
         sut.send(.viewAppeared)

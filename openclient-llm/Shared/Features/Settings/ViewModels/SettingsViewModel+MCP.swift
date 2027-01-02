@@ -91,6 +91,9 @@ extension SettingsViewModel {
         alreadyPublished: Bool = false,
         to state: inout LoadedState
     ) -> Bool {
+        if state.integrationServer == .storageUnavailable {
+            state.integrationServer = preferences.server.integrationServer(scope: scope)
+        }
         let canRetainPreviousTools = state.mcpDiscoveryScope == scope
         if result.errorMessage != nil && result.servers.isEmpty {
             guard alreadyPublished || preferences.discovery.publishFailure(result, revision: discoveryRevision)
