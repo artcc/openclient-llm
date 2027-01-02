@@ -11,6 +11,73 @@ import XCTest
 
 @MainActor
 final class APIClientStreamingTests: XCTestCase {
+    func test_requests_chatCompletions_keepSortedToolSchemasAcrossTurnsAndTransports() async throws {
+        // Given
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [MockMultipartURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let expectedTools = try encoder.encode(chatTools())
+        let first = [ChatCompletionMessage(role: "user", content: .text("First"))]
+        let followUp = first + [
+            ChatCompletionMessage(role: "assistant", content: .text("Answer")),
+            ChatCompletionMessage(role: "user", content: .text("Next"))
+        ]
+
+        for streaming in [false, true] {
+            let baseURL = streaming ? "https://example.invalid/stream" : "https://example.invalid"
+            let client = APIClient(session: session, serverBaseURL: baseURL, apiKey: "")
+            for messages in [first, followUp] {
+                let request = ChatCompletionRequest(
+                    model: "test", messages: messages, stream: streaming, temperature: nil, maxTokens: nil, topP: nil,
+                    streamOptions: streaming ? ChatStreamOptions(includeUsage: true) : nil,
+                    modalities: nil, tools: chatTools(), toolChoice: "auto"
+                )
+
+                // When
+                let body = try await capturedBody(request, client: client)
+                let repeated = try await capturedBody(request, client: client)
+
+                // Then
+                XCTAssertEqual(body, try encoder.encode(request))
+                XCTAssertEqual(repeated, body)
+                XCTAssertNotNil(body.range(of: expectedTools))
+            }
+        }
+    }
+
+    private func chatTools() -> [ToolDefinition] {
+        let schema = ToolParameters(rawSchema: .object([
+            "type": .string("object"),
+            "properties": .object([
+                "query": .object(["type": .string("string"), "description": .string("Search terms")]),
+                "limit": .object(["type": .string("integer"), "minimum": .int(1)])
+            ]),
+            "required": .array([.string("query"), .string("limit")])
+        ]))
+        return [
+            GetCurrentDatetimeTool().definition,
+            SkillTool.Operation.read.definition,
+            ToolDefinition(type: "function", function: ToolFunctionDefinition(
+                name: "mcp_lookup", description: "Lookup", parameters: schema
+            ))
+        ]
+    }
+
+    private func capturedBody(_ request: ChatCompletionRequest, client: APIClient) async throws -> Data {
+        typealias Capture = MockMultipartURLProtocol.CapturedRequest
+        let endpoint = "chat/completions"
+        if request.stream {
+            var events = client.streamRequest(endpoint: endpoint, body: request).makeAsyncIterator()
+            let event = try await events.next()
+            return try JSONDecoder().decode(Capture.self, from: XCTUnwrap(event)).body
+        }
+        let capture: Capture = try await client.request(endpoint: endpoint, method: .post, body: request)
+        return capture.body
+    }
+
     func test_streamRequest_multilineEvents_preservesDataAcrossSupportedLineEndings() async throws {
         for endpoint in ["lf", "crlf", "cr"] {
             // Given

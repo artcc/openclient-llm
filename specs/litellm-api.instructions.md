@@ -65,6 +65,8 @@ description: "Use when changing OpenAI-compatible or LiteLLM networking, model d
 - `POST /chat/completions` serves ordinary streaming chat, streaming text/vision agent rounds, and non-streaming calls
   including native image-generation agent rounds. Never advance the compaction cursor on a summary with
   `finish_reason: "length"`, even when the response contains text.
+- Encode streaming and non-streaming `ChatCompletionRequest` bodies with sorted JSON object keys, including nested
+  tool schemas, so unchanged definitions serialize consistently across turns. Preserve array order and string values.
 - Streaming requests use SSE data events and terminate on `[DONE]`. Accept `data:` with or without one following space,
   join multiple data fields with newlines, and dispatch only at a blank-line event boundary. Support LF, CRLF, and CR line
   endings and an initial UTF-8 BOM; ignore comments and other fields. Discard an unfinished event at EOF. Decode content,
