@@ -28,8 +28,10 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   composition requires it.
 - Apply interactive glass only to interactive elements; preserve legibility over changing backgrounds and appearances.
 - Use semantic system colors and semantic asset colors. Do not hardcode RGB or hexadecimal colors in views.
-- Always show Theme first in Settings > Appearance. Sort the remaining settings by their localized titles.
-  Keep the live preview and any contrast warning at the end. On iOS and iPadOS, use native labels for App Icon,
+- In Settings > Appearance, sort Theme, the platform setting (App Icon on iOS and iPadOS, Show in Menu Bar on
+  macOS) and the message color controls by localized title. Sort the color group by Message Bubble Color.
+  Keep the bubble picker, optional custom color, text picker, live preview and any contrast warning together
+  in that order, with separators only between groups. On iOS and iPadOS, use native labels for App Icon,
   Theme and the color menus so their titles and symbols align with other Settings rows. Scale the App Icon
   thumbnail with Dynamic Type.
 - Follow the system appearance by default. Theme offers System, Light, and Dark on iOS, iPadOS, and macOS.
@@ -59,7 +61,10 @@ description: "Use when changing OpenClient SwiftUI visuals, interaction feedback
   Models and Settings. Keep native navigation titles. With the sidebar visible, retain the 900 pt maximum for
   history and search results. Let Models and Settings fill the detail column with matching native margins.
   Keep chat messages and the composer aligned in their own centered 800 pt maximum reading column.
-- For the macOS menu bar button, use the 18 pt monochrome `MenuBarLogo` vector template so AppKit controls its tint.
+- Show in Menu Bar defaults to on, is stored per installation, and resets to on with Reset App Data. Apply changes
+  immediately. When off, close the popover and remove the button. When on, show the button only with a configured
+  server or a ready on-device model.
+  Use the 18 pt monochrome `MenuBarLogo` vector template so AppKit controls its tint.
   Keep the button's accessibility label as “OpenClient”.
 
 ## Modal Sheets

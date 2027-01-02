@@ -12,8 +12,8 @@ import XCTest
 @MainActor
 final class AppearanceOptionsTests: XCTestCase {
     func test_bubbleColors_englishAndSpanish_orderPresetsByTitleAndKeepCustomLast() {
-        let english = AppearanceOptions(locale: Locale(identifier: "en-US"), showsCustomColor: false)
-        let spanish = AppearanceOptions(locale: Locale(identifier: "es-ES"), showsCustomColor: false)
+        let english = AppearanceOptions(locale: Locale(identifier: "en-US"))
+        let spanish = AppearanceOptions(locale: Locale(identifier: "es-ES"))
 
         XCTAssertEqual(english.bubbleColors.map(\.id), [.blue, .gray, .green, .orange, .purple, .custom])
         XCTAssertEqual(spanish.bubbleColors.map(\.id), [.blue, .gray, .orange, .purple, .green, .custom])
@@ -29,27 +29,30 @@ final class AppearanceOptionsTests: XCTestCase {
         let languages = Bundle.main.localizations.filter { $0 != "Base" }
         XCTAssertFalse(languages.isEmpty)
         for language in languages {
-            let options = AppearanceOptions(locale: Locale(identifier: language), showsCustomColor: true)
+            let options = AppearanceOptions(locale: Locale(identifier: language))
             XCTAssertEqual(options.bubbleColors.last?.id, .custom, language)
             XCTAssertEqual(Set(options.bubbleColors.map(\.id)).count, 6, language)
         }
     }
 
-    func test_rows_allAppLanguages_keepThemeFirstWithOrWithoutCustomColor() {
+    func test_rows_allAppLanguages_sortIncludingThemeAndKeepMessageColorsTogether() {
         for language in Bundle.main.localizations where language != "Base" {
             let locale = Locale(identifier: language)
-            for showsCustomColor in [false, true] {
-                let options = AppearanceOptions(locale: locale, showsCustomColor: showsCustomColor)
-                XCTAssertEqual(options.rows.first?.id, .theme, language)
-            }
+            let rows = AppearanceOptions(locale: locale).rows
+            XCTAssertEqual(Set(rows.map(\.id)), [.theme, .appIcon, .messageColors], language)
+            let titles = rows.map(\.title)
+            XCTAssertEqual(titles, titles.sorted {
+                $0.compare($1, options: .caseInsensitive, locale: locale) == .orderedAscending
+            }, language)
         }
     }
 
-    func test_rows_localizedTitles_includeCustomColorOnlyWhenSelected() {
-        let english = AppearanceOptions(locale: Locale(identifier: "en-US"), showsCustomColor: false)
-        let spanish = AppearanceOptions(locale: Locale(identifier: "es-ES"), showsCustomColor: true)
+    func test_rows_englishAndSpanish_orderColorGroupByBubbleTitle() {
+        let english = AppearanceOptions(locale: Locale(identifier: "en-US"))
+        let spanish = AppearanceOptions(locale: Locale(identifier: "es-ES"))
 
-        XCTAssertEqual(english.rows.map(\.id), [.theme, .appIcon, .bubbleColor, .textColor])
-        XCTAssertEqual(spanish.rows.map(\.id), [.theme, .bubbleColor, .textColor, .customColor, .appIcon])
+        XCTAssertEqual(english.rows.map(\.id), [.appIcon, .messageColors, .theme])
+        XCTAssertEqual(spanish.rows.map(\.id), [.messageColors, .appIcon, .theme])
+        XCTAssertEqual(spanish.rows.first?.title, "Color de las burbujas")
     }
 }

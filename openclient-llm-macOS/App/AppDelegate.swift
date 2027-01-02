@@ -20,7 +20,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - NSApplicationDelegate
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        menuBarManager.setUp()
         conversationCloudObserver.start()
     }
 
@@ -44,6 +43,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .dark: NSAppearance(named: .darkAqua)
         }
         menuBarManager.updateAppearance()
+    }
+
+    func setMenuBarEnabled(_ enabled: Bool) {
+        menuBarManager.setEnabled(enabled)
     }
 
     func setOpenMainWindowAction(_ action: @escaping @MainActor () -> Void) {

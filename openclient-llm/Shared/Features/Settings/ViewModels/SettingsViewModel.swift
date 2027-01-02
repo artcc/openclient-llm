@@ -50,6 +50,7 @@ final class SettingsViewModel {
         case mcpToolsToggled(toolIds: [String], enabled: Bool, catalog: MCPToolEditCatalog)
         case mcpToolsPermissionChanged(toolIds: [String], permission: MCPToolPermission, catalog: MCPToolEditCatalog)
         case appThemeSelected(AppTheme)
+        case showInMenuBarToggled(Bool)
         case messageBubbleColorSelected(MessageBubbleColor.Selection)
         case messageTextColorSelected(MessageBubbleColor.TextColor)
         case customBubbleColorChanged(MessageBubbleColor)
@@ -118,6 +119,7 @@ final class SettingsViewModel {
     var state: State
     var canShowMemoryTip = false
     var storedTheme: AppTheme { preferences.appearance.theme }
+    var showInMenuBar: Bool { preferences.appearance.showInMenuBar }
     var storedBubbleColor: MessageBubbleColor { preferences.appearance.bubbleColor }
     var storedModelConfiguration: ChatModelConfiguration { preferences.model.configuration }
     let supporter: SupporterViewModel

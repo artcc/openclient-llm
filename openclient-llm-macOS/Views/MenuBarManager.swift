@@ -38,7 +38,13 @@ final class MenuBarManager: NSObject {
 
     // MARK: - Public
 
-    func setUp() {
+    func setEnabled(_ enabled: Bool) {
+        guard enabled else {
+            serverConfigurationObserver = nil
+            deviceModelObserver = nil
+            tearDownStatusItem(keepChat: false)
+            return
+        }
         guard serverConfigurationObserver == nil else { return }
         serverConfigurationObserver = catalog.serverChanges.sink { [weak self] in
             self?.updateAvailability()

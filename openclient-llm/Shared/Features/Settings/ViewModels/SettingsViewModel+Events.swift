@@ -19,6 +19,8 @@ extension SettingsViewModel {
             handleCloudSyncEvent(event)
         case .showTokenUsageToggled, .privacyScreenToggled:
             handlePreferenceToggleEvent(event)
+        case .showInMenuBarToggled(let enabled):
+            preferences.appearance.setShowInMenuBar(enabled)
         case .appThemeSelected, .messageBubbleColorSelected, .messageTextColorSelected,
              .customBubbleColorChanged, .messageBubbleColorRefreshed:
             handleAppearanceEvent(event)

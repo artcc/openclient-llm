@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.20-build-176] - Unreleased
+
+### Added
+
+- Added a Show in Menu Bar switch to Settings → Appearance on macOS to hide or restore the OpenClient icon instantly.
+
+### Changed
+
+- Appearance now sorts settings alphabetically in the app’s language, keeping the message color controls and live preview together.
+
 ## [1.8.15-build-175] - 2026-12-30
 
 ### Added
